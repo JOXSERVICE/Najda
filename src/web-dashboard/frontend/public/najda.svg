@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <path fill="#dc2626" d="M32 3 6 13v17c0 15.2 10.6 25.8 26 31 15.4-5.2 26-15.8 26-31V13L32 3Z"/>
+  <path fill="#fff" d="M32 8 11 16v14c0 12.1 8.2 20.8 21 25.5C44.8 50.8 53 42.1 53 30V16L32 8Z"/>
+  <text x="32" y="43" fill="#dc2626" font-family="Arial,sans-serif" font-size="31" font-weight="700" text-anchor="middle">ن</text>
+</svg>

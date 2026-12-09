@@ -1,0 +1,8 @@
+/* App.css - Clean styles for Disaster Response Platform */
+
+#root {
+  width: 100%;
+  min-height: 100vh;
+}
+
+/* Remove any default Vite/React styles */

@@ -1,0 +1,40 @@
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+# dependencies
+/node_modules
+/.pnp
+.pnp.js
+
+# testing
+/coverage
+
+# production
+/build
+
+# misc
+.DS_Store
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+.env
+
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Ignore node_modules everywhere
+node_modules/
+*.env
+.DS_Store
+
+# Security - Never commit password files
+*password*.txt
+*credentials*.txt
+*secret*.txt
+scripts/setup-secure-admin.js
+scripts/seed-users.js
+
+# Server logs may contain sensitive data
+server-log.txt
+*.log
