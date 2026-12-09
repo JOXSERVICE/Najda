@@ -219,7 +219,7 @@ const CitizenSignupPage: React.FC = () => {
               <label htmlFor="privacy-consent" className="text-sm text-gray-700">
                 I agree to the{' '}
                 <a
-                  href="https://github.com/disaster-response-sl/resq/blob/main/docs/PRIVACY_AND_SECURITY.md"
+                  href="https://github.com/JOXSERVICE/Najda/blob/main/docs/PRIVACY_AND_SECURITY.md"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="text-blue-600 hover:text-blue-700 underline font-medium"

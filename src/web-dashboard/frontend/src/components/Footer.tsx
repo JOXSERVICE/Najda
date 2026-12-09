@@ -23,7 +23,8 @@ const Footer: React.FC = () => {
               </div>
             </div>
             <p className="text-sm text-slate-400 leading-relaxed max-w-md">
-              Emergency response platform for Egypt with SOS dispatch, route watch, and safety information.
+              Emergency response platform for Egypt with SOS reporting, route watch, and safety information.
+              Not a substitute for official emergency services (123, 122, 180).
             </p>
           </div>
 
@@ -34,24 +35,8 @@ const Footer: React.FC = () => {
             </h4>
             <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-sm">
               <div>
-                <p className="font-semibold text-slate-100">Shalon Fernando</p>
-                <p className="text-xs text-slate-400">Lead Software Engineer</p>
-              </div>
-              <div>
-                <p className="font-semibold text-slate-100">Chanupa Athsara</p>
-                <p className="text-xs text-slate-400">AI Analytics (External)</p>
-              </div>
-              <div>
-                <p className="font-semibold text-slate-100">Gaindu</p>
-                <p className="text-xs text-slate-400">Web Dashboard</p>
-              </div>
-              <div>
-                <p className="font-semibold text-slate-100">Lehan</p>
-                <p className="text-xs text-slate-400">Web Dashboard</p>
-              </div>
-              <div>
-                <p className="font-semibold text-slate-100">Pavith</p>
-                <p className="text-xs text-slate-400">Web Dashboard</p>
+                <p className="font-semibold text-slate-100">JOXSERVICE</p>
+                <p className="text-xs text-slate-400">Developer</p>
               </div>
             </div>
           </div>
@@ -98,7 +83,7 @@ const Footer: React.FC = () => {
               </p>
             </div>
             <a
-              href="https://github.com/disaster-response-sl/resq"
+              href="https://github.com/JOXSERVICE/Najda"
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors shrink-0"
@@ -113,24 +98,24 @@ const Footer: React.FC = () => {
         <div className="border-t border-slate-800/80 pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-400">
           <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-2 gap-y-1">
             <span className="inline-flex items-center gap-1 whitespace-nowrap">
-              Made with <Heart className="w-3.5 h-3.5 text-rose-500 fill-current" /> by Development Team
+              Made with <Heart className="w-3.5 h-3.5 text-rose-500 fill-current" /> by JOXSERVICE
             </span>
             <span className="hidden sm:inline text-slate-600">•</span>
             <a
-              href="mailto:shalonfernando52@gmail.com"
+              href="mailto:aldalyabdh327@gmail.com"
               className="inline-flex items-center gap-1 text-slate-300 hover:text-white transition-colors"
             >
               <Mail className="w-3.5 h-3.5" />
-              <span>shalonfernando52@gmail.com</span>
+              <span>aldalyabdh327@gmail.com</span>
             </a>
           </div>
 
           <p className="text-center text-slate-500">
-            © 2025 Najda | نجدة • Built for Egypt&apos;s emergency response
+            © 2026 Najda | نجدة • Built for Egypt&apos;s emergency response
           </p>
 
           <a
-            href="https://github.com/disaster-response-sl/resq"
+            href="https://github.com/JOXSERVICE/Najda"
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 text-slate-400 hover:text-white transition-colors"

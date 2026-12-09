@@ -569,7 +569,7 @@ const CitizenSOSPage: React.FC = () => {
             <label htmlFor="privacy-consent" className="text-xs sm:text-sm text-slate-700 leading-relaxed">
               I agree to the{' '}
               <a
-                href="https://github.com/disaster-response-sl/resq/blob/main/docs/PRIVACY_AND_SECURITY.md"
+                href="https://github.com/JOXSERVICE/Najda/blob/main/docs/PRIVACY_AND_SECURITY.md"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-indigo-600 hover:text-indigo-700 underline font-semibold"
