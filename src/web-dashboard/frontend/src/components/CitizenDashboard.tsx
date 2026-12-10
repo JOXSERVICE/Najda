@@ -1,850 +1,103 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-  MapPin,
-  AlertTriangle,
-  ArrowRight,
-  RefreshCw,
-  X,
-  ShieldCheck,
-  Sparkles,
-} from 'lucide-react';
-import axios from 'axios';
+import { AlertTriangle, ArrowLeft, MapPin } from 'lucide-react';
 import CitizenNavbar from './CitizenNavbar';
-import CitizenSOSDashboard from './CitizenSOSDashboard';
-import Footer from './Footer';
-import { citizenAuthService } from '../services/citizenAuthService';
 
-interface Location {
-  lat: number;
-  lng: number;
-}
+const HAZARDS = [
+  { type: 'flood', title: 'سيول وأمطار', icon: '🌧️', color: 'bg-sky-50 border-sky-200' },
+  { type: 'building-collapse', title: 'انهيار عقار', icon: '🏚️', color: 'bg-amber-50 border-amber-200' },
+  { type: 'fire', title: 'حريق', icon: '🔥', color: 'bg-rose-50 border-rose-200' },
+  { type: 'gas-leak', title: 'تسرب غاز', icon: '💨', color: 'bg-violet-50 border-violet-200' },
+  { type: 'electric', title: 'عمود أو سلك كهربا', icon: '⚡', color: 'bg-yellow-50 border-yellow-200' },
+  { type: 'road-accident', title: 'حادث طريق', icon: '🚗', color: 'bg-indigo-50 border-indigo-200' },
+];
 
-interface Alert {
-  _id: string;
-  type: string;
-  location: string;
-  severity: string;
-  timestamp: string;
-  message: string;
-}
-
-interface DisasterGuideItem {
-  id: string;
-  title: string;
-  icon: string;
-  summary: string;
-  tips: string[];
-}
-
-const DISASTER_GUIDES: DisasterGuideItem[] = [
-  {
-    id: 'flood-rain',
-    title: 'سيول وأمطار',
-    icon: '🌧️',
-    summary: 'إرشادات السلامة أثناء السيول والأمطار الغزيرة.',
-    tips: [
-      'انتقل إلى مكان مرتفع وآمن إذا بدأت المياه في الارتفاع.',
-      'لا تمشِ أو تقد السيارة في مياه السيول، حتى لو بدت ضحلة.',
-      'ابتعد عن مجاري المياه والأنفاق والطرق المنخفضة.',
-      'اتبع تعليمات الجهات الرسمية ولا تعد إلى المنطقة قبل إعلان الأمان.',
-    ],
-  },
-  {
-    id: 'building-collapse',
-    title: 'انهيار عقار',
-    icon: '🏚️',
-    summary: 'خطوات السلامة عند وجود خطر انهيار أو وقوعه.',
-    tips: [
-      'غادر المبنى فورًا باستخدام السلالم، ولا تستخدم المصعد.',
-      'ابتعد عن المبنى والمنطقة المحيطة به ولا تعد إلى الداخل.',
-      'لا تحاول تحريك الأنقاض أو الدخول إلى مبنى متضرر.',
-      'اتصل بالحماية المدنية على 180 والشرطة على 122.',
-    ],
-  },
-  {
-    id: 'fire',
-    title: 'حريق',
-    icon: '🔥',
-    summary: 'إرشادات التصرف عند نشوب حريق.',
-    tips: [
-      'غادر المكان فورًا ونبّه الموجودين، واستخدم السلالم بدلًا من المصعد.',
-      'ابقَ منخفضًا إذا وُجد دخان، ولا تعد إلى المبنى.',
-      'لا تحاول إطفاء حريق كبير أو تعرّض نفسك للخطر.',
-      'اتصل بالحماية المدنية على 180 من مكان آمن.',
-    ],
-  },
-  {
-    id: 'gas-leak',
-    title: 'تسرب غاز',
-    icon: '💨',
-    summary: 'احتياطات مهمة عند الاشتباه في تسرب الغاز.',
-    tips: [
-      'غادر المكان فورًا وأبعد الآخرين عن مصدر التسرب.',
-      'لا تشعل نارًا ولا تستخدم مفاتيح الكهرباء أو الأجهزة داخل المكان.',
-      'لا تحاول إصلاح مصدر التسرب بنفسك.',
-      'اتصل بالطوارئ أو شركة الغاز من مكان آمن خارج المبنى.',
-    ],
-  },
-  {
-    id: 'electric-hazard',
-    title: 'عمود أو سلك كهربا',
-    icon: '⚡',
-    summary: 'ابتعد عن أعمدة وأسلاك الكهرباء المتضررة.',
-    tips: [
-      'لا تلمس السلك أو العمود، ولا تقترب منهما أو من أي شيء يلامسهما.',
-      'أبعد الآخرين عن الموقع من مسافة آمنة، خاصة عند وجود مياه.',
-      'لا تحاول نقل السلك أو إصلاحه.',
-      'أبلغ طوارئ الكهرباء على 121 من مكان آمن.',
-    ],
-  },
-  {
-    id: 'road-accident',
-    title: 'حادث طريق',
-    icon: '🚗',
-    summary: 'حافظ على سلامتك عند مشاهدة حادث على الطريق.',
-    tips: [
-      'توقف في مكان آمن ولا تعرّض نفسك أو الآخرين لخطر إضافي.',
-      'نبّه حركة المرور من مكان آمن، ولا تقف في مسار المركبات.',
-      'لا تحرّك المصاب إلا إذا كان في خطر مباشر.',
-      'اتصل بالإسعاف على 123 والشرطة على 122 عند الحاجة.',
-    ],
-  },
+const EMERGENCY_NUMBERS = [
+  { number: '123', label: 'الإسعاف', color: 'text-emerald-700 bg-emerald-50' },
+  { number: '122', label: 'الشرطة', color: 'text-blue-700 bg-blue-50' },
+  { number: '180', label: 'المطافي', color: 'text-red-700 bg-red-50' },
+  { number: '121', label: 'الكهرباء', color: 'text-amber-700 bg-amber-50' },
 ];
 
 const CitizenDashboard: React.FC = () => {
   const navigate = useNavigate();
-  const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000';
-  const [location, setLocation] = useState<Location | null>(null);
-  const [locationName, setLocationName] = useState<string>('Getting location...');
-  const [recentAlerts, setRecentAlerts] = useState<Alert[]>([]);
-  const [recentAlertsCount, setRecentAlertsCount] = useState<number | null>(null);
-  const [refreshingLocation, setRefreshingLocation] = useState(false);
-  const [selectedGuide, setSelectedGuide] = useState<DisasterGuideItem | null>(null);
-  const [activeHazardCount, setActiveHazardCount] = useState<number | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    axios.get(`${API_BASE_URL}/api/hazards`)
-      .then((response) => {
-        if (active && response.data.success) {
-          setActiveHazardCount(response.data.data.length);
-        }
-      })
-      .catch((error) => {
-        console.error('Active hazard count fetch error:', error);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [API_BASE_URL]);
-
-  const formatAddressLabel = (
-    address?: Record<string, string>,
-    displayName?: string
-  ): string => {
-    const locationParts: string[] = [];
-    if (address) {
-      if (address.road) locationParts.push(address.road);
-      else if (address.suburb) locationParts.push(address.suburb);
-      else if (address.neighbourhood) locationParts.push(address.neighbourhood);
-
-      if (address.city) locationParts.push(address.city);
-      else if (address.town) locationParts.push(address.town);
-      else if (address.village) locationParts.push(address.village);
-
-      if (address.state_district) locationParts.push(address.state_district);
-      else if (address.county) locationParts.push(address.county);
-    }
-
-    if (locationParts.length > 0) {
-      return locationParts.slice(0, 3).join(', ');
-    }
-    if (displayName) {
-      const parts = displayName.split(',').map((p: string) => p.trim());
-      return parts
-        .filter((p: string) => p && !p.match(/^\d+$/) && p !== 'Egypt')
-        .slice(0, 3)
-        .join(', ');
-    }
-    return '';
-  };
-
-  const getCurrentLocation = useCallback(() => {
-    setRefreshingLocation(true);
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (position) => {
-          setLocation({
-            lat: position.coords.latitude,
-            lng: position.coords.longitude,
-          });
-          setRefreshingLocation(false);
-        },
-        (error) => {
-          console.error('Location error:', error);
-          setLocation({ lat: 30.0444, lng: 31.2357 });
-          setLocationName('Cairo, Egypt (Default)');
-          setRefreshingLocation(false);
-        }
-      );
-    } else {
-      setLocation({ lat: 30.0444, lng: 31.2357 });
-      setLocationName('Cairo, Egypt (Default)');
-      setRefreshingLocation(false);
-    }
-  }, []);
-
-  const reverseGeocode = useCallback(async (coords: Location) => {
-    try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => {
-        controller.abort();
-      }, 8000);
-
-      const directResponse = await fetch(
-        `https://nominatim.openstreetmap.org/reverse?format=json&lat=${coords.lat}&lon=${coords.lng}&addressdetails=1`,
-        {
-          signal: controller.signal,
-          headers: {
-            Accept: 'application/json',
-            'User-Agent': 'Najda-Emergency-Platform/1.0',
-          },
-        }
-      );
-
-      clearTimeout(timeoutId);
-
-      if (directResponse.ok) {
-        const data = await directResponse.json();
-        if (data.display_name) {
-          setLocationName(formatAddressLabel(data.address, data.display_name));
-          return;
-        }
-      }
-    } catch (directError: unknown) {
-      if (!(directError instanceof Error && directError.name === 'AbortError')) {
-        console.log('Direct geocoding failed, trying backend proxy...', directError);
-      }
-    }
-
-    try {
-      const response = await axios.get(`${API_BASE_URL}/api/geocode/reverse`, {
-        params: {
-          lat: coords.lat,
-          lon: coords.lng,
-        },
-        timeout: 12000,
-      });
-
-      if (response.data.success && response.data.data?.display_name) {
-        setLocationName(
-          formatAddressLabel(response.data.data.address, response.data.data.display_name)
-        );
-        return;
-      }
-    } catch (error: unknown) {
-      console.error('Backend proxy also failed:', error);
-    }
-
-    setLocationName(`${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)}`);
-  }, [API_BASE_URL]);
-
-  const fetchRecentAlerts = useCallback(async () => {
-    try {
-      const response = await axios.get(`${API_BASE_URL}/api/public/recent-alerts`);
-
-      if (response.data.success) {
-        setRecentAlerts(response.data.data.slice(0, 5));
-        setRecentAlertsCount(response.data.count ?? response.data.data.length);
-      }
-    } catch (error) {
-      console.error('Alerts fetch error:', error);
-    }
-  }, [API_BASE_URL]);
-
-  useEffect(() => {
-    getCurrentLocation();
-    fetchRecentAlerts();
-
-    const alertInterval = setInterval(() => {
-      fetchRecentAlerts();
-    }, 300000);
-
-    return () => clearInterval(alertInterval);
-  }, [getCurrentLocation, fetchRecentAlerts]);
-
-  useEffect(() => {
-    if (location) {
-      reverseGeocode(location);
-    }
-  }, [location, reverseGeocode]);
-
-  const getSeverityBadge = (severity: string) => {
-    switch (severity.toLowerCase()) {
-      case 'critical':
-        return 'text-red-700 bg-red-100 ring-1 ring-red-200';
-      case 'high':
-        return 'text-orange-700 bg-orange-100 ring-1 ring-orange-200';
-      case 'medium':
-        return 'text-amber-700 bg-amber-100 ring-1 ring-amber-200';
-      default:
-        return 'text-blue-700 bg-blue-100 ring-1 ring-blue-200';
-    }
-  };
-
-  const safetyConfig = {
-    cardBg: 'bg-gradient-to-br from-slate-50 via-white to-indigo-50/50 border-slate-200/90',
-    headline: 'Stay prepared. Know where to get help.',
-    subtext: 'Najda shares community reports and safety guidance; it does not dispatch official emergency services.',
-  };
-
-  const quickActions = [
-    {
-      title: 'Emergency',
-      subtitle: 'Police 122, Civil Protection 180 & Ambulance 123',
-      icon: '/icons/emergency-call.png',
-      path: '/citizen/emergency-contacts',
-      iconBg: 'bg-rose-50',
-      borderHover: 'hover:border-rose-200',
-    },
-    {
-      title: 'Najda Routes',
-      subtitle: 'Road closures & safe routes',
-      icon: '/icons/map-route.png',
-      path: '/citizen/route-watch',
-      iconBg: 'bg-blue-50',
-      borderHover: 'hover:border-blue-200',
-      badge: 'NEW',
-    },
-    {
-      title: 'SOS Signal',
-      subtitle: 'Send distress beacon',
-      icon: '/icons/sos.png',
-      path: '/citizen/sos',
-      iconBg: 'bg-red-50',
-      borderHover: 'hover:border-red-300',
-      highlight: true,
-    },
-    {
-      title: 'Relief Hub',
-      subtitle: 'Find aid or volunteer',
-      icon: '/icons/relief.png',
-      path: '/citizen/relief-tracker',
-      iconBg: 'bg-violet-50',
-      borderHover: 'hover:border-violet-200',
-    },
-    {
-      title: 'Missing Persons',
-      subtitle: 'Search or report missing',
-      icon: '/icons/search-user.png',
-      path: '/missing-persons/search',
-      iconBg: 'bg-amber-50',
-      borderHover: 'hover:border-amber-200',
-    },
-    {
-      title: 'Disaster Map',
-      subtitle: 'Emergency and safety map',
-      icon: '/icons/flood.png',
-      path: '/citizen/map',
-      iconBg: 'bg-sky-50',
-      borderHover: 'hover:border-sky-200',
-      mobileOnly: true,
-    },
-  ];
 
   return (
-    <div className="min-h-screen bg-slate-50/80 flex flex-col">
+    <div dir="rtl" className="min-h-screen bg-slate-50/80">
       <CitizenNavbar />
+      <main className="max-w-4xl mx-auto w-full px-4 sm:px-6 py-6 sm:py-10 space-y-6">
+        <header className="rounded-3xl border border-slate-200/80 bg-white shadow-sm p-5 sm:p-7">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">نجدة | بلّغ عن خطر</h1>
+          <p className="mt-2 text-sm sm:text-base text-slate-600">
+            اختار نوع البلاغ وحدد مكانه على الخريطة.
+          </p>
+          <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900">
+            نجدة منصة للإبلاغ المجتمعي، ولا ترسل أو توجّه خدمات الطوارئ الرسمية.
+          </p>
+        </header>
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 pt-5 pb-12 space-y-6">
-        {/* Hero Status Card — Clean Layout Inspired by Mobile Safety UI */}
-        <section
-          aria-label="Citizen Safety Information"
-          className={`rounded-3xl shadow-sm border p-5 sm:p-7 relative overflow-hidden ${safetyConfig.cardBg}`}
-        >
-          {/* Subtle decorative blobs */}
-          <div className="pointer-events-none absolute -top-16 -right-16 w-56 h-56 rounded-full bg-indigo-100/40 blur-2xl" />
-          <div className="pointer-events-none absolute -bottom-20 -left-16 w-48 h-48 rounded-full bg-emerald-100/40 blur-2xl" />
-
-          <div className="relative z-10 space-y-5">
-            {/* Top Timestamp */}
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-medium text-slate-500">
-                Update •{' '}
-                {new Date().toLocaleDateString('en-US', {
-                  month: 'short',
-                  day: 'numeric',
-                  year: 'numeric',
-                })}{' '}
-                {new Date().toLocaleTimeString('en-US', {
-                  hour: '2-digit',
-                  minute: '2-digit',
-                })}
-              </span>
-              <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 bg-white/80 border border-slate-200/80 px-2.5 py-1 rounded-full">
-                <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-                Citizen safety
-              </span>
-            </div>
-
-            {/* Headline + Seamless Family Cutout Illustration */}
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-5 sm:gap-8">
-                  <div className="flex-1 text-center sm:text-left">
-                      <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-slate-900 leading-tight tracking-tight">
-                        {safetyConfig.headline}
-                      </h1>
-                        <p className="text-sm sm:text-base text-slate-600 mt-2.5 max-w-xl">
-                          {safetyConfig.subtext}
-                        </p>
-
-                        {/* Desktop Hero Actions & Coverage Stats (Mobile keeps compact layout) */}
-                        <div className="hidden lg:flex flex-wrap items-center gap-2.5 mt-5">
-                          <button
-                            type="button"
-                            onClick={() => navigate('/citizen/sos')}
-                            className="inline-flex items-center gap-2 bg-red-600 hover:bg-red-700 text-white px-4 py-2.5 rounded-xl text-sm font-bold shadow-sm transition-all"
-                          >
-                            <AlertTriangle className="h-4 w-4" />
-                            <span>Send SOS</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => navigate('/citizen/route-watch')}
-                            className="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2.5 rounded-xl text-sm font-bold shadow-sm transition-all"
-                          >
-                            <span>Check Safe Routes</span>
-                            <ArrowRight className="h-4 w-4" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => navigate('/citizen/map')}
-                            className="inline-flex items-center gap-2 bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 px-4 py-2.5 rounded-xl text-sm font-semibold shadow-sm transition-all"
-                          >
-                            <span>View Risk Map</span>
-                          </button>
-                        </div>
-
-                        <div className="hidden lg:flex items-center gap-6 mt-5 pt-4 border-t border-slate-200/70 text-xs text-slate-600">
-                          <div>
-                            <span className="font-extrabold text-slate-900 text-sm">
-                              {activeHazardCount ?? 'View'}
-                            </span>{' '}
-                            <span>
-                              {activeHazardCount === null ? 'Check the hazard map' : 'Verified active hazards'}
-                            </span>
-                          </div>
-                          <div className="h-3.5 w-px bg-slate-300" />
-                          <div>
-                            <span className="font-extrabold text-slate-900 text-sm">
-                              {DISASTER_GUIDES.length}
-                            </span>{' '}
-                            <span>Safety guide topics</span>
-                          </div>
-                          <div className="h-3.5 w-px bg-slate-300" />
-                          <div>
-                            <span className="font-extrabold text-slate-900 text-sm">4</span>{' '}
-                            <span>Emergency hotlines</span>
-                          </div>
-                        </div>
-                      </div>
-
-                        <div className="relative w-28 h-28 sm:w-32 sm:h-32 lg:w-40 lg:h-40 shrink-0 flex justify-center items-center">
-                          <div className="absolute inset-2 rounded-full bg-gradient-to-tr from-emerald-100/80 via-indigo-100/60 to-sky-50/70 blur-2xl -z-10" />
-                          <img
-                            src="/icons/community.png"
-                            alt="Najda community"
-                            className="w-full h-full object-contain drop-shadow-sm select-none"
-                            loading="eager"
-                          />
-                        </div>
-                      </div>
-
-                      {/* Current Location and Direct Emergency Calls */}
-                      <div className="grid grid-cols-1 md:grid-cols-12 gap-3 pt-1">
-                        {/* Location Pill */}
-                        <div className="md:col-span-5 bg-indigo-100/80 border border-indigo-200/70 rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <div className="p-1.5 rounded-xl bg-white text-indigo-600 shadow-sm shrink-0">
-                              <MapPin className="h-4 w-4" />
-                            </div>
-                            <div className="min-w-0">
-                              <p className="text-[10px] font-semibold uppercase tracking-wider text-indigo-700/80">
-                                Your Location
-                              </p>
-                              <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">
-                                {location ? locationName || 'Location Unknown' : 'Getting location...'}
-                              </p>
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={getCurrentLocation}
-                            disabled={refreshingLocation}
-                            className="bg-white hover:bg-indigo-50 text-indigo-700 text-xs font-semibold px-3 py-1.5 rounded-xl shadow-sm border border-indigo-100 transition-colors shrink-0 flex items-center gap-1"
-                          >
-                            <RefreshCw className={`h-3 w-3 ${refreshingLocation ? 'animate-spin' : ''}`} />
-                            <span>Update</span>
-                          </button>
-                        </div>
-
-                        <div className="md:col-span-7 bg-white/90 border border-slate-200/80 rounded-2xl px-3.5 py-2.5">
-                          <div className="flex items-center justify-between gap-2 mb-2">
-                            <p className="text-xs font-bold text-slate-700">Emergency hotlines</p>
-                            <span className="text-[10px] text-slate-500">Tap to call</span>
-                          </div>
-                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                            {[
-                              { number: '123', label: 'Ambulance', color: 'text-emerald-700 bg-emerald-50' },
-                              { number: '122', label: 'Police', color: 'text-blue-700 bg-blue-50' },
-                              { number: '180', label: 'Fire & rescue', color: 'text-red-700 bg-red-50' },
-                              { number: '121', label: 'Electricity', color: 'text-amber-700 bg-amber-50' },
-                            ].map((hotline) => (
-                              <a
-                                key={hotline.number}
-                                href={`tel:${hotline.number}`}
-                                className={`rounded-xl px-2.5 py-2 text-center transition-colors hover:ring-1 hover:ring-slate-300 ${hotline.color}`}
-                              >
-                                <span className="block text-sm font-extrabold">{hotline.number}</span>
-                                <span className="block text-[10px] font-medium">{hotline.label}</span>
-                              </a>
-                            ))}
-                          </div>
-                        </div>
-                      </div>
-                  </div>
-                </section>
-
-                {/* Recent Alerts — Directly after the Hero Status Card */}
-                <section
-                  aria-label="Recent Alerts"
-                  className="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-5 sm:p-6"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-                    <h2 className="text-lg sm:text-xl font-bold text-slate-900">Recent Alerts</h2>
-                    {recentAlerts.length > 0 && recentAlerts[0].timestamp && (
-                      <span className="text-xs text-slate-500 bg-slate-100 px-3 py-1 rounded-full">
-                        Last Update: {new Date(recentAlerts[0].timestamp).toLocaleString()}
-                      </span>
-                    )}
-                  </div>
-
-                  {recentAlerts.length > 0 ? (
-                    <div className="space-y-3">
-                      {recentAlerts.map((alert) => (
-                        <div
-                          key={alert._id}
-                          className="border-l-4 border-amber-500 bg-amber-50/70 p-4 rounded-xl flex items-start justify-between gap-3"
-                        >
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-2 mb-1">
-                              <span
-                                className={`px-2 py-0.5 rounded-full text-xs font-semibold ${getSeverityBadge(
-                                  alert.severity
-                                )}`}
-                              >
-                                {alert.severity}
-                              </span>
-                              <span className="text-sm font-semibold text-slate-800">{alert.type}</span>
-                            </div>
-                            <p className="text-sm text-slate-700 mb-1">{alert.message}</p>
-                            <p className="text-xs text-slate-500">{alert.location}</p>
-                          </div>
-                          <img
-                            src="/icons/warning.png"
-                            alt="Alert"
-                            className="h-9 w-9 object-contain shrink-0"
-                          />
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="bg-slate-50 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                      <div>
-                        <p className="text-sm font-semibold text-slate-800">
-                          {recentAlertsCount === null
-                            ? 'Active alerts could not be loaded.'
-                            : 'No active alerts are listed right now.'}
-                        </p>
-                        <p className="text-xs text-slate-500 mt-1">
-                          Check verified hazards or review the safety steps before you need them.
-                        </p>
-                      </div>
-                      <div className="flex flex-wrap gap-2 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => navigate('/citizen/hazards')}
-                          className="rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-3 py-2 transition-colors"
-                        >
-                          View hazards
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setSelectedGuide(DISASTER_GUIDES[0])}
-                          className="rounded-xl bg-white hover:bg-indigo-50 border border-slate-200 text-slate-700 text-xs font-bold px-3 py-2 transition-colors"
-                        >
-                          Safety guide
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </section>
-
-                {/* Emergency Quick Actions — Clean Flaticon Cards */}
-                <section aria-label="Quick Emergency Actions">
-                  <div className="flex items-center justify-between mb-3">
-                    <div>
-                      <h2 className="text-lg sm:text-xl font-bold text-slate-900">Quick Actions</h2>
-                      <p className="text-xs text-slate-500">Immediate response tools &amp; citizen services</p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => navigate('/citizen/chat')}
-                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-3 py-1.5 rounded-xl transition-colors"
-                    >
-                      <Sparkles className="h-3.5 w-3.5" />
-                      <span>AI Safety Assistant</span>
-                    </button>
-                  </div>
-
-                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
-                    {quickActions.map((action) => (
-                      <button
-                        key={action.path}
-                        type="button"
-                        onClick={() => navigate(action.path)}
-                        className={`group relative bg-white rounded-2xl p-4 border shadow-sm hover:shadow-md transition-all duration-200 text-left flex flex-col justify-between ${action.mobileOnly ? 'lg:hidden' : ''
-                          } ${action.highlight
-                            ? 'border-red-200 ring-1 ring-red-100'
-                            : 'border-slate-200/80'
-                          } ${action.borderHover}`}
-                      >
-                        {action.badge && (
-                          <span className="absolute top-3 right-3 bg-indigo-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">
-                            {action.badge}
-                          </span>
-                        )}
-                        <div
-                          className={`w-12 h-12 rounded-2xl ${action.iconBg} flex items-center justify-center mb-3 group-hover:scale-105 transition-transform`}
-                        >
-                          <img
-                            src={action.icon}
-                            alt={action.title}
-                            className="h-8 w-8 object-contain"
-                          />
-                        </div>
-                        <div>
-                          <h3 className="text-sm sm:text-base font-bold text-slate-900 flex items-center justify-between">
-                            <span>{action.title}</span>
-                            <ArrowRight className="h-3.5 w-3.5 text-slate-400 group-hover:translate-x-0.5 group-hover:text-indigo-600 transition-all" />
-                          </h3>
-                          <p className="text-xs text-slate-500 mt-0.5 line-clamp-1">{action.subtitle}</p>
-                        </div>
-                      </button>
-                    ))}
-                  </div>
-                </section>
-
-                {/* Disaster Preparedness Guide — Directly Inspired by 3rd Image */}
-                <section aria-label="Disaster Guide">
-                  <div className="flex items-center justify-between mb-3">
-                    <div>
-                      <h2 className="text-lg sm:text-xl font-bold text-slate-900">Disaster Guide</h2>
-                      <p className="text-xs text-slate-500">Tap any hazard for quick Egypt safety steps</p>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-3 sm:grid-cols-6 gap-3">
-                    {DISASTER_GUIDES.map((guide) => (
-                      <div key={guide.id} className="flex flex-col gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setSelectedGuide(guide)}
-                          className="min-h-28 w-full bg-white hover:bg-indigo-50/40 border border-slate-200/80 hover:border-indigo-200 rounded-2xl p-3.5 sm:p-4 shadow-sm hover:shadow transition-all flex flex-col items-center justify-center text-center group"
-                        >
-                          <div className="h-12 w-12 sm:h-14 sm:w-14 flex items-center justify-center mb-2 group-hover:scale-110 transition-transform">
-                            <span className="text-3xl sm:text-4xl" aria-hidden="true">{guide.icon}</span>
-                          </div>
-                          <span className="text-xs sm:text-sm font-semibold text-slate-800">
-                            {guide.title}
-                          </span>
-                        </button>
-                        {(guide.id === 'flood-rain' || guide.id === 'electric-hazard') && (
-                          <button
-                            type="button"
-                            onClick={() => navigate(`/citizen/hazards?type=${guide.id === 'flood-rain' ? 'flood' : 'electric'}`)}
-                            className="rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold py-2 px-2 transition-colors"
-                          >
-                            بلّغ دلوقتي
-                          </button>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </section>
-
-                {/* SOS Operations & Flood Analytics — Clean Split Row */}
-                <section className="grid grid-cols-1 lg:grid-cols-12 gap-5" aria-label="Operations and Analytics">
-                  {/* SOS Emergency Operations */}
-                  <div className="lg:col-span-6 bg-white rounded-3xl border border-slate-200/80 shadow-sm p-5 sm:p-6 flex flex-col justify-between">
-                    <div className="flex items-start justify-between gap-3 mb-4">
-                      <div>
-                        <div className="inline-flex items-center gap-1.5 text-xs font-bold text-red-600 bg-red-50 px-2.5 py-1 rounded-full mb-2">
-                          <AlertTriangle className="h-3.5 w-3.5" />
-                          <span>                          SOS Request &amp; Tracking</span>
-                        </div>
-                        <h3 className="text-lg font-bold text-slate-900">
-                          Send an SOS request and follow its status
-                        </h3>
-                        <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                          Najda does not dispatch official emergency services.
-                        </p>
-                      </div>
-                      <img
-                        src="/icons/sos.png"
-                        alt="SOS Beacon"
-                        className="h-11 w-11 object-contain shrink-0"
-                      />
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <button
-                        type="button"
-                        onClick={() => navigate('/citizen/submit-sos')}
-                        className="bg-red-600 hover:bg-red-700 text-white px-4 py-3.5 rounded-2xl shadow-sm transition-all flex items-center justify-between font-semibold text-sm"
-                      >
-                        <span>Submit Emergency Request</span>
-                        <ArrowRight className="h-4 w-4 shrink-0" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => navigate('/citizen/sos-tracker')}
-                        className="bg-slate-900 hover:bg-slate-800 text-white px-4 py-3.5 rounded-2xl shadow-sm transition-all flex items-center justify-between font-semibold text-sm"
-                      >
-                        <span>Track SOS on Map</span>
-                        <ArrowRight className="h-4 w-4 shrink-0" />
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Flood Analytics Platform */}
-                  <button
-                    type="button"
-                    onClick={() => navigate('/citizen/hazards')}
-                    className="lg:col-span-6 text-left bg-gradient-to-br from-indigo-600 to-violet-700 text-white rounded-3xl shadow-sm p-5 sm:p-6 flex flex-col justify-between hover:from-indigo-700 hover:to-violet-800 transition-colors"
-                  >
-                    <div className="flex items-start justify-between gap-3 mb-4 w-full">
-                      <div>
-                        <span className="inline-flex items-center gap-1.5 text-[11px] font-bold bg-white/15 text-indigo-50 px-2.5 py-1 rounded-full mb-2">
-                          بلاغات مؤكدة
-                        </span>
-                        <h3 className="text-lg font-bold">مخاطر نشطة على الخريطة</h3>
-                        <p className="text-xs sm:text-sm text-indigo-100 mt-1">
-                          سيول ومخاطر كهربائية تم التحقق منها.
-                        </p>
-                      </div>
-                      <div className="p-2 rounded-2xl bg-white/95 shrink-0">
-                        <img
-                          src="/icons/analytics.png"
-                          alt=""
-                          className="h-9 w-9 object-contain"
-                        />
-                      </div>
-                    </div>
-                    <div className="flex items-center justify-between gap-3 pt-1 w-full">
-                      <p className="text-sm text-indigo-100">عرض بلاغات المخاطر</p>
-                      <span className="text-3xl font-extrabold" aria-live="polite">
-                        {activeHazardCount ?? 'View'}
-                      </span>
-                    </div>
-                  </button>
-                </section>
-
-                {/* My SOS Section - Only show if user is logged in */}
-                {citizenAuthService.isAuthenticated() && (
-                  <section className="pt-2">
-                    <h2 className="text-lg sm:text-xl font-bold text-slate-900 mb-3">My SOS Signals</h2>
-                    <CitizenSOSDashboard />
-                  </section>
-                )}
-              </main>
-
-      {/* Disaster Guide Modal */}
-            {selectedGuide && (
-              <div
-                className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fadeIn"
-                onClick={() => setSelectedGuide(null)}
+        <section aria-labelledby="hazard-types-heading">
+          <h2 id="hazard-types-heading" className="mb-3 text-lg font-bold text-slate-900">
+            اختار نوع البلاغ
+          </h2>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            {HAZARDS.map((hazard) => (
+              <button
+                key={hazard.type}
+                type="button"
+                onClick={() => navigate(`/citizen/hazards?type=${hazard.type}`)}
+                className={`min-h-32 rounded-2xl border p-4 text-right shadow-sm transition hover:-translate-y-0.5 hover:shadow-md ${hazard.color}`}
               >
-                <div
-                  className="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-6 shadow-2xl border border-slate-200 animate-slideUp"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <div className="flex items-start justify-between gap-3 mb-4">
-                    <div className="flex items-center gap-3">
-                      <div className="p-2.5 rounded-2xl bg-indigo-50">
-                        <span className="text-3xl" aria-hidden="true">{selectedGuide.icon}</span>
-                      </div>
-                      <div>
-                        <h3 className="text-lg font-extrabold text-slate-900">
-                          إرشادات السلامة: {selectedGuide.title}
-                        </h3>
-                        <p className="text-xs text-slate-500">{selectedGuide.summary}</p>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedGuide(null)}
-                      className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100"
-                      aria-label="Close guide"
-                    >
-                      <X className="h-5 w-5" />
-                    </button>
-                  </div>
-
-                  <ul className="space-y-2.5 mb-5">
-                    {selectedGuide.tips.map((tip, idx) => (
-                      <li
-                        key={idx}
-                        className="flex items-start gap-2.5 text-sm text-slate-700 bg-slate-50 rounded-xl p-3"
-                      >
-                        <span className="h-5 w-5 rounded-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
-                          {idx + 1}
-                        </span>
-                        <span>{tip}</span>
-                      </li>
-                    ))}
-                  </ul>
-
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedGuide(null);
-                        navigate('/citizen/chat');
-                      }}
-                      className="bg-indigo-600 hover:bg-indigo-700 text-white py-2.5 px-4 rounded-xl text-sm font-semibold transition-colors"
-                    >
-                      Ask AI Assistant
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedGuide(null);
-                        navigate('/citizen/emergency-contacts');
-                      }}
-                      className="border border-slate-200 hover:bg-slate-50 text-slate-700 py-2.5 px-4 rounded-xl text-sm font-semibold transition-colors"
-                    >
-                      Emergency Numbers
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            <Footer />
+                <span className="block text-3xl" aria-hidden="true">{hazard.icon}</span>
+                <span className="mt-2 block font-bold text-slate-900">{hazard.title}</span>
+                <span className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-indigo-700">
+                  بلّغ دلوقتي <ArrowLeft className="h-3.5 w-3.5" />
+                </span>
+              </button>
+            ))}
           </div>
-          );
+        </section>
+
+        <button
+          type="button"
+          onClick={() => navigate('/citizen/sos')}
+          className="flex w-full items-center justify-between rounded-2xl bg-red-600 px-5 py-4 text-right font-bold text-white shadow-sm transition hover:bg-red-700"
+        >
+          <span className="flex items-center gap-2"><AlertTriangle className="h-5 w-5" /> طلب SOS</span>
+          <ArrowLeft className="h-5 w-5" />
+        </button>
+
+        <section aria-labelledby="emergency-numbers-heading" className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h2 id="emergency-numbers-heading" className="font-bold text-slate-900">أرقام الطوارئ في مصر</h2>
+            <span className="text-xs text-slate-500">اضغط للاتصال</span>
+          </div>
+          <div className="grid grid-cols-4 gap-2">
+            {EMERGENCY_NUMBERS.map((item) => (
+              <a
+                key={item.number}
+                href={`tel:${item.number}`}
+                className={`rounded-xl px-2 py-2.5 text-center ${item.color}`}
+              >
+                <span className="block text-lg font-extrabold" dir="ltr">{item.number}</span>
+                <span className="block text-[11px] font-medium">{item.label}</span>
+              </a>
+            ))}
+          </div>
+        </section>
+
+        <button
+          type="button"
+          onClick={() => navigate('/citizen/map')}
+          className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-800 shadow-sm transition hover:bg-slate-50"
+        >
+          <MapPin className="h-4 w-4 text-indigo-600" />
+          فتح خريطة المواطنين
+          <ArrowLeft className="h-4 w-4" />
+        </button>
+      </main>
+    </div>
+  );
 };
 
-          export default CitizenDashboard;
+export default CitizenDashboard;

@@ -3,7 +3,7 @@ const mongoose = require('mongoose');
 const HazardReportSchema = new mongoose.Schema({
   type: {
     type: String,
-    enum: ['flood', 'electric'],
+    enum: ['flood', 'building-collapse', 'fire', 'gas-leak', 'electric', 'road-accident'],
     required: true
   },
   location: {
@@ -25,6 +25,22 @@ const HazardReportSchema = new mongoose.Schema({
     trim: true,
     maxlength: 300,
     default: ''
+  },
+  address: {
+    type: String,
+    trim: true,
+    maxlength: 250,
+    default: ''
+  },
+  landmark: {
+    type: String,
+    trim: true,
+    maxlength: 150,
+    default: ''
+  },
+  water_entered_home: {
+    type: Boolean,
+    default: null
   },
   photo_data_url: {
     type: String,

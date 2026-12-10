@@ -30,12 +30,20 @@ const isExpiredFlood = (hazard, now = Date.now()) => (
 
 router.post('/hazards', async (req, res) => {
   try {
-    const { type, location, note = '', photo } = req.body;
-    if (!['flood', 'electric'].includes(type) || !isValidEgyptLocation(location)) {
+    const { type, location, address, landmark, water_entered_home, note = '', photo } = req.body;
+    const validTypes = ['flood', 'building-collapse', 'fire', 'gas-leak', 'electric', 'road-accident'];
+    if (!validTypes.includes(type) || !isValidEgyptLocation(location)) {
       return res.status(400).json({
         success: false,
         message: 'Choose a hazard type and provide coordinates within Egypt.'
       });
+    }
+    if (typeof address !== 'string' || !address.trim() || address.trim().length > 250 ||
+        typeof landmark !== 'string' || !landmark.trim() || landmark.trim().length > 150) {
+      return res.status(400).json({ success: false, message: 'Provide an address and landmark in Egypt.' });
+    }
+    if (type === 'flood' && typeof water_entered_home !== 'boolean') {
+      return res.status(400).json({ success: false, message: 'Specify whether the water entered the home.' });
     }
     if (typeof note !== 'string' || note.length > 300) {
       return res.status(400).json({ success: false, message: 'The note must be 300 characters or fewer.' });
@@ -50,6 +58,9 @@ router.post('/hazards', async (req, res) => {
     const hazard = await HazardReport.create({
       type,
       location,
+      address: address.trim(),
+      landmark: landmark.trim(),
+      water_entered_home: type === 'flood' ? water_entered_home : null,
       note: note.trim(),
       photo_data_url: photo || null,
       status: 'pending'
@@ -90,6 +101,9 @@ router.get('/admin/hazards', authenticateToken, requireResponder, async (_req, r
       data: hazards.map((hazard) => ({
         ...publicHazard(hazard),
         note: hazard.note,
+        address: hazard.address,
+        landmark: hazard.landmark,
+        water_entered_home: hazard.water_entered_home,
         photo: hazard.photo_data_url,
         verified_at: hazard.verified_at,
         verified_by: hazard.verified_by,

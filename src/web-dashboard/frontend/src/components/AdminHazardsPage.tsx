@@ -5,12 +5,16 @@ import toast from 'react-hot-toast';
 import MainLayout from './MainLayout';
 
 type HazardStatus = 'pending' | 'verified' | 'rejected' | 'resolved';
+type HazardType = 'flood' | 'building-collapse' | 'fire' | 'gas-leak' | 'electric' | 'road-accident';
 
 interface Hazard {
   id: string;
-  type: 'flood' | 'electric';
+  type: HazardType;
   status: HazardStatus;
   location: { lat: number; lng: number };
+  address: string;
+  landmark: string;
+  water_entered_home: boolean | null;
   note: string;
   photo: string | null;
   created_at: string;
@@ -18,6 +22,15 @@ interface Hazard {
 }
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000';
+
+const HAZARD_LABELS: Record<HazardType, string> = {
+  flood: 'سيول وأمطار',
+  'building-collapse': 'انهيار عقار',
+  fire: 'حريق',
+  'gas-leak': 'تسرب غاز',
+  electric: 'عمود أو سلك كهربا',
+  'road-accident': 'حادث طريق',
+};
 
 const AdminHazardsPage: React.FC = () => {
   const [hazards, setHazards] = useState<Hazard[]>([]);
@@ -78,10 +91,16 @@ const AdminHazardsPage: React.FC = () => {
                   <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                     <div className="space-y-2">
                       <div className="flex flex-wrap gap-2 items-center">
-                        <h2 className="font-bold text-slate-900">{hazard.type === 'flood' ? 'سيول / تجمع مياه' : 'عمود / سلك كهرباء'}</h2>
+                        <h2 className="font-bold text-slate-900">{HAZARD_LABELS[hazard.type]}</h2>
                         <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold">{hazard.status}</span>
                         {hazard.expired && <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs text-amber-800">انتهت صلاحية البلاغ</span>}
                       </div>
+                      <p className="text-sm text-slate-600">{hazard.address} · {hazard.landmark}</p>
+                      {hazard.type === 'flood' && (
+                        <p className="text-sm text-slate-600">
+                          المية دخلت البيت؟ {hazard.water_entered_home ? 'أيوه' : 'لأ'}
+                        </p>
+                      )}
                       <p className="text-sm text-slate-600">{hazard.note || 'بدون ملاحظة'} · {hazard.location.lat.toFixed(5)}, {hazard.location.lng.toFixed(5)}</p>
                       <p className="text-xs text-slate-500">{new Date(hazard.created_at).toLocaleString('ar-EG')}</p>
                       {hazard.photo && <img src={hazard.photo} alt="صورة مرفقة بالبلاغ" className="max-h-64 rounded-xl border border-slate-200 object-contain" />}

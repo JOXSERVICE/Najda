@@ -42,14 +42,14 @@ const CitizenNavbar: React.FC = () => {
 
   const primaryNavItems: NavItem[] = [
     { path: '/citizen', label: 'Home', icon: Home },
-    { path: '/citizen/sos', label: 'SOS', icon: AlertTriangle, accent: 'danger' },
     { path: '/citizen/route-watch', label: 'Najda Routes', shortLabel: 'Routes', icon: Navigation },
     { path: '/citizen/relief-tracker', label: 'Relief', icon: Package },
-    { path: '/citizen/map', label: 'Map', icon: Map },
     { path: '/missing-persons/search', label: 'Missing', icon: Search },
   ];
 
   const secondaryNavItems: NavItem[] = [
+    { path: '/citizen/sos', label: 'SOS', icon: AlertTriangle, accent: 'danger' },
+    { path: '/citizen/map', label: 'Map', icon: Map },
     {
       path: '/citizen/emergency-contacts',
       label: 'Emergency Contacts',

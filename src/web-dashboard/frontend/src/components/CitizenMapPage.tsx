@@ -89,11 +89,29 @@ interface UserReport {
 
 interface Hazard {
   id: string;
-  type: 'flood' | 'electric';
+  type: 'flood' | 'building-collapse' | 'fire' | 'gas-leak' | 'electric' | 'road-accident';
   location: Location;
   status: 'verified';
   created_at: string;
 }
+
+const HAZARD_MAP_LABELS: Record<Hazard['type'], string> = {
+  flood: 'سيول وأمطار',
+  'building-collapse': 'انهيار عقار',
+  fire: 'حريق',
+  'gas-leak': 'تسرب غاز',
+  electric: 'عمود أو سلك كهربا',
+  'road-accident': 'حادث طريق',
+};
+
+const HAZARD_MAP_ICONS: Record<Hazard['type'], string> = {
+  flood: '🌊',
+  'building-collapse': '🏚️',
+  fire: '🔥',
+  'gas-leak': '💨',
+  electric: '⚡',
+  'road-accident': '🚗',
+};
 
 // Component to update map view
 const ChangeView: React.FC<{ center: [number, number]; zoom: number }> = ({ center, zoom }) => {
@@ -649,12 +667,15 @@ const CitizenMapPage: React.FC = () => {
                 <Marker
                   key={`hazard-${hazard.id}`}
                   position={[hazard.location.lat, hazard.location.lng]}
-                  icon={createCustomIcon(hazard.type === 'flood' ? '#2563eb' : '#f59e0b', hazard.type === 'flood' ? '🌊' : '⚡')}
+                  icon={createCustomIcon(
+                    hazard.type === 'flood' ? '#2563eb' : hazard.type === 'electric' ? '#f59e0b' : '#e11d48',
+                    HAZARD_MAP_ICONS[hazard.type]
+                  )}
                 >
                   <Popup>
                     <div className="min-w-[180px]">
                       <h3 className="font-bold text-slate-900">
-                        {hazard.type === 'flood' ? 'بلاغ سيول مؤكد' : 'بلاغ خطر كهربائي مؤكد'}
+                        بلاغ مؤكد: {HAZARD_MAP_LABELS[hazard.type]}
                       </h3>
                       <p className="text-xs text-slate-500 mt-1">
                         {new Date(hazard.created_at).toLocaleString('ar-EG')}

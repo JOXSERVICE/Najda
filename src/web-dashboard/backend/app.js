@@ -196,7 +196,7 @@ app.get('/api/geocode/reverse', async (req, res) => {
 
     const axios = require('axios');
     const response = await axios.get(
-      `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&addressdetails=1`,
+      `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&addressdetails=1&accept-language=ar`,
       {
         timeout: 8000,
         headers: {

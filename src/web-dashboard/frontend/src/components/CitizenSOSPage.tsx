@@ -216,28 +216,11 @@ const CitizenSOSPage: React.FC = () => {
               </div>
             </div>
           </div>
-          <span className="hidden sm:inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-red-50 text-red-700 border border-red-200">
-            Priority Dispatch
-          </span>
         </div>
       </div>
 
       <div className="max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
         <div className="max-w-2xl mx-auto space-y-5">
-          {/* Warning Banner */}
-          <div className="bg-rose-50 border border-rose-200/90 p-4 rounded-2xl">
-            <div className="flex items-start space-x-3">
-              <AlertCircle className="h-5 w-5 text-red-600 flex-shrink-0 mt-0.5" />
-              <div>
-                <h3 className="font-bold text-red-800 text-sm mb-0.5">Emergency Use Only</h3>
-                <p className="text-red-700 text-xs sm:text-sm leading-relaxed">
-                  This SOS button is for life-threatening emergencies only. Misuse may result in penalties.
-                  Najda does not dispatch official emergency services. Call the relevant service directly for immediate help.
-                </p>
-              </div>
-            </div>
-          </div>
-
           {/* Emergency Contacts */}
           <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-5 sm:p-6">
             <h3 className="text-base sm:text-lg font-bold text-slate-900 mb-3">Emergency Numbers — Call directly</h3>
@@ -272,6 +255,20 @@ const CitizenSOSPage: React.FC = () => {
                 </div>
                 <span className="text-xl font-extrabold text-orange-600">180</span>
               </a>
+            </div>
+          </div>
+
+          {/* Warning Banner */}
+          <div className="bg-rose-50 border border-rose-200/90 p-4 rounded-2xl">
+            <div className="flex items-start space-x-3">
+              <AlertCircle className="h-5 w-5 text-red-600 flex-shrink-0 mt-0.5" />
+              <div>
+                <h3 className="font-bold text-red-800 text-sm mb-0.5">Emergency Use Only</h3>
+                <p className="text-red-700 text-xs sm:text-sm leading-relaxed">
+                  This SOS button is for life-threatening emergencies only. Misuse may result in penalties.
+                  Najda does not dispatch official emergency services. Call the relevant service directly for immediate help.
+                </p>
+              </div>
             </div>
           </div>
 

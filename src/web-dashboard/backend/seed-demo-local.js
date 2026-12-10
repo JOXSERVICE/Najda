@@ -34,6 +34,9 @@ const buildDemoRecords = () => {
       {
         type: 'flood',
         location: { lat: 30.0444, lng: 31.2357 },
+        address: 'تجريبي — وسط القاهرة',
+        landmark: 'تجريبي — ميدان التحرير',
+        water_entered_home: false,
         note: 'تجريبي — تجمع مياه في شارع بوسط القاهرة.',
         status: 'verified',
         created_at: now,
@@ -42,6 +45,9 @@ const buildDemoRecords = () => {
       {
         type: 'electric',
         location: { lat: 31.2001, lng: 29.9187 },
+        address: 'تجريبي — سموحة، الإسكندرية',
+        landmark: 'تجريبي — شارع تجريبي',
+        water_entered_home: null,
         note: 'تجريبي — سلك كهرباء منخفض في منطقة سموحة، الإسكندرية.',
         status: 'verified',
         created_at: now,
