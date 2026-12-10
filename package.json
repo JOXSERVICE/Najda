@@ -1,4 +1,7 @@
 {
+  "scripts": {
+    "web:local": "sh src/web-dashboard/run-local.sh"
+  },
   "dependencies": {
     "@react-native-community/netinfo": "^11.4.1",
     "express-mongo-sanitize": "^2.2.0",

@@ -57,6 +57,20 @@ This is the backend API for the National Disaster Platform web dashboard, provid
    npm run dev
    ```
 
+### Run the local frontend and backend together
+
+From the repository root, run:
+
+```bash
+npm run web:local
+```
+
+This starts the frontend at `http://localhost:5174`, the backend on `127.0.0.1:5002`, and a local-only MongoDB on `127.0.0.1:27018`. It uses the MongoDB binary under `~/Library/Application Support/NajdaLocal`; set `MONGOD_BIN` if it is installed elsewhere. The command overrides connection and development-auth settings at runtime without editing `.env`. Keep `JWT_SECRET` configured in the backend `.env`.
+
+The script does not stop existing processes if ports `5002` or `5174` are occupied. Press Ctrl+C to stop only services it started; local database files are retained.
+
+With the local stack running, verify the API using `npm test` from `src/web-dashboard/backend`.
+
 ## 🧪 Testing
 
 Run the test suite to verify all endpoints are working:
@@ -97,6 +111,7 @@ This will test:
 |----------|-------------|---------|
 | `MONGO_URI` | MongoDB connection string | Required |
 | `PORT` | Server port | 5000 |
+| `HOST` | Address the server listens on | `0.0.0.0` |
 | `JWT_SECRET` | JWT signing secret | Required |
 
 ### Database Models

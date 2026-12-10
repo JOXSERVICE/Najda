@@ -142,17 +142,10 @@ router.post('/register-push', authenticateToken, async (req, res) => {
 router.get('/my-sos', authenticateToken, async (req, res) => {
   try {
     const citizenId = req.user.citizenId || req.user.individualId;
-    console.log('[MY SOS] Fetching SOS for citizen:', citizenId);
-    console.log('[MY SOS] User object:', req.user);
     
     const sosSignals = await SosSignal.find({ user_id: citizenId })
       .sort({ created_at: -1 })
       .limit(20);
-    
-    console.log('[MY SOS] Found', sosSignals.length, 'SOS signals');
-    if (sosSignals.length > 0) {
-      console.log('[MY SOS] Sample SOS user_ids:', sosSignals.slice(0, 3).map(s => s.user_id));
-    }
     
     res.json({
       success: true,

@@ -1,0 +1,159 @@
+{
+  "planHash": "c10012059c246f2df29820b9c55fda8450ad210081c7a2bfb3b6c7d8118a4120",
+  "phase": "standalone",
+  "recordedAtUtc": "2026-12-10T13:46:10.8436830Z",
+  "retryCount": 0,
+  "resetBaseline": false,
+  "complete": true,
+  "result": {
+    "setupSucceeded": true,
+    "setupDurationMs": 0,
+    "setupFailureOutput": null,
+    "assertions": [
+      {
+        "name": "tests-pass",
+        "kind": "process",
+        "verificationMethod": "test-results",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": 0,
+        "outputSample": "\n\u003E backend@1.0.0 test\n\u003E node --test\n\nTAP version 13\n# Subtest: local API health endpoint responds successfully\nok 1 - local API health endpoint responds successfully\n  ---\n  duration_ms: 70.812967\n  type: \u0027test\u0027\n  ...\n1..1\n# tests 1\n# suites 0\n# pass 1\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 626.204627\n",
+        "durationMs": 1409,
+        "testResults": {
+          "testFramework": "unknown",
+          "runnerDetectedFrom": "none",
+          "testsTotal": 0,
+          "testsPassed": 0,
+          "testsFailed": 0,
+          "testsSkipped": 0,
+          "parseFailed": true
+        }
+      },
+      {
+        "name": "frontend-builds",
+        "kind": "process",
+        "verificationMethod": "exit-code",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": 0,
+        "outputSample": "\n\u003E frontend@0.0.0 build\n\u003E tsc -b \u0026\u0026 vite build\n\nvite v7.3.8 building client environment for production...\ntransforming...\n\u2713 2751 modules transformed.\nrendering chunks...\ncomputing gzip size...\ndist/index.html                              0.68 kB \u2502 gzip:   0.41 kB\ndist/assets/index-rPsSjPJQ.css              98.85 kB \u2502 gzip:  20.40 kB\n\n(!) Some chunks are larger than 500 kB after minification. Consider:\n- Using dynamic import() to code-split the application\n- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks\n- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.\ndist/assets/purify.es-CvZeefXj.js           31.67 kB \u2502 gzip:  12.21 kB\ndist/assets/index.es-BMNPdlMR.js           158.54 kB \u2502 gzip:  52.87 kB\ndist/assets/html2canvas.esm-DXEQVQnt.js    201.04 kB \u2502 gzip:  47.43 kB\ndist/assets/index-db1OQFVZ.js            1,827.50 kB \u2502 gzip: 499.02 kB\n\u2713 built in 11.70s\n",
+        "durationMs": 13444
+      },
+      {
+        "name": "frontend-lint",
+        "kind": "process",
+        "verificationMethod": "exit-code",
+        "passed": false,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": 1,
+        "outputSample": "\n\u003E frontend@0.0.0 lint\n\u003E eslint .\n\n\n/Users/abdou/Downloads/resq-main 2/src/web-dashboard/frontend/src/components/AdminIncidentReportsPage.tsx\n  110:21  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any\n  134:21  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any\n\n/Users/abdou/Downloads/resq-main 2/src/web-dashboard/frontend/src/components/AdminReviewDashboard.tsx\n   65:6   warning  React Hook useEffect has a missing dependency: \u0027fetchReports\u0027. Either include it or remove the dependency array  react-hooks/exhaustive-deps\n   73:21  error    Unexpected any. Specify a different type                                                                         @typescript-eslint/no-explicit-any\n  124:21  error    Unexpected any. Specify a different type                                                                         @typescript-eslint/no-explicit-any\n  157:21  error    Unexpected any. Specify a different type                                                                         @typescript-eslint/no-explicit-any\n  181:16  error    \u0027error\u0027 is defined but never used                                                                                @typescript-eslint/no-unused-vars\n  218:16  error    \u0027error\u0027 is defined but never used                                                                                @typescript-eslint/no-unused-vars\n  287:93  error    Unexpected any. Specify a different type                                                                         @typescript-eslint/no-explicit-any\n\n/Users/abdou/Downloads/resq-main 2/src/web-dashboard/frontend/src/components/CitizenLoginPage.tsx\n  44:21  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any\n\n/Users/abdou/Downloads/resq-main 2/src/web-dashboard/frontend/src/components/CitizenMapPage.tsx\n   14:37  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any\n  112:64  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any\n  467:71  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any\n  498:66  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any\n  546:65  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any\n  578:51  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any\n  678:64  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any\n\n/Users/abdou/Downloads/resq-main 2/src/web-dashboard/frontend/src/components/CitizenReportPage.tsx\n  91:21  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any\n\n/Users/abdou/Downloads/resq-main 2/src/web-dashboard/frontend/src/components/CitizenSOSDashboard.tsx\n   44:6   warning  React Hook useEffect has a missing dependency: \u0027fetchMySOS\u0027. Either include it or remove the dependency array  react-hooks/exhaustive-deps\n  104:21  error    Unexpected any. Specify a different type                                                                       @typescript-eslint/no-explicit-any\n  136:21  error    Unexpected any. Specify a different type                                                                       @typescript-eslint/no-explicit-any\n\n/Users/abdou/Downloads/resq-main 2/src/web-dashboard/frontend/src/components/CitizenSOSPage.tsx\n  185:21  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any\n\n/Users/abdou/Downloads/resq-main 2/src/web-dashboard/frontend/src/components/CitizenSignupPage.tsx\n  73:21  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any\n\n/Users/abdou/Downloads/resq-main 2/src/web-dashboard/frontend/src/components/CreateDisasterForm.tsx\n  42:73  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any\n  59:60  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any\n\n/Users/abdou/Downloads/resq-main 2/src/web-dashboard/frontend/src/components/Dashboard.tsx\n  145:43  \n\u2026[truncated]",
+        "durationMs": 7032
+      }
+    ],
+    "executions": [
+      {
+        "source": "devServer",
+        "resolvedExecutable": "/usr/local/bin/npm",
+        "args": [
+          "run",
+          "web:local"
+        ],
+        "cwd": "/Users/abdou/Downloads/resq-main 2",
+        "env": {},
+        "prependPath": [],
+        "platform": "darwin",
+        "nodeExecutable": "/usr/local/bin/node",
+        "nodeVersion": "v22.23.5",
+        "packageManager": "npm",
+        "packageManagerExecutable": "/usr/local/bin/npm",
+        "packageManagerVersion": "10.9.9",
+        "cleanup": {
+          "RootProcessId": 77403,
+          "Completed": true,
+          "ProcessesObserved": 1,
+          "ProcessesTerminated": 1,
+          "Failure": null
+        }
+      },
+      {
+        "source": "tests-pass",
+        "resolvedExecutable": "/usr/local/bin/npm",
+        "args": [
+          "test"
+        ],
+        "cwd": "/Users/abdou/Downloads/resq-main 2/src/web-dashboard/backend",
+        "env": {
+          "NAJDA_API_URL": "http://127.0.0.1:5002"
+        },
+        "prependPath": [],
+        "platform": "darwin",
+        "nodeExecutable": "/usr/local/bin/node",
+        "nodeVersion": "v22.23.5",
+        "packageManager": "npm",
+        "packageManagerExecutable": "/usr/local/bin/npm",
+        "packageManagerVersion": "10.9.9",
+        "cleanup": {
+          "RootProcessId": 77582,
+          "Completed": true,
+          "ProcessesObserved": 1,
+          "ProcessesTerminated": 0,
+          "Failure": null
+        }
+      },
+      {
+        "source": "frontend-builds",
+        "resolvedExecutable": "/usr/local/bin/npm",
+        "args": [
+          "run",
+          "build"
+        ],
+        "cwd": "/Users/abdou/Downloads/resq-main 2/src/web-dashboard/frontend",
+        "env": {},
+        "prependPath": [],
+        "platform": "darwin",
+        "nodeExecutable": "/usr/local/bin/node",
+        "nodeVersion": "v22.23.5",
+        "packageManager": "npm",
+        "packageManagerExecutable": "/usr/local/bin/npm",
+        "packageManagerVersion": "10.9.9",
+        "cleanup": {
+          "RootProcessId": 77619,
+          "Completed": true,
+          "ProcessesObserved": 1,
+          "ProcessesTerminated": 0,
+          "Failure": null
+        }
+      },
+      {
+        "source": "frontend-lint",
+        "resolvedExecutable": "/usr/local/bin/npm",
+        "args": [
+          "run",
+          "lint"
+        ],
+        "cwd": "/Users/abdou/Downloads/resq-main 2/src/web-dashboard/frontend",
+        "env": {},
+        "prependPath": [],
+        "platform": "darwin",
+        "nodeExecutable": "/usr/local/bin/node",
+        "nodeVersion": "v22.23.5",
+        "packageManager": "npm",
+        "packageManagerExecutable": "/usr/local/bin/npm",
+        "packageManagerVersion": "10.9.9",
+        "cleanup": {
+          "RootProcessId": 77675,
+          "Completed": true,
+          "ProcessesObserved": 1,
+          "ProcessesTerminated": 0,
+          "Failure": null
+        }
+      }
+    ]
+  }
+}

@@ -5,11 +5,7 @@ import {
   AlertTriangle,
   ArrowRight,
   RefreshCw,
-  Droplets,
-  Wind,
-  Archive,
   X,
-  PhoneCall,
   ShieldCheck,
   Sparkles,
 } from 'lucide-react';
@@ -22,13 +18,6 @@ import { citizenAuthService } from '../services/citizenAuthService';
 interface Location {
   lat: number;
   lng: number;
-}
-
-interface Weather {
-  temperature: string;
-  condition: string;
-  humidity: string;
-  windSpeed: string;
 }
 
 interface Alert {
@@ -128,13 +117,10 @@ const CitizenDashboard: React.FC = () => {
   const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000';
   const [location, setLocation] = useState<Location | null>(null);
   const [locationName, setLocationName] = useState<string>('Getting location...');
-  const [weather, setWeather] = useState<Weather | null>(null);
-  const [riskStatus, setRiskStatus] = useState<string>('Unavailable');
   const [recentAlerts, setRecentAlerts] = useState<Alert[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [recentAlertsCount, setRecentAlertsCount] = useState<number | null>(null);
   const [refreshingLocation, setRefreshingLocation] = useState(false);
   const [selectedGuide, setSelectedGuide] = useState<DisasterGuideItem | null>(null);
-  const [showPortfolioToast, setShowPortfolioToast] = useState(true);
   const [activeHazardCount, setActiveHazardCount] = useState<number | null>(null);
 
   useEffect(() => {
@@ -265,50 +251,13 @@ const CitizenDashboard: React.FC = () => {
     setLocationName(`${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)}`);
   }, [API_BASE_URL]);
 
-  const fetchWeather = useCallback(async (coords: Location) => {
-    try {
-      const response = await axios.get(`${API_BASE_URL}/api/public/weather`, {
-        params: {
-          lat: coords.lat,
-          lng: coords.lng,
-        },
-      });
-
-      if (response.data.success) {
-        setWeather(response.data.data);
-      }
-    } catch (error) {
-      console.error('Weather fetch error:', error);
-      setWeather(null);
-    }
-  }, [API_BASE_URL]);
-
-  const fetchRiskStatus = useCallback(async (coords: Location) => {
-    try {
-      const response = await axios.get(`${API_BASE_URL}/api/public/risk-assessment`, {
-        params: {
-          lat: coords.lat,
-          lng: coords.lng,
-        },
-      });
-
-      if (response.data.success) {
-        setRiskStatus(response.data.data.risk_level);
-      }
-    } catch (error) {
-      console.error('Risk assessment error:', error);
-      setRiskStatus('Unavailable');
-    } finally {
-      setLoading(false);
-    }
-  }, [API_BASE_URL]);
-
   const fetchRecentAlerts = useCallback(async () => {
     try {
       const response = await axios.get(`${API_BASE_URL}/api/public/recent-alerts`);
 
       if (response.data.success) {
         setRecentAlerts(response.data.data.slice(0, 5));
+        setRecentAlertsCount(response.data.count ?? response.data.data.length);
       }
     } catch (error) {
       console.error('Alerts fetch error:', error);
@@ -328,11 +277,9 @@ const CitizenDashboard: React.FC = () => {
 
   useEffect(() => {
     if (location) {
-      fetchWeather(location);
-      fetchRiskStatus(location);
       reverseGeocode(location);
     }
-  }, [location, fetchWeather, fetchRiskStatus, reverseGeocode]);
+  }, [location, reverseGeocode]);
 
   const getSeverityBadge = (severity: string) => {
     switch (severity.toLowerCase()) {
@@ -347,41 +294,11 @@ const CitizenDashboard: React.FC = () => {
     }
   };
 
-  const normalizedRisk = riskStatus.toLowerCase();
-  const riskKey = normalizedRisk === 'high' ? 'highRisk' : normalizedRisk === 'medium' ? 'mediumRisk' : 'lowRisk';
-
-  const riskConfig =
-    normalizedRisk === 'high'
-      ? {
-        cardBg: 'bg-gradient-to-br from-rose-50 via-white to-red-50/80 border-rose-200/80',
-        badgeBg: 'bg-red-500 text-white shadow-red-500/20',
-        badgeLabel: 'High Risk ⚠️',
-        headline: 'High risk detected. Please take necessary precautions!',
-        subtext: 'Follow official advisories and keep your emergency kit ready.',
-      }
-      : normalizedRisk === 'medium'
-        ? {
-          cardBg: 'bg-gradient-to-br from-amber-50 via-white to-orange-50/70 border-amber-200/80',
-          badgeBg: 'bg-amber-500 text-white shadow-amber-500/20',
-          badgeLabel: 'Caution ⚡',
-          headline: 'Some conditions need attention. Stay cautious!',
-          subtext: 'Flood water level data is not available yet.',
-        }
-        : normalizedRisk === 'low'
-          ? {
-          cardBg: 'bg-gradient-to-br from-emerald-50/80 via-white to-indigo-50/50 border-slate-200/90',
-          badgeBg: 'bg-emerald-500 text-white shadow-emerald-500/20',
-          badgeLabel: 'Normal 😊',
-          headline: 'Everything looks normal. Have a great day!',
-          subtext: 'No immediate flood hazards detected near your location.',
-          }
-          : {
-            cardBg: 'bg-gradient-to-br from-slate-50 via-white to-indigo-50/50 border-slate-200/90',
-            badgeBg: 'bg-slate-500 text-white shadow-slate-500/20',
-            badgeLabel: 'Data unavailable',
-            headline: 'No data available yet.',
-            subtext: 'Check official sources for current local conditions.',
-          };
+  const safetyConfig = {
+    cardBg: 'bg-gradient-to-br from-slate-50 via-white to-indigo-50/50 border-slate-200/90',
+    headline: 'Stay prepared. Know where to get help.',
+    subtext: 'Najda shares community reports and safety guidance; it does not dispatch official emergency services.',
+  };
 
   const quickActions = [
     {
@@ -437,12 +354,6 @@ const CitizenDashboard: React.FC = () => {
     },
   ];
 
-  const emergencyHotlines = [
-    { number: '122', label: 'Police', sub: 'Emergency', color: 'text-blue-600', bg: 'bg-blue-50', border: 'hover:border-blue-200' },
-    { number: '180', label: 'Civil Protection', sub: 'Fire & Rescue', color: 'text-red-600', bg: 'bg-red-50', border: 'hover:border-red-200' },
-    { number: '123', label: 'Ambulance', sub: 'Emergency Medical', color: 'text-emerald-600', bg: 'bg-emerald-50', border: 'hover:border-emerald-200' },
-  ];
-
   return (
     <div className="min-h-screen bg-slate-50/80 flex flex-col">
       <CitizenNavbar />
@@ -450,8 +361,8 @@ const CitizenDashboard: React.FC = () => {
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 pt-5 pb-12 space-y-6">
         {/* Hero Status Card — Clean Layout Inspired by Mobile Safety UI */}
         <section
-          aria-label="Current Risk Overview"
-          className={`rounded-3xl shadow-sm border p-5 sm:p-7 relative overflow-hidden ${riskConfig.cardBg}`}
+          aria-label="Citizen Safety Information"
+          className={`rounded-3xl shadow-sm border p-5 sm:p-7 relative overflow-hidden ${safetyConfig.cardBg}`}
         >
           {/* Subtle decorative blobs */}
           <div className="pointer-events-none absolute -top-16 -right-16 w-56 h-56 rounded-full bg-indigo-100/40 blur-2xl" />
@@ -474,24 +385,18 @@ const CitizenDashboard: React.FC = () => {
               </span>
               <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 bg-white/80 border border-slate-200/80 px-2.5 py-1 rounded-full">
                 <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-                Emergency Risk Monitor
+                Citizen safety
               </span>
             </div>
 
             {/* Headline + Seamless Family Cutout Illustration */}
-            {loading ? (
-              <div className="py-6 flex items-center gap-3 text-slate-500 text-sm">
-                <RefreshCw className="h-4 w-4 animate-spin text-indigo-600" />
-                <span>Checking available safety information...</span>
-              </div>
-            ) : (
-                <div className="flex flex-col sm:flex-row items-center justify-between gap-5 sm:gap-8">
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-5 sm:gap-8">
                   <div className="flex-1 text-center sm:text-left">
                       <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-slate-900 leading-tight tracking-tight">
-                        {riskConfig.headline}
+                        {safetyConfig.headline}
                       </h1>
                         <p className="text-sm sm:text-base text-slate-600 mt-2.5 max-w-xl">
-                          {riskConfig.subtext}
+                          {safetyConfig.subtext}
                         </p>
 
                         {/* Desktop Hero Actions & Coverage Stats (Mobile keeps compact layout) */}
@@ -523,45 +428,40 @@ const CitizenDashboard: React.FC = () => {
 
                         <div className="hidden lg:flex items-center gap-6 mt-5 pt-4 border-t border-slate-200/70 text-xs text-slate-600">
                           <div>
-                            <span className="font-extrabold text-slate-900 text-sm">—</span>{' '}
-                            <span>No data available yet</span>
+                            <span className="font-extrabold text-slate-900 text-sm">
+                              {activeHazardCount ?? 'View'}
+                            </span>{' '}
+                            <span>
+                              {activeHazardCount === null ? 'Check the hazard map' : 'Verified active hazards'}
+                            </span>
                           </div>
                           <div className="h-3.5 w-px bg-slate-300" />
                           <div>
-                            <span className="font-extrabold text-slate-900 text-sm">27</span>{' '}
-                            <span>Governorates Covered</span>
+                            <span className="font-extrabold text-slate-900 text-sm">
+                              {DISASTER_GUIDES.length}
+                            </span>{' '}
+                            <span>Safety guide topics</span>
                           </div>
                           <div className="h-3.5 w-px bg-slate-300" />
                           <div>
-                            <span className="font-extrabold text-slate-900 text-sm">—</span>{' '}
-                            <span>No data available yet</span>
+                            <span className="font-extrabold text-slate-900 text-sm">4</span>{' '}
+                            <span>Emergency hotlines</span>
                           </div>
                         </div>
                       </div>
 
-                        <div className="relative w-52 sm:w-60 lg:w-80 shrink-0 flex justify-center">
-                          <div className="hidden lg:block absolute inset-4 rounded-full bg-gradient-to-tr from-emerald-100/80 via-indigo-100/60 to-sky-50/70 blur-2xl -z-10" />
-                          <picture>
-                            <source
-                              srcSet={`/images/${riskKey}-400.webp 400w, /images/${riskKey}-800.webp 800w`}
-                              sizes="(max-width: 640px) 208px, (max-width: 1024px) 240px, 320px"
-                              type="image/webp"
-                            />
-                            <img
-                              src={`/images/${riskKey}.png`}
-                              alt={`${riskStatus} Risk Family Illustration`}
-                              className="w-full h-auto object-contain drop-shadow-sm select-none"
-                              loading="eager"
-                              onError={(e) => {
-                                e.currentTarget.style.display = 'none';
-                              }}
-                            />
-                          </picture>
+                        <div className="relative w-28 h-28 sm:w-32 sm:h-32 lg:w-40 lg:h-40 shrink-0 flex justify-center items-center">
+                          <div className="absolute inset-2 rounded-full bg-gradient-to-tr from-emerald-100/80 via-indigo-100/60 to-sky-50/70 blur-2xl -z-10" />
+                          <img
+                            src="/icons/community.png"
+                            alt="Najda community"
+                            className="w-full h-full object-contain drop-shadow-sm select-none"
+                            loading="eager"
+                          />
                         </div>
                       </div>
-            )}
 
-                      {/* Integrated Location Pill + Status Badge + Compact Weather Strip (Inspo: 3rd image) */}
+                      {/* Current Location and Direct Emergency Calls */}
                       <div className="grid grid-cols-1 md:grid-cols-12 gap-3 pt-1">
                         {/* Location Pill */}
                         <div className="md:col-span-5 bg-indigo-100/80 border border-indigo-200/70 rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2">
@@ -589,43 +489,27 @@ const CitizenDashboard: React.FC = () => {
                           </button>
                         </div>
 
-                        {/* Compact Weather Pill */}
-                        <div className="md:col-span-4 bg-white/90 border border-slate-200/80 rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-3">
-                          <div className="flex items-center gap-2.5">
-                            <img
-                              src="/icons/storm.png"
-                              alt="Weather"
-                              className="h-8 w-8 object-contain shrink-0"
-                            />
-                            <div>
-                              <p className="text-base font-extrabold text-slate-900 leading-none">
-                                {weather ? weather.temperature : '--'}
-                              </p>
-                              <p className="text-[11px] text-slate-500 mt-0.5">
-                                {weather ? weather.condition : 'No data available yet'}
-                              </p>
-                            </div>
+                        <div className="md:col-span-7 bg-white/90 border border-slate-200/80 rounded-2xl px-3.5 py-2.5">
+                          <div className="flex items-center justify-between gap-2 mb-2">
+                            <p className="text-xs font-bold text-slate-700">Emergency hotlines</p>
+                            <span className="text-[10px] text-slate-500">Tap to call</span>
                           </div>
-                          {weather && (
-                            <div className="flex items-center gap-3 text-xs text-slate-600">
-                              <span className="flex items-center gap-1" title="Humidity">
-                                <Droplets className="h-3.5 w-3.5 text-sky-500" />
-                                {weather.humidity}
-                              </span>
-                              <span className="flex items-center gap-1" title="Wind Speed">
-                                <Wind className="h-3.5 w-3.5 text-slate-400" />
-                                {weather.windSpeed}
-                              </span>
-                            </div>
-                          )}
-                        </div>
-
-                        {/* Risk Status Pill */}
-                        <div className="md:col-span-3 flex items-stretch">
-                          <div
-                            className={`w-full rounded-2xl px-4 py-2.5 flex items-center justify-center gap-2 font-bold text-sm sm:text-base shadow-sm ${riskConfig.badgeBg}`}
-                          >
-                            <span>{riskConfig.badgeLabel}</span>
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                            {[
+                              { number: '123', label: 'Ambulance', color: 'text-emerald-700 bg-emerald-50' },
+                              { number: '122', label: 'Police', color: 'text-blue-700 bg-blue-50' },
+                              { number: '180', label: 'Fire & rescue', color: 'text-red-700 bg-red-50' },
+                              { number: '121', label: 'Electricity', color: 'text-amber-700 bg-amber-50' },
+                            ].map((hotline) => (
+                              <a
+                                key={hotline.number}
+                                href={`tel:${hotline.number}`}
+                                className={`rounded-xl px-2.5 py-2 text-center transition-colors hover:ring-1 hover:ring-slate-300 ${hotline.color}`}
+                              >
+                                <span className="block text-sm font-extrabold">{hotline.number}</span>
+                                <span className="block text-[10px] font-medium">{hotline.label}</span>
+                              </a>
+                            ))}
                           </div>
                         </div>
                       </div>
@@ -676,13 +560,33 @@ const CitizenDashboard: React.FC = () => {
                       ))}
                     </div>
                   ) : (
-                    <div className="bg-slate-50 rounded-2xl p-4 flex items-center justify-between gap-3">
-                      <p className="text-sm text-slate-500">No recent alerts</p>
-                      <img
-                        src="/icons/warning.png"
-                        alt="No alerts"
-                        className="h-8 w-8 object-contain opacity-60"
-                      />
+                    <div className="bg-slate-50 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                      <div>
+                        <p className="text-sm font-semibold text-slate-800">
+                          {recentAlertsCount === null
+                            ? 'Active alerts could not be loaded.'
+                            : 'No active alerts are listed right now.'}
+                        </p>
+                        <p className="text-xs text-slate-500 mt-1">
+                          Check verified hazards or review the safety steps before you need them.
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => navigate('/citizen/hazards')}
+                          className="rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-3 py-2 transition-colors"
+                        >
+                          View hazards
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedGuide(DISASTER_GUIDES[0])}
+                          className="rounded-xl bg-white hover:bg-indigo-50 border border-slate-200 text-slate-700 text-xs font-bold px-3 py-2 transition-colors"
+                        >
+                          Safety guide
+                        </button>
+                      </div>
                     </div>
                   )}
                 </section>
@@ -788,13 +692,13 @@ const CitizenDashboard: React.FC = () => {
                       <div>
                         <div className="inline-flex items-center gap-1.5 text-xs font-bold text-red-600 bg-red-50 px-2.5 py-1 rounded-full mb-2">
                           <AlertTriangle className="h-3.5 w-3.5" />
-                          <span>SOS Emergency Services</span>
+                          <span>                          SOS Request &amp; Tracking</span>
                         </div>
                         <h3 className="text-lg font-bold text-slate-900">
-                          Distress Dispatch &amp; Rescue Tracking
+                          Send an SOS request and follow its status
                         </h3>
                         <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                          Submit geolocated distress requests or monitor active rescue markers.
+                          Najda does not dispatch official emergency services.
                         </p>
                       </div>
                       <img
@@ -851,48 +755,10 @@ const CitizenDashboard: React.FC = () => {
                     <div className="flex items-center justify-between gap-3 pt-1 w-full">
                       <p className="text-sm text-indigo-100">عرض بلاغات المخاطر</p>
                       <span className="text-3xl font-extrabold" aria-live="polite">
-                        {activeHazardCount ?? '—'}
+                        {activeHazardCount ?? 'View'}
                       </span>
                     </div>
                   </button>
-                </section>
-
-                {/* Egypt Emergency Hotlines */}
-                <section className="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-5 sm:p-6" aria-label="Emergency Numbers">
-                  <div className="flex items-center justify-between mb-4">
-                    <div>
-                      <h3 className="text-lg font-bold text-slate-900">Egypt Emergency Hotlines</h3>
-                      <p className="text-xs text-slate-500">Tap any number to call directly</p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => navigate('/citizen/emergency-contacts')}
-                      className="text-xs font-semibold text-indigo-700 hover:underline"
-                    >
-                      All Governorate Contacts →
-                    </button>
-                  </div>
-
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                    {emergencyHotlines.map((hotline) => (
-                      <a
-                        key={hotline.number}
-                        href={`tel:${hotline.number}`}
-                        className={`rounded-2xl p-4 border border-slate-200/80 bg-slate-50/60 hover:bg-white transition-all flex items-center gap-3 ${hotline.border} hover:shadow-sm`}
-                      >
-                        <div className={`p-2.5 rounded-xl ${hotline.bg} ${hotline.color} shrink-0`}>
-                          <PhoneCall className="h-5 w-5" />
-                        </div>
-                        <div className="min-w-0">
-                          <p className={`text-xl font-extrabold leading-none ${hotline.color}`}>
-                            {hotline.number}
-                          </p>
-                          <p className="text-xs font-bold text-slate-800 mt-1 truncate">{hotline.label}</p>
-                          <p className="text-[11px] text-slate-500 truncate">{hotline.sub}</p>
-                        </div>
-                      </a>
-                    ))}
-                  </div>
                 </section>
 
                 {/* My SOS Section - Only show if user is logged in */}
@@ -972,45 +838,6 @@ const CitizenDashboard: React.FC = () => {
                       Emergency Numbers
                     </button>
                   </div>
-                </div>
-              </div>
-            )}
-
-            {/* Accept-Cookies Style Portfolio Notice Toast */}
-            {showPortfolioToast && (
-              <div
-                role="status"
-                aria-live="polite"
-                className="fixed bottom-20 lg:bottom-5 left-4 right-4 sm:left-auto sm:right-5 sm:max-w-sm z-50 bg-slate-900/95 backdrop-blur-md text-white rounded-2xl shadow-2xl border border-slate-700/80 p-4 animate-slideUp"
-              >
-                <div className="flex items-start gap-3">
-                  <div className="p-2 rounded-xl bg-indigo-500/20 text-indigo-300 shrink-0 mt-0.5">
-                    <Archive className="h-4 w-4" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-xs sm:text-[13px] text-slate-200 leading-relaxed">
-                      Emergency and safety information is being localized for Egypt.
-                      With the disaster over and <strong className="text-white">WSO2 APIs</strong> not updating
-                      in real time, it&apos;s showcased as a <strong className="text-indigo-300">portfolio piece</strong>.
-                    </p>
-                    <div className="mt-2.5 flex items-center justify-end gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setShowPortfolioToast(false)}
-                        className="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold px-3.5 py-1.5 rounded-lg transition-colors"
-                      >
-                        Got it
-                      </button>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setShowPortfolioToast(false)}
-                    className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-colors shrink-0"
-                    aria-label="Dismiss notice"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
                 </div>
               </div>
             )}

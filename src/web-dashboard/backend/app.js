@@ -323,12 +323,13 @@ mongoose.connect(mongoUri)
 // Start the server with Socket.io
 const http = require('http');
 const server = http.createServer(app);
+const HOST = process.env.HOST || '0.0.0.0';
 
 // Initialize Socket.io for real-time notifications
 const socketService = require('./services/socket.service');
 socketService.initialize(server);
 
-server.listen(PORT, '0.0.0.0', () => {
+server.listen(PORT, HOST, () => {
   console.log(`Server is running on port ${PORT}`);
   console.log(`Server accessible at: http://localhost:${PORT}`);
   console.log(`Server accessible at: http://127.0.0.1:${PORT}`);

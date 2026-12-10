@@ -1,0 +1,58 @@
+{
+  "generatedAt": "2026-12-10T13:40:00Z",
+  "generatedOnPlatform": "darwin",
+  "projectType": "server",
+  "devServer": {
+    "command": "npm",
+    "args": [
+      "run",
+      "web:local"
+    ],
+    "cwd": "/Users/abdou/Downloads/resq-main 2",
+    "url": "http://localhost:5174/login",
+    "readyTimeoutSeconds": 120
+  },
+  "setup": [],
+  "assertions": [
+    {
+      "name": "tests-pass",
+      "kind": "process",
+      "command": "npm",
+      "args": [
+        "test"
+      ],
+      "env": {
+        "NAJDA_API_URL": "http://127.0.0.1:5002"
+      },
+      "verificationMethod": "test-results",
+      "expected": "0",
+      "timeoutSeconds": 60
+    },
+    {
+      "name": "frontend-builds",
+      "kind": "process",
+      "command": "npm",
+      "args": [
+        "run",
+        "build"
+      ],
+      "cwd": "/Users/abdou/Downloads/resq-main 2/src/web-dashboard/frontend",
+      "verificationMethod": "exit-code",
+      "expected": "0",
+      "timeoutSeconds": 300
+    },
+    {
+      "name": "frontend-lint",
+      "kind": "process",
+      "command": "npm",
+      "args": [
+        "run",
+        "lint"
+      ],
+      "cwd": "/Users/abdou/Downloads/resq-main 2/src/web-dashboard/frontend",
+      "verificationMethod": "exit-code",
+      "expected": "0",
+      "timeoutSeconds": 180
+    }
+  ]
+}
