@@ -31,7 +31,7 @@ const ReportRoadIssuePage: React.FC = () => {
     casualties_count: 0
   });
 
-  const SRI_LANKA_DISTRICTS = [
+  const EGYPT_DISTRICTS = [
     'Alexandria', 'Aswan', 'Asyut', 'Beheira', 'Beni Suef', 'Cairo',
     'Dakahlia', 'Damietta', 'Faiyum', 'Gharbia', 'Giza', 'Ismailia',
     'Kafr El Sheikh', 'Luxor', 'Matrouh', 'Minya', 'Monufia',
@@ -269,7 +269,7 @@ const ReportRoadIssuePage: React.FC = () => {
                   className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
                 >
                   <option value="">Select Governorate</option>
-                  {SRI_LANKA_DISTRICTS.map(district => (
+                  {EGYPT_DISTRICTS.map(district => (
                     <option key={district} value={district}>{district}</option>
                   ))}
                 </select>

@@ -1,9 +1,9 @@
 # Privacy & Security Overview
 
-This document summarizes how ResQ Hub handles user data, the privacy principles we follow, and technical and organizational controls we use to keep data safe.
+This document summarizes how Najda handles user data, the privacy principles we follow, and technical and organizational controls we use to keep data safe.
 
 ## Purpose & Scope
-- Applies to all user data collected and processed by the ResQ Hub web and mobile applications and supporting services.
+- Applies to all user data collected and processed by the Najda web and mobile applications and supporting services.
 - Covers personal data from citizens, reports, SOS signals, volunteers, and operational telemetry.
 
 ## Data Minimization & Purpose Limitation
@@ -71,7 +71,7 @@ This document summarizes how ResQ Hub handles user data, the privacy principles 
 - Maintain documentation for audits and compliance requests.
 
 ## Contact
-For privacy or security inquiries, or to request data access/removal, contact: privacy@resq.example.org (replace with the project contact email).
+For privacy or security inquiries, or to request data access/removal, contact: aldalyabdh327@gmail.com.
 
 ---
 

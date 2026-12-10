@@ -1,13 +1,13 @@
-## Contributing to ResQ
+## Contributing to Najda
 
-Thanks for your interest in contributing to ResQ — the National Disaster Management Platform. This document explains how to get your development environment ready, code style and testing expectations, and the process for submitting issues and pull requests.
+Thanks for your interest in contributing to Najda, an emergency reporting platform localized for Egypt. This document explains how to get your development environment ready, code style and testing expectations, and the process for submitting issues and pull requests.
 
 ### Getting started (development setup)
 
 1. Fork the repository and clone your fork:
 
-   git clone https://github.com/<your-username>/resq.git
-   cd resq
+   git clone https://github.com/JOXSERVICE/Najda.git
+   cd Najda
 
 2. Install dependencies (root contains multiple subprojects — web-dashboard frontend is primary):
 
@@ -66,4 +66,4 @@ Notes:
 
 - If you're unsure where to start, check the `good first issue` label or ask in Issues and tag maintainers.
 
-Thanks — your contributions help make ResQ better for everyone.
+Thanks — your contributions help make Najda better for everyone.

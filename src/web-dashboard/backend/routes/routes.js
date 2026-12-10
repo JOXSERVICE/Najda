@@ -3,6 +3,31 @@ const router = express.Router();
 const RoadReport = require('../models/RoadReport');
 const RouteStatus = require('../models/RouteStatus');
 
+const PUBLIC_ROAD_REPORT_FIELDS = [
+  '_id', 'location', 'location_name', 'district', 'city', 'road_name',
+  'condition', 'severity', 'description', 'affected_lanes', 'traffic_status',
+  'estimated_clearance_time', 'alternative_route', 'emergency_vehicles_accessible',
+  'casualties_reported', 'casualties_count', 'views', 'status', 'priority', 'createdAt',
+  'updatedAt', 'verified_at', 'resolved_at'
+].join(' ');
+
+const toPublicRoadReport = (report) => {
+  const record = typeof report.toObject === 'function' ? report.toObject() : report;
+  return Object.fromEntries(PUBLIC_ROAD_REPORT_FIELDS.split(' ')
+    .filter((field) => record[field] !== undefined)
+    .map((field) => [field, record[field]]));
+};
+
+const toPublicRoute = (route) => {
+  const record = typeof route.toObject === 'function' ? route.toObject() : route;
+  return {
+    ...record,
+    active_incidents: (record.active_incidents || [])
+      .filter((incident) => incident && incident.location)
+      .map(toPublicRoadReport)
+  };
+};
+
 // ========================================
 // ROAD REPORTS ENDPOINTS
 // ========================================
@@ -143,9 +168,10 @@ router.get('/road-reports', async (req, res) => {
         parseFloat(longitude),
         parseFloat(latitude),
         parseInt(radius)
-      );
+      ).select(PUBLIC_ROAD_REPORT_FIELDS);
     } else {
       roadReports = await RoadReport.find(query)
+        .select(PUBLIC_ROAD_REPORT_FIELDS)
         .sort({ severity: -1, createdAt: -1 })
         .limit(parseInt(limit));
     }
@@ -184,7 +210,7 @@ router.get('/road-reports', async (req, res) => {
     res.json({
       success: true,
       count: roadReports.length,
-      data: roadReports,
+      data: roadReports.map(toPublicRoadReport),
       stats
     });
 
@@ -205,7 +231,7 @@ router.get('/road-reports', async (req, res) => {
  */
 router.get('/road-reports/:id', async (req, res) => {
   try {
-    const roadReport = await RoadReport.findById(req.params.id);
+    const roadReport = await RoadReport.findById(req.params.id).select(PUBLIC_ROAD_REPORT_FIELDS);
 
     if (!roadReport) {
       return res.status(404).json({
@@ -220,7 +246,7 @@ router.get('/road-reports/:id', async (req, res) => {
 
     res.json({
       success: true,
-      data: roadReport
+      data: toPublicRoadReport(roadReport)
     });
 
   } catch (error) {
@@ -240,13 +266,14 @@ router.get('/road-reports/:id', async (req, res) => {
  */
 router.get('/road-reports/district/:district', async (req, res) => {
   try {
-    const roadReports = await RoadReport.getByDistrict(req.params.district);
+    const roadReports = await RoadReport.getByDistrict(req.params.district)
+      .select(PUBLIC_ROAD_REPORT_FIELDS);
 
     res.json({
       success: true,
       count: roadReports.length,
       district: req.params.district,
-      data: roadReports
+      data: roadReports.map(toPublicRoadReport)
     });
 
   } catch (error) {
@@ -294,7 +321,7 @@ router.get('/route-status', async (req, res) => {
     }
 
     const routes = await RouteStatus.find(query)
-      .populate('active_incidents')
+      .populate('active_incidents', PUBLIC_ROAD_REPORT_FIELDS)
       .sort({ severity: -1, status: -1 })
       .limit(parseInt(limit));
 
@@ -313,7 +340,7 @@ router.get('/route-status', async (req, res) => {
     res.json({
       success: true,
       count: routes.length,
-      data: routes,
+      data: routes.map(toPublicRoute),
       stats
     });
 
@@ -335,7 +362,7 @@ router.get('/route-status', async (req, res) => {
 router.get('/route-status/:route_id', async (req, res) => {
   try {
     const route = await RouteStatus.findOne({ route_id: req.params.route_id })
-      .populate('active_incidents');
+      .populate('active_incidents', PUBLIC_ROAD_REPORT_FIELDS);
 
     if (!route) {
       return res.status(404).json({
@@ -350,7 +377,7 @@ router.get('/route-status/:route_id', async (req, res) => {
 
     res.json({
       success: true,
-      data: route
+      data: toPublicRoute(route)
     });
 
   } catch (error) {
@@ -371,12 +398,12 @@ router.get('/route-status/:route_id', async (req, res) => {
 router.get('/route-status/alerts/critical', async (req, res) => {
   try {
     const criticalRoutes = await RouteStatus.getCritical()
-      .populate('active_incidents');
+      .populate('active_incidents', PUBLIC_ROAD_REPORT_FIELDS);
 
     res.json({
       success: true,
       count: criticalRoutes.length,
-      data: criticalRoutes
+      data: criticalRoutes.map(toPublicRoute)
     });
 
   } catch (error) {
@@ -413,7 +440,7 @@ router.get('/safe-routes', async (req, res) => {
         { 'start_location.name': { $regex: from_district, $options: 'i' } },
         { 'end_location.name': { $regex: to_district, $options: 'i' } }
       ]
-    }).populate('active_incidents');
+    }).populate('active_incidents', PUBLIC_ROAD_REPORT_FIELDS);
 
     // Filter safe routes
     let safeRoutes = routes.filter(route => {
@@ -456,7 +483,7 @@ router.get('/safe-routes', async (req, res) => {
       count: safeRoutes.length,
       from: from_district,
       to: to_district,
-      data: safeRoutes,
+      data: safeRoutes.map(toPublicRoute),
       message: safeRoutes.length === 0 ? 'No safe routes found. Exercise extreme caution.' : undefined
     });
 

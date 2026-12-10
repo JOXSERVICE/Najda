@@ -1,4 +1,10 @@
-# National Disaster Platform - Mobile App
+# Najda — Mobile App
+
+Developer: JOXSERVICE
+
+Contact: aldalyabdh327@gmail.com
+
+Repository: https://github.com/JOXSERVICE/Najda
 
 🏆 **1st Runner-up at CodeFest Revivation Hackathon** 🏆
 

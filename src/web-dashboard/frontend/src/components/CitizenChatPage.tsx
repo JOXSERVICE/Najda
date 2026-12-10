@@ -89,20 +89,22 @@ const CitizenChatPage: React.FC = () => {
 
         setMessages((prev) => [...prev, assistantMessage]);
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Chat error:', error);
-      
+      const errorMessage = axios.isAxiosError(error)
+        ? error.response?.data?.message || 'المساعد الذكي غير متاح حاليًا. للطوارئ اتصل على 123 أو 122 أو 180.'
+        : 'حدث خطأ أثناء الاتصال بالمساعد الذكي. للطوارئ اتصل على 123 أو 122 أو 180.';
       // Fallback response
       const fallbackMessage: Message = {
         id: (Date.now() + 1).toString(),
         query: textToSend,
-        response: 'I apologize, but I\'m having trouble connecting right now. For immediate emergencies, call Police 122, Civil Protection 180, or Ambulance 123. For general safety information, try asking about earthquake safety, flood preparedness, or evacuation procedures.',
+        response: errorMessage,
         timestamp: new Date().toISOString(),
         type: 'assistant',
       };
 
       setMessages((prev) => [...prev, fallbackMessage]);
-      toast.error('Failed to get response. Showing fallback message.');
+      toast.error(errorMessage);
     } finally {
       setLoading(false);
     }

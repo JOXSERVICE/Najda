@@ -1,0 +1,140 @@
+const express = require('express');
+const HazardReport = require('../models/HazardReport');
+const { authenticateToken, requireResponder } = require('../middleware/auth');
+
+const router = express.Router();
+const FLOOD_EXPIRY_HOURS = 12;
+const MAX_PHOTO_LENGTH = 2_000_000;
+
+const isValidEgyptLocation = ({ lat, lng } = {}) => (
+  Number.isFinite(lat) &&
+  Number.isFinite(lng) &&
+  lat >= 22 &&
+  lat <= 32.2 &&
+  lng >= 24.5 &&
+  lng <= 36.9
+);
+
+const publicHazard = (hazard) => ({
+  id: hazard._id.toString(),
+  type: hazard.type,
+  location: hazard.location,
+  status: hazard.status,
+  created_at: hazard.created_at
+});
+
+const isExpiredFlood = (hazard, now = Date.now()) => (
+  hazard.type === 'flood' &&
+  new Date(hazard.created_at).getTime() <= now - FLOOD_EXPIRY_HOURS * 60 * 60 * 1000
+);
+
+router.post('/hazards', async (req, res) => {
+  try {
+    const { type, location, note = '', photo } = req.body;
+    if (!['flood', 'electric'].includes(type) || !isValidEgyptLocation(location)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Choose a hazard type and provide coordinates within Egypt.'
+      });
+    }
+    if (typeof note !== 'string' || note.length > 300) {
+      return res.status(400).json({ success: false, message: 'The note must be 300 characters or fewer.' });
+    }
+    if (photo !== undefined && photo !== null &&
+        (typeof photo !== 'string' ||
+         photo.length > MAX_PHOTO_LENGTH ||
+         !/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(photo))) {
+      return res.status(400).json({ success: false, message: 'Photo must be a supported image under 1.5 MB.' });
+    }
+
+    const hazard = await HazardReport.create({
+      type,
+      location,
+      note: note.trim(),
+      photo_data_url: photo || null,
+      status: 'pending'
+    });
+
+    return res.status(201).json({
+      success: true,
+      message: 'Report submitted for verification.',
+      id: hazard._id.toString()
+    });
+  } catch (error) {
+    console.error('HAZARD SUBMISSION ERROR:', error);
+    return res.status(500).json({ success: false, message: 'Failed to submit hazard report.' });
+  }
+});
+
+router.get('/hazards', async (_req, res) => {
+  try {
+    const hazards = await HazardReport.find({ status: 'verified' })
+      .select('_id type location note photo_data_url status created_at')
+      .sort({ created_at: -1 })
+      .lean();
+    const visibleHazards = hazards.filter((hazard) => !isExpiredFlood(hazard));
+    return res.json({ success: true, data: visibleHazards.map(publicHazard) });
+  } catch (error) {
+    console.error('PUBLIC HAZARDS FETCH ERROR:', error);
+    return res.status(500).json({ success: false, message: 'Failed to fetch public hazards.' });
+  }
+});
+
+router.get('/admin/hazards', authenticateToken, requireResponder, async (_req, res) => {
+  try {
+    const hazards = await HazardReport.find({})
+      .sort({ created_at: -1 })
+      .lean();
+    return res.json({
+      success: true,
+      data: hazards.map((hazard) => ({
+        ...publicHazard(hazard),
+        note: hazard.note,
+        photo: hazard.photo_data_url,
+        verified_at: hazard.verified_at,
+        verified_by: hazard.verified_by,
+        resolved_at: hazard.resolved_at,
+        resolution_note: hazard.resolution_note,
+        expired: isExpiredFlood(hazard)
+      }))
+    });
+  } catch (error) {
+    console.error('ADMIN HAZARDS FETCH ERROR:', error);
+    return res.status(500).json({ success: false, message: 'Failed to fetch hazard reports.' });
+  }
+});
+
+router.patch('/admin/hazards/:id', authenticateToken, requireResponder, async (req, res) => {
+  try {
+    const { status, resolution_note } = req.body;
+    if (!['verified', 'rejected', 'resolved'].includes(status)) {
+      return res.status(400).json({ success: false, message: 'Status must be verified, rejected, or resolved.' });
+    }
+
+    const hazard = await HazardReport.findById(req.params.id);
+    if (!hazard) {
+      return res.status(404).json({ success: false, message: 'Hazard report not found.' });
+    }
+    if (status === 'resolved' && hazard.status !== 'verified') {
+      return res.status(409).json({ success: false, message: 'Only verified hazards can be resolved.' });
+    }
+
+    hazard.status = status;
+    if (status === 'verified') {
+      hazard.verified_at = new Date();
+      hazard.verified_by = String(req.user.userId || req.user.id || '');
+    }
+    if (status === 'resolved') {
+      hazard.resolved_at = new Date();
+      hazard.resolution_note = typeof resolution_note === 'string' ? resolution_note.slice(0, 300).trim() : '';
+    }
+    await hazard.save();
+
+    return res.json({ success: true, message: `Hazard ${status}.` });
+  } catch (error) {
+    console.error('HAZARD REVIEW ERROR:', error);
+    return res.status(500).json({ success: false, message: 'Failed to update hazard report.' });
+  }
+});
+
+module.exports = router;

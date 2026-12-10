@@ -96,7 +96,7 @@ const RiskMapScreen: React.FC<RiskMapScreenProps> = ({ navigation }) => {
         try {
           const userLocationForNDX = userLocation 
             ? { lat: userLocation.latitude, lng: userLocation.longitude }
-            : { lat: 6.9271, lng: 79.8612 };
+            : { lat: 30.0444, lng: 31.2357 };
           
           const ndxResult = await NDXService.getDisasterInfo(userLocationForNDX);
           if (ndxResult.success && ndxResult.data) {
@@ -278,15 +278,15 @@ const RiskMapScreen: React.FC<RiskMapScreenProps> = ({ navigation }) => {
           },
           (err) => {
             console.warn('Geolocation error:', err?.message || err);
-            // Use default Colombo location when GPS fails
-            const defaultLocation = { latitude: 6.9271, longitude: 79.8612 };
+            // Use default Cairo location when GPS fails
+            const defaultLocation = { latitude: 30.0444, longitude: 31.2357 };
             setUserLocation(defaultLocation);
           },
           { enableHighAccuracy: false, timeout: 5000, maximumAge: 300000 } // Reduced timeout to 5s, cache for 5 minutes
         );
       } else {
         // If no permission, use default location
-        setUserLocation({ latitude: 6.9271, longitude: 79.8612 });
+        setUserLocation({ latitude: 30.0444, longitude: 31.2357 });
       }
     })();
   }, []);

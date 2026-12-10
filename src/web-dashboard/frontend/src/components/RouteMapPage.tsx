@@ -25,7 +25,6 @@ interface RoadReport {
   condition: string;
   severity: string;
   description: string;
-  reporter_name: string;
   location: {
     coordinates: [number, number]; // [longitude, latitude]
   };
@@ -321,7 +320,7 @@ const RouteMapPage: React.FC = () => {
                                 
                                 <div className="pt-2 border-t border-gray-200">
                                   <span className="text-xs text-gray-500">
-                                    Reported by {report.reporter_name} • {formatTimestamp(report.createdAt)}
+                                    Community report • {formatTimestamp(report.createdAt)}
                                   </span>
                                 </div>
                               </div>

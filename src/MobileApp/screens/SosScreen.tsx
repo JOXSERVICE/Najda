@@ -70,12 +70,12 @@ const SosScreen = ({ navigation }: any) => {
         await sendSOSWithLocation(latitude, longitude);
       },
       async error => {
-        console.warn('📍 GPS failed for SOS, using default Colombo location');
+        console.warn('📍 GPS failed for SOS, using default Cairo location');
         console.error('Location error:', error);
         
-        // Use default Colombo location when GPS fails
-        const defaultLat = 6.9271;
-        const defaultLng = 79.8612;
+        // Use default Cairo location when GPS fails
+        const defaultLat = 30.0444;
+        const defaultLng = 31.2357;
         
         console.log('📍 Using default location for SOS:', defaultLat, defaultLng);
         await sendSOSWithLocation(defaultLat, defaultLng);
@@ -88,7 +88,7 @@ const SosScreen = ({ navigation }: any) => {
     try {
       const token = await AsyncStorage.getItem('authToken');
       const userId = await AsyncStorage.getItem('userId');
-      const defaultMessage = 'Emergency! SOS sent from SafeLanka app.';
+      const defaultMessage = 'Emergency! SOS sent from Najda.';
       console.log('🆘 Sending SOS with location:', latitude, longitude);
       await axios.post(`${API_BASE_URL}/mobile/sos`, {
         location: { lat: latitude, lng: longitude },
@@ -329,7 +329,7 @@ const SosScreen = ({ navigation }: any) => {
                 {t('sos.police')}
               </Text>
               <Text style={[styles.contactNumber, getTextStyle(language)]}>
-                119
+                122
               </Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.contactItem}>
@@ -337,7 +337,7 @@ const SosScreen = ({ navigation }: any) => {
                 {t('sos.fire')}
               </Text>
               <Text style={[styles.contactNumber, getTextStyle(language)]}>
-                110
+                180
               </Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.contactItem}>
@@ -345,7 +345,7 @@ const SosScreen = ({ navigation }: any) => {
                 {t('sos.medical')}
               </Text>
               <Text style={[styles.contactNumber, getTextStyle(language)]}>
-                117
+                123
               </Text>
             </TouchableOpacity>
           </View>

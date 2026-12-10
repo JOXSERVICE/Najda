@@ -42,7 +42,7 @@ interface RouteStats {
   };
 }
 
-const LankaRouteWatchPage: React.FC = () => {
+const RouteWatchPage: React.FC = () => {
   const navigate = useNavigate();
   const [roadReports, setRoadReports] = useState<RoadReport[]>([]);
   const [stats, setStats] = useState<RouteStats | null>(null);
@@ -53,7 +53,7 @@ const LankaRouteWatchPage: React.FC = () => {
 
   const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000';
 
-  const SRI_LANKA_DISTRICTS = [
+  const EGYPT_DISTRICTS = [
     'Alexandria', 'Aswan', 'Asyut', 'Beheira', 'Beni Suef', 'Cairo',
     'Dakahlia', 'Damietta', 'Faiyum', 'Gharbia', 'Giza', 'Ismailia',
     'Kafr El Sheikh', 'Luxor', 'Matrouh', 'Minya', 'Monufia',
@@ -312,7 +312,7 @@ const LankaRouteWatchPage: React.FC = () => {
                 className="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500"
               >
                 <option value="">All Governorates</option>
-                {SRI_LANKA_DISTRICTS.map(district => (
+                {EGYPT_DISTRICTS.map(district => (
                   <option key={district} value={district}>{district}</option>
                 ))}
               </select>
@@ -420,4 +420,4 @@ const LankaRouteWatchPage: React.FC = () => {
   );
 };
 
-export default LankaRouteWatchPage;
+export default RouteWatchPage;

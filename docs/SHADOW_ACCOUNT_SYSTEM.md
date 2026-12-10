@@ -379,7 +379,7 @@ curl -X POST http://localhost:5000/api/missing-persons \
 Add to `.env`:
 ```env
 JWT_SECRET=your-super-secret-jwt-key-change-this
-SOCKET_IO_CORS_ORIGIN=http://localhost:5173,https://resq.vercel.app
+FRONTEND_URL=http://localhost:5173
 ```
 
 ---

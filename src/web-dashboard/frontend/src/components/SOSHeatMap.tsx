@@ -36,7 +36,7 @@ interface SosSignal {
 }
 
 // Egypt center coordinates
-const SRI_LANKA_CENTER: [number, number] = [26.8206, 30.8025];
+const EGYPT_CENTER: [number, number] = [26.8206, 30.8025];
 const DEFAULT_ZOOM = 6;
 
 // SOS Signals Layer Component
@@ -233,7 +233,7 @@ const SOSHeatMap: React.FC = () => {
               </div>
 
               <MapContainer
-                center={SRI_LANKA_CENTER}
+                center={EGYPT_CENTER}
                 zoom={DEFAULT_ZOOM}
                 style={{ height: '100%', width: '100%' }}
                 className="z-0 rounded-lg"

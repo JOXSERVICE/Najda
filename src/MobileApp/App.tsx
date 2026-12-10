@@ -48,7 +48,7 @@ const generateMockJWT = () => {
     name: 'SLUDI Demo User',
     given_name: 'SLUDI',
     family_name: 'User',
-    email: 'sludi.demo@gov.lk',
+    email: 'demo@najda.example',
     email_verified: true,
     phone_number: '+94771234567',
     phone_number_verified: true,

@@ -319,12 +319,31 @@ router.get('/reports', async (req, res) => {
 router.get('/disasters', async (req, res) => {
   try {
     const disasters = await Disaster.find({ status: 'active' })
+      .select('_id type severity description location timestamp status title disaster_code priority_level response_status public_alert alert_message evacuation_required evacuation_zones')
       .sort({ timestamp: -1 })
-      .limit(50);
+      .limit(50)
+      .lean();
 
     res.json({
       success: true,
-      data: disasters
+      data: disasters.map((disaster) => ({
+        id: disaster._id.toString(),
+        name: disaster.title,
+        title: disaster.title,
+        type: disaster.type,
+        severity: disaster.severity,
+        description: disaster.description,
+        location: disaster.location,
+        timestamp: disaster.timestamp,
+        status: disaster.status,
+        disaster_code: disaster.disaster_code,
+        priority_level: disaster.priority_level,
+        response_status: disaster.response_status,
+        public_alert: disaster.public_alert,
+        alert_message: disaster.alert_message,
+        evacuation_required: disaster.evacuation_required,
+        evacuation_zones: disaster.evacuation_zones
+      }))
     });
   } catch (error) {
     console.error('[PUBLIC DISASTERS ERROR]', error);
@@ -348,7 +367,11 @@ router.get('/flood-alerts', (req, res) => {
 // GET /api/public/recent-alerts - Get recent alerts from local reports only
 router.get('/recent-alerts', async (req, res) => {
   try {
-    const disasters = await Disaster.find({ status: 'active' }).sort({ timestamp: -1 }).limit(10);
+    const disasters = await Disaster.find({ status: 'active' })
+      .select('type severity description timestamp affected_areas')
+      .sort({ timestamp: -1 })
+      .limit(10)
+      .lean();
     const alerts = disasters.map((disaster) => ({
       _id: disaster._id,
       type: disaster.type,
@@ -483,84 +506,33 @@ router.post('/chat', async (req, res) => {
       });
     }
 
-    console.log('Public chat request:', message);
-
-    // Use Gemini AI if configured
-    if (process.env.GEMINI_API_KEY) {
-      try {
-        const model = genAI.getGenerativeModel({ model: "gemini-pro" });
-        
-        const prompt = `${SAFETY_SYSTEM_PROMPT}\n\nUser Question: ${message}\n\nProvide a helpful, safety-focused response:`;
-        
-        const result = await model.generateContent(prompt);
-        const response = await result.response;
-        const aiResponse = response.text();
-
-        // Save to chat log
-        const chatLog = new ChatLog({
-          user_id: 'anonymous',
-          query: message,
-          response: aiResponse
-        });
-        await chatLog.save();
-
-        return res.json({
-          success: true,
-          data: {
-            response: aiResponse
-          }
-        });
-      } catch (aiError) {
-        console.error('[GEMINI AI ERROR]', aiError);
-        // Fall through to fallback response
-      }
+    if (!process.env.GEMINI_API_KEY) {
+      return res.status(503).json({
+        success: false,
+        message: 'المساعد الذكي غير متاح حاليًا. للطوارئ اتصل على 123 أو 122 أو 180.'
+      });
     }
 
-    // Fallback responses
-    const fallbackResponses = {
-      earthquake: "During an earthquake: DROP, COVER, and HOLD ON. Get under sturdy furniture if indoors. If outdoors, move away from buildings. After shaking stops, check for injuries and damage. For help, call Police 122, Civil Protection 180, or Ambulance 123.",
-      flood: "During flooding: Move to higher ground immediately. Avoid walking or driving through flood water. Turn off utilities if instructed. For help, call Civil Protection 180 or Police 122. Stay tuned to local news for updates.",
-      cyclone: "Before a cyclone: Secure loose objects, board windows, stock emergency supplies (water, food, medicine, flashlight). Stay indoors during the storm. For help, call Civil Protection 180 or Police 122.",
-      fire: "In case of fire: Alert others and evacuate immediately. Stay low to avoid smoke. Feel doors before opening. Never use elevators. Call Civil Protection: 180. Meet at designated assembly point.",
-      supplies: "Emergency supplies checklist: Water (1 gallon per person per day for 3 days), Non-perishable food, First aid kit, Flashlight, Battery-powered radio, Extra batteries, Medications, Important documents, Cash, Mobile phone charger.",
-      default: "I'm here to help with disaster safety and emergency preparedness. For immediate emergencies, call Police 122, Civil Protection 180, or Ambulance 123. For specific guidance, ask about earthquakes, floods, cyclones, fire safety, or emergency supplies."
-    };
+    const model = genAI.getGenerativeModel({
+      model: process.env.GEMINI_MODEL || 'gemini-3.8-flash'
+    });
+    const prompt = `${SAFETY_SYSTEM_PROMPT}\n\nUser Question: ${message}\n\nProvide a helpful, safety-focused response:`;
+    const result = await model.generateContent(prompt);
+    const response = await result.response;
+    const aiResponse = response.text();
 
-    const lowerMessage = message.toLowerCase();
-    let response = fallbackResponses.default;
-
-    if (lowerMessage.includes('earthquake') || lowerMessage.includes('quake')) {
-      response = fallbackResponses.earthquake;
-    } else if (lowerMessage.includes('flood') || lowerMessage.includes('water')) {
-      response = fallbackResponses.flood;
-    } else if (lowerMessage.includes('cyclone') || lowerMessage.includes('hurricane') || lowerMessage.includes('storm')) {
-      response = fallbackResponses.cyclone;
-    } else if (lowerMessage.includes('fire')) {
-      response = fallbackResponses.fire;
-    } else if (lowerMessage.includes('supplies') || lowerMessage.includes('kit') || lowerMessage.includes('prepare')) {
-      response = fallbackResponses.supplies;
-    }
-
-    // Save to chat log
-    const chatLog = new ChatLog({
+    await new ChatLog({
       user_id: 'anonymous',
       query: message,
-      response: response
-    });
-    await chatLog.save();
+      response: aiResponse
+    }).save();
 
-    res.json({
-      success: true,
-      data: { response }
-    });
+    return res.json({ success: true, data: { response: aiResponse } });
   } catch (error) {
     console.error('[PUBLIC CHAT ERROR]', error);
-    res.status(500).json({
+    return res.status(503).json({
       success: false,
-      message: "Error processing chat request",
-      data: {
-        response: "I apologize for the technical difficulty. For emergencies, call Police 122, Civil Protection 180, or Ambulance 123. I'll be back online shortly."
-      }
+      message: 'تعذر على المساعد الذكي الرد الآن. للطوارئ اتصل على 123 أو 122 أو 180.'
     });
   }
 });

@@ -63,8 +63,8 @@ const PublicSOSMapScreen = ({ navigation }: any) => {
       },
       (error) => {
         console.error('Error getting location:', error);
-        // Default to Colombo
-        setUserLocation({ lat: 6.9271, lng: 79.8612 });
+        // Default to Cairo
+        setUserLocation({ lat: 30.0444, lng: 31.2357 });
       }
     );
   };

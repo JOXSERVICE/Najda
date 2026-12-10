@@ -232,9 +232,46 @@ const CitizenSOSPage: React.FC = () => {
                 <h3 className="font-bold text-red-800 text-sm mb-0.5">Emergency Use Only</h3>
                 <p className="text-red-700 text-xs sm:text-sm leading-relaxed">
                   This SOS button is for life-threatening emergencies only. Misuse may result in penalties.
-                  Your location will be shared with emergency responders.
+                  Najda does not dispatch official emergency services. Call the relevant service directly for immediate help.
                 </p>
               </div>
+            </div>
+          </div>
+
+          {/* Emergency Contacts */}
+          <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-5 sm:p-6">
+            <h3 className="text-base sm:text-lg font-bold text-slate-900 mb-3">Emergency Numbers — Call directly</h3>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <a
+                href="tel:123"
+                className="flex items-center justify-between bg-slate-50 hover:bg-emerald-50/60 border border-slate-200/80 hover:border-emerald-200 rounded-2xl p-4 transition-all"
+              >
+                <div>
+                  <p className="font-bold text-slate-900 text-sm">Ambulance</p>
+                  <p className="text-xs text-slate-500">Medical emergency</p>
+                </div>
+                <span className="text-xl font-extrabold text-emerald-600">123</span>
+              </a>
+              <a
+                href="tel:122"
+                className="flex items-center justify-between bg-slate-50 hover:bg-red-50/60 border border-slate-200/80 hover:border-red-200 rounded-2xl p-4 transition-all"
+              >
+                <div>
+                  <p className="font-bold text-slate-900 text-sm">Police</p>
+                  <p className="text-xs text-slate-500">Emergency</p>
+                </div>
+                <span className="text-xl font-extrabold text-red-600">122</span>
+              </a>
+              <a
+                href="tel:180"
+                className="flex items-center justify-between bg-slate-50 hover:bg-orange-50/60 border border-slate-200/80 hover:border-orange-200 rounded-2xl p-4 transition-all"
+              >
+                <div>
+                  <p className="font-bold text-slate-900 text-sm">Civil Protection</p>
+                  <p className="text-xs text-slate-500">Fire &amp; Rescue</p>
+                </div>
+                <span className="text-xl font-extrabold text-orange-600">180</span>
+              </a>
             </div>
           </div>
 
@@ -593,9 +630,9 @@ const CitizenSOSPage: React.FC = () => {
               >
                 Privacy Policy
               </a>
-              {' '}and consent to sharing my location and emergency details for response purposes.
+              {' '}and consent to sharing the location and emergency details I provide with Najda.
               <span className="block mt-1.5 text-xs text-amber-800 font-medium">
-                Note: Your SOS signal will be sent regardless to ensure your safety, but providing consent helps us serve you better.
+                Checking this box is optional: the SOS can still be submitted without consent. Submitted information is sent to Najda; this does not dispatch or notify official emergency services.
               </span>
             </label>
           </div>
@@ -628,47 +665,10 @@ const CitizenSOSPage: React.FC = () => {
               <CheckCircle className="h-14 w-14 text-emerald-600 mx-auto mb-3" />
               <h3 className="text-xl font-extrabold text-emerald-900 mb-1.5">SOS Sent Successfully!</h3>
               <p className="text-sm text-emerald-700">
-                Emergency responders have been notified of your location. Help is on the way.
+                Your SOS was submitted to Najda. Najda does not dispatch official services; call 123, 122, or 180 for urgent help.
               </p>
             </div>
           )}
-
-          {/* Emergency Contacts */}
-          <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-5 sm:p-6">
-            <h3 className="text-base sm:text-lg font-bold text-slate-900 mb-3">Alternative Emergency Contacts</h3>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <a
-                href="tel:122"
-                className="flex items-center justify-between bg-slate-50 hover:bg-red-50/60 border border-slate-200/80 hover:border-red-200 rounded-2xl p-4 transition-all"
-              >
-                <div>
-                  <p className="font-bold text-slate-900 text-sm">Police</p>
-                  <p className="text-xs text-slate-500">Emergency</p>
-                </div>
-                <span className="text-xl font-extrabold text-red-600">122</span>
-              </a>
-              <a
-                href="tel:123"
-                className="flex items-center justify-between bg-slate-50 hover:bg-emerald-50/60 border border-slate-200/80 hover:border-emerald-200 rounded-2xl p-4 transition-all"
-              >
-                <div>
-                  <p className="font-bold text-slate-900 text-sm">Ambulance</p>
-                  <p className="text-xs text-slate-500">Ambulance</p>
-                </div>
-                <span className="text-xl font-extrabold text-emerald-600">123</span>
-              </a>
-              <a
-                href="tel:180"
-                className="flex items-center justify-between bg-slate-50 hover:bg-orange-50/60 border border-slate-200/80 hover:border-orange-200 rounded-2xl p-4 transition-all"
-              >
-                <div>
-                  <p className="font-bold text-slate-900 text-sm">Civil Protection</p>
-                  <p className="text-xs text-slate-500">Fire &amp; Rescue</p>
-                </div>
-                <span className="text-xl font-extrabold text-orange-600">180</span>
-              </a>
-            </div>
-          </div>
         </div>
       </div>
     </div>

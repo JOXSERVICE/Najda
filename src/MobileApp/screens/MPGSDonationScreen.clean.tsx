@@ -173,7 +173,7 @@ const MPGSDonationScreen: React.FC = () => {
         },
         billing: {
           address: {
-            city: 'Colombo',
+            city: 'Cairo',
             country: 'LKA',
             postcodeZip: '10100',
             stateProvince: 'Western'
@@ -205,7 +205,7 @@ const MPGSDonationScreen: React.FC = () => {
           },
           billing: {
             address: {
-              city: 'Colombo',
+              city: 'Cairo',
               country: 'LKA',
               postcodeZip: '10100',
               stateProvince: 'Western'

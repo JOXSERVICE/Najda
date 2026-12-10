@@ -81,7 +81,7 @@ const DonationScreen: React.FC<DonationScreenProps> = ({ navigation }) => {
           },
           billing: {
             address: {
-              city: 'Colombo',
+              city: 'Cairo',
               country: 'LKA',
             },
           },

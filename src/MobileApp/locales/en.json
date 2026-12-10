@@ -53,7 +53,7 @@
     "donations": "Donations",
     "help_those_in_need": "Help those in need during disasters",
     "make_donation": "Make Donation",
-    "donation_subtitle": "Support disaster relief efforts in Sri Lanka",
+    "donation_subtitle": "Support disaster relief efforts in Egypt",
     "secure_payment_description": "Secure payment processing through Mastercard Payment Gateway",
     "personal_information": "Personal Information",
     "full_name": "Full Name",
@@ -194,9 +194,9 @@
     "sending": "Sending SOS...",
     "stayCalm": "Stay calm. Help is on the way.",
     "emergencyContacts": "📞 Emergency Contacts",
-    "police": "Police - 119",
-    "fire": "Fire Department - 110",
-    "medical": "Medical Emergency - 1990"
+    "police": "Police - 122",
+    "fire": "Fire / Civil Protection - 180",
+    "medical": "Ambulance - 123"
   },
   "common": {
     "cancel": "Cancel",
@@ -236,7 +236,7 @@
     "testMessage": "This is a test notification to ensure the system is working properly."
   },
   "login": {
-    "title": "ResQ",
+    "title": "Najda",
     "subtitle": "National Disaster Management Platform",
     "signIn": "Sign In",
     "signInSubtitle": "Access emergency services and disaster information",

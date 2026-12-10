@@ -283,7 +283,7 @@ const CivilianResponderRegistrationScreen = ({ navigation }: any) => {
             style={styles.input}
             value={issuedBy}
             onChangeText={setIssuedBy}
-            placeholder="e.g., Sri Lanka Red Cross"
+            placeholder="e.g., Egyptian Red Crescent"
           />
           
           <Text style={styles.label}>Issue Date (YYYY-MM-DD)</Text>

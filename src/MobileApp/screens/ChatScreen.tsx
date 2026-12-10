@@ -141,7 +141,7 @@ const ChatScreen = ({ navigation }: { navigation: any }) => {
     // Emergency keywords
     if (lowerMessage.includes('emergency') || lowerMessage.includes('help') || lowerMessage.includes('urgent')) {
       return {
-        message: "In case of emergency, immediately call:\n🚨 119 - Fire & Rescue\n🚑 1990 - Ambulance\n👮 118/119 - Police\n\nStay calm and provide your exact location when calling.",
+        message: "In case of emergency, immediately call:\n🚑 123 - Ambulance\n👮 122 - Police\n🚒 180 - Fire / Civil Protection\n\nStay calm and provide your exact location when calling.",
         safetyLevel: 'high',
         recommendations: ['Call emergency services immediately', 'Stay calm and speak clearly', 'Provide your exact location']
       };

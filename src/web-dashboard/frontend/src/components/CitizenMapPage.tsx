@@ -87,6 +87,14 @@ interface UserReport {
   timestamp: string;
 }
 
+interface Hazard {
+  id: string;
+  type: 'flood' | 'electric';
+  location: Location;
+  status: 'verified';
+  created_at: string;
+}
+
 // Component to update map view
 const ChangeView: React.FC<{ center: [number, number]; zoom: number }> = ({ center, zoom }) => {
   const map = useMap();
@@ -103,6 +111,7 @@ const CitizenMapPage: React.FC = () => {
   const [sosSignals, setSOSSignals] = useState<SOSSignal[]>([]);
   const [externalSOSSignals, setExternalSOSSignals] = useState<any[]>([]);
   const [userReports, setUserReports] = useState<UserReport[]>([]);
+  const [hazards, setHazards] = useState<Hazard[]>([]);
   const [loading, setLoading] = useState(true);
   const [showFloods, setShowFloods] = useState(true);
   const [showDisasters, setShowDisasters] = useState(true);
@@ -110,6 +119,7 @@ const CitizenMapPage: React.FC = () => {
   const [showSOSSignals, setShowSOSSignals] = useState(true);
   const [showExternalSOS, setShowExternalSOS] = useState(true);
   const [showUserReports, setShowUserReports] = useState(true);
+  const [showHazards, setShowHazards] = useState(true);
 
   useEffect(() => {
     getCurrentLocation();
@@ -119,6 +129,7 @@ const CitizenMapPage: React.FC = () => {
     fetchSOSSignals();
     fetchExternalSOSSignals();
     fetchUserReports();
+    fetchHazards();
   }, []);
 
   const getCurrentLocation = () => {
@@ -205,6 +216,17 @@ const CitizenMapPage: React.FC = () => {
       }
     } catch (error) {
       console.error('User reports fetch error:', error);
+    }
+  };
+
+  const fetchHazards = async () => {
+    try {
+      const response = await axios.get(
+        `${import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000'}/api/hazards`
+      );
+      if (response.data.success) setHazards(response.data.data);
+    } catch (error) {
+      console.error('Hazard fetch error:', error);
     }
   };
 
@@ -306,6 +328,7 @@ const CitizenMapPage: React.FC = () => {
               fetchSOSSignals();
               fetchExternalSOSSignals();
               fetchUserReports();
+              fetchHazards();
               toast.success('Map data refreshed');
             }}
             className="bg-indigo-600 hover:bg-indigo-700 text-white px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors shadow-sm shrink-0"
@@ -363,6 +386,15 @@ const CitizenMapPage: React.FC = () => {
                 className="w-3.5 h-3.5 text-indigo-600 rounded"
               />
               <span>User Reports</span>
+            </label>
+            <label className="inline-flex items-center gap-1.5 cursor-pointer bg-slate-50 hover:bg-slate-100 border border-slate-200/80 px-3 py-1.5 rounded-xl text-xs font-medium text-slate-700">
+              <input
+                type="checkbox"
+                checked={showHazards}
+                onChange={(e) => setShowHazards(e.target.checked)}
+                className="w-3.5 h-3.5 text-indigo-600 rounded"
+              />
+              <span>Verified Hazards</span>
             </label>
             <label className="inline-flex items-center gap-1.5 cursor-pointer bg-slate-50 hover:bg-slate-100 border border-slate-200/80 px-3 py-1.5 rounded-xl text-xs font-medium text-slate-700">
               <input
@@ -606,6 +638,27 @@ const CitizenMapPage: React.FC = () => {
                           <span className="text-xs text-blue-600 font-medium">📡 User Submitted</span>
                         </div>
                       </div>
+                    </div>
+                  </Popup>
+                </Marker>
+              ))}
+
+            {/* Relief Camps */}
+            {showHazards &&
+              hazards.map((hazard) => (
+                <Marker
+                  key={`hazard-${hazard.id}`}
+                  position={[hazard.location.lat, hazard.location.lng]}
+                  icon={createCustomIcon(hazard.type === 'flood' ? '#2563eb' : '#f59e0b', hazard.type === 'flood' ? '🌊' : '⚡')}
+                >
+                  <Popup>
+                    <div className="min-w-[180px]">
+                      <h3 className="font-bold text-slate-900">
+                        {hazard.type === 'flood' ? 'بلاغ سيول مؤكد' : 'بلاغ خطر كهربائي مؤكد'}
+                      </h3>
+                      <p className="text-xs text-slate-500 mt-1">
+                        {new Date(hazard.created_at).toLocaleString('ar-EG')}
+                      </p>
                     </div>
                   </Popup>
                 </Marker>

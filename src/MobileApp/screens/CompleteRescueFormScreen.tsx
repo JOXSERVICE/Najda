@@ -205,7 +205,7 @@ const CompleteRescueFormScreen = ({ route, navigation }: any) => {
                 style={styles.input}
                 value={reliefCampName}
                 onChangeText={setReliefCampName}
-                placeholder="e.g., Colombo Central Relief Camp"
+                placeholder="e.g., Cairo Central Relief Camp"
               />
             </View>
           </View>

@@ -18,8 +18,8 @@ export class OfflineService {
         _id: 'mock-flood-1',
         type: 'flood',
         severity: 'high',
-        location: { lat: 6.9271, lng: 79.8612 }, // Colombo
-        description: 'Heavy rainfall causing urban flooding in Colombo city areas',
+        location: { lat: 30.0444, lng: 31.2357 },
+        description: 'Demo alert: heavy rainfall causing urban flooding in Cairo.',
         timestamp: new Date().toISOString(),
         status: 'active'
       },
@@ -27,8 +27,8 @@ export class OfflineService {
         _id: 'mock-landslide-1',
         type: 'landslide',
         severity: 'medium',
-        location: { lat: 7.2906, lng: 80.6337 }, // Kandy
-        description: 'Risk of landslides in hilly areas due to heavy rains',
+        location: { lat: 31.2001, lng: 29.9187 },
+        description: 'Demo alert: road hazard in Alexandria after heavy rain.',
         timestamp: new Date().toISOString(),
         status: 'active'
       },
@@ -36,8 +36,8 @@ export class OfflineService {
         _id: 'mock-weather-1',
         type: 'weather',
         severity: 'low',
-        location: { lat: 6.0535, lng: 80.2210 }, // Galle
-        description: 'Strong winds and heavy rainfall expected',
+        location: { lat: 25.6872, lng: 32.6396 },
+        description: 'Demo alert: strong winds and rainfall expected in Luxor.',
         timestamp: new Date().toISOString(),
         status: 'warning'
       }
@@ -50,7 +50,7 @@ export class OfflineService {
       {
         id: 'offline-response-' + Date.now(),
         query: message,
-        response: 'I\'m currently offline, but here are some general emergency guidelines: Stay calm, follow local emergency protocols, and contact emergency services (119 or 110) if needed.',
+        response: 'I\'m currently offline, but here are some general emergency guidelines: Stay calm, follow local emergency protocols, and call 123, 122, or 180 if needed.',
         timestamp: new Date().toISOString(),
         type: 'assistant',
         safetyLevel: 'medium',
@@ -71,7 +71,7 @@ export class OfflineService {
       {
         id: 'mock-alert-1',
         type: 'Weather Alert',
-        location: 'Colombo, Western Province',
+        location: 'Cairo, Egypt',
         severity: 'high',
         timestamp: new Date().toISOString(),
         description: 'Heavy rainfall warning - flooding expected in low-lying areas'
@@ -79,7 +79,7 @@ export class OfflineService {
       {
         id: 'mock-alert-2',
         type: 'Landslide Warning',
-        location: 'Kandy, Central Province',
+        location: 'Alexandria, Egypt',
         severity: 'medium',
         timestamp: new Date().toISOString(),
         description: 'Landslide risk in hilly areas due to prolonged rainfall'
@@ -92,11 +92,10 @@ export class OfflineService {
     return [
       {
         id: 'mock-resource-1',
-        name: 'Emergency Shelter - Colombo Municipal Council',
+        name: 'Demo Emergency Shelter - Cairo',
         type: 'shelter',
-        location: { lat: 6.9271, lng: 79.8612 },
-        address: 'Town Hall, Colombo 7',
-        contact: '+94 11 2 692241',
+        location: { lat: 30.0444, lng: 31.2357 },
+        address: 'Demo location, Cairo',
         capacity: 500,
         available: true
       },
@@ -104,9 +103,8 @@ export class OfflineService {
         id: 'mock-resource-2',
         name: 'Medical Center - National Hospital',
         type: 'medical',
-        location: { lat: 6.9147, lng: 79.8757 },
-        address: 'Regent Street, Colombo 8',
-        contact: '+94 11 2 691111',
+        location: { lat: 30.0444, lng: 31.2357 },
+        address: 'Demo location, Cairo',
         available: true
       }
     ];
@@ -118,7 +116,7 @@ export class OfflineService {
       _id: 'offline-user-' + Date.now(),
       individualId: 'citizen001',
       name: 'Demo User (Offline)',
-      email: 'demo@offline.lk',
+      email: 'demo@najda.example',
       role: 'Citizen',
       authMethod: 'OFFLINE_MODE',
       iat: Math.floor(Date.now() / 1000),

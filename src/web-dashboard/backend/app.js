@@ -50,8 +50,6 @@ const allowedOrigins = [
   'http://localhost:5173',
   'http://localhost:5174',
   'http://localhost:5175',
-  'https://resq-five.vercel.app',
-  'https://resq.vercel.app',
   process.env.FRONTEND_URL,
   process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null
 ].filter(Boolean);
@@ -110,6 +108,7 @@ app.use((req, res, next) => {
 const authRoutes = require('./routes/auth');
 const mobileAuthRoutes = require('./routes/mobileAuth.routes');
 const publicRoutes = require('./routes/public.routes');
+const hazardsRoutes = require('./routes/hazards.routes');
 const mapRoutes = require('./routes/map.routes');
 const resourceRoutes = require('./routes/resources.routes');
 // NDX routes removed - mock DPI integration not needed for production
@@ -147,6 +146,7 @@ app.use('/api/auth', authLimiter, authRoutes);
 app.use('/api/auth', tokenRefreshRoutes); // Token refresh endpoints (no auth required - tokens are the auth)
 app.use('/api/mobile', authLimiter, mobileAuthRoutes);
 app.use('/api/citizen-auth', authLimiter, require('./routes/citizen-auth.routes')); // Citizen authentication
+app.use('/api', hazardsRoutes);
 app.use('/api/public', publicRoutes); // Public citizen routes - no auth required
 app.use('/api/map', mapRoutes);
 app.use('/api/resources', resourceRoutes);

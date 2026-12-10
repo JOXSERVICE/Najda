@@ -97,7 +97,7 @@ const SosLiveTrackingScreen = ({ route, navigation }: any) => {
           // Use default location if GPS fails
           await axios.post(
             `${API_BASE_URL}/api/sos/${sosId}/mark-safe`,
-            { lat: 6.9271, lng: 79.8612 },
+            { lat: 30.0444, lng: 31.2357 },
             { headers: { Authorization: `Bearer ${token}` } }
           );
           

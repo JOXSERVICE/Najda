@@ -7,7 +7,9 @@ class GeminiAIService {
   constructor() {
     // Initialize Gemini AI with API key from environment
     this.genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-    this.model = this.genAI.getGenerativeModel({ model: "gemini-pro" });
+    this.model = this.genAI.getGenerativeModel({
+      model: process.env.GEMINI_MODEL || 'gemini-3.8-flash'
+    });
   }
 
   async optimizeResourceAllocation(demandData, availableResources, targetLocation) {

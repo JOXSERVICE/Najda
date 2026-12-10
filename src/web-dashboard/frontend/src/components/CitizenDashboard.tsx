@@ -135,6 +135,24 @@ const CitizenDashboard: React.FC = () => {
   const [refreshingLocation, setRefreshingLocation] = useState(false);
   const [selectedGuide, setSelectedGuide] = useState<DisasterGuideItem | null>(null);
   const [showPortfolioToast, setShowPortfolioToast] = useState(true);
+  const [activeHazardCount, setActiveHazardCount] = useState<number | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    axios.get(`${API_BASE_URL}/api/hazards`)
+      .then((response) => {
+        if (active && response.data.success) {
+          setActiveHazardCount(response.data.data.length);
+        }
+      })
+      .catch((error) => {
+        console.error('Active hazard count fetch error:', error);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [API_BASE_URL]);
 
   const formatAddressLabel = (
     address?: Record<string, string>,
@@ -735,19 +753,29 @@ const CitizenDashboard: React.FC = () => {
 
                   <div className="grid grid-cols-3 sm:grid-cols-6 gap-3">
                     {DISASTER_GUIDES.map((guide) => (
-                      <button
-                        key={guide.id}
-                        type="button"
-                        onClick={() => setSelectedGuide(guide)}
-                        className="bg-white hover:bg-indigo-50/40 border border-slate-200/80 hover:border-indigo-200 rounded-2xl p-3.5 sm:p-4 shadow-sm hover:shadow transition-all flex flex-col items-center text-center group"
-                      >
-                        <div className="h-12 w-12 sm:h-14 sm:w-14 flex items-center justify-center mb-2 group-hover:scale-110 transition-transform">
-                          <span className="text-3xl sm:text-4xl" aria-hidden="true">{guide.icon}</span>
-                        </div>
-                        <span className="text-xs sm:text-sm font-semibold text-slate-800">
-                          {guide.title}
-                        </span>
-                      </button>
+                      <div key={guide.id} className="flex flex-col gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedGuide(guide)}
+                          className="min-h-28 w-full bg-white hover:bg-indigo-50/40 border border-slate-200/80 hover:border-indigo-200 rounded-2xl p-3.5 sm:p-4 shadow-sm hover:shadow transition-all flex flex-col items-center justify-center text-center group"
+                        >
+                          <div className="h-12 w-12 sm:h-14 sm:w-14 flex items-center justify-center mb-2 group-hover:scale-110 transition-transform">
+                            <span className="text-3xl sm:text-4xl" aria-hidden="true">{guide.icon}</span>
+                          </div>
+                          <span className="text-xs sm:text-sm font-semibold text-slate-800">
+                            {guide.title}
+                          </span>
+                        </button>
+                        {(guide.id === 'flood-rain' || guide.id === 'electric-hazard') && (
+                          <button
+                            type="button"
+                            onClick={() => navigate(`/citizen/hazards?type=${guide.id === 'flood-rain' ? 'flood' : 'electric'}`)}
+                            className="rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold py-2 px-2 transition-colors"
+                          >
+                            بلّغ دلوقتي
+                          </button>
+                        )}
+                      </div>
                     ))}
                   </div>
                 </section>
@@ -797,30 +825,36 @@ const CitizenDashboard: React.FC = () => {
                   </div>
 
                   {/* Flood Analytics Platform */}
-                  <div className="lg:col-span-6 bg-gradient-to-br from-indigo-600 to-violet-700 text-white rounded-3xl shadow-sm p-5 sm:p-6 flex flex-col justify-between">
-                    <div className="flex items-start justify-between gap-3 mb-4">
+                  <button
+                    type="button"
+                    onClick={() => navigate('/citizen/hazards')}
+                    className="lg:col-span-6 text-left bg-gradient-to-br from-indigo-600 to-violet-700 text-white rounded-3xl shadow-sm p-5 sm:p-6 flex flex-col justify-between hover:from-indigo-700 hover:to-violet-800 transition-colors"
+                  >
+                    <div className="flex items-start justify-between gap-3 mb-4 w-full">
                       <div>
                         <span className="inline-flex items-center gap-1.5 text-[11px] font-bold bg-white/15 text-indigo-50 px-2.5 py-1 rounded-full mb-2">
-                          Data unavailable
+                          بلاغات مؤكدة
                         </span>
-                        <h3 className="text-lg font-bold">Flood Analytics Dashboard</h3>
+                        <h3 className="text-lg font-bold">مخاطر نشطة على الخريطة</h3>
                         <p className="text-xs sm:text-sm text-indigo-100 mt-1">
-                          No data available yet.
+                          سيول ومخاطر كهربائية تم التحقق منها.
                         </p>
                       </div>
                       <div className="p-2 rounded-2xl bg-white/95 shrink-0">
                         <img
                           src="/icons/analytics.png"
-                          alt="Analytics"
+                          alt=""
                           className="h-9 w-9 object-contain"
                         />
                       </div>
                     </div>
-
-                    <div className="flex items-center justify-between gap-3 pt-1">
-                      <p className="text-sm text-indigo-100">No data available yet</p>
+                    <div className="flex items-center justify-between gap-3 pt-1 w-full">
+                      <p className="text-sm text-indigo-100">عرض بلاغات المخاطر</p>
+                      <span className="text-3xl font-extrabold" aria-live="polite">
+                        {activeHazardCount ?? '—'}
+                      </span>
                     </div>
-                  </div>
+                  </button>
                 </section>
 
                 {/* Egypt Emergency Hotlines */}

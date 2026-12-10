@@ -2,7 +2,7 @@ const mongoose = require('mongoose');
 const RouteStatus = require('./models/RouteStatus');
 require('dotenv').config();
 
-const sriLankaRoutes = [];
+const routeSeeds = [];
 
 async function seedRouteStatus() {
   try {
@@ -14,7 +14,7 @@ async function seedRouteStatus() {
 
     console.log('✅ Connected to MongoDB');
 
-    if (sriLankaRoutes.length === 0) {
+    if (routeSeeds.length === 0) {
       console.log('No route data available yet');
       return;
     }
@@ -24,7 +24,7 @@ async function seedRouteStatus() {
     console.log('🗑️  Cleared existing route status data');
 
     // Insert seed data
-    const result = await RouteStatus.insertMany(sriLankaRoutes);
+    const result = await RouteStatus.insertMany(routeSeeds);
     console.log(`✅ Successfully seeded ${result.length} routes`);
 
     // Display summary

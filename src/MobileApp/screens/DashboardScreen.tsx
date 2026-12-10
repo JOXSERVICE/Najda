@@ -415,7 +415,7 @@ const DashboardScreen = ({ navigation }: NavigationProps) => {
             {
               id: 1,
               type: 'Weather Alert',
-              location: 'Colombo District',
+              location: 'Cairo District',
               severity: 'medium',
               timestamp: new Date().toISOString(),
             },
@@ -455,7 +455,7 @@ const DashboardScreen = ({ navigation }: NavigationProps) => {
         {
           id: 1,
           type: 'Weather Alert',
-          location: 'Colombo District',
+          location: 'Cairo District',
           severity: 'medium',
           timestamp: new Date().toISOString()
         },

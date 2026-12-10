@@ -1,39 +1,39 @@
 #!/bin/bash
 
-# Set Android emulator location to Sri Lankan cities
+# Set Android emulator location to Egyptian cities
 # Usage: ./set_emulator_location.sh [city]
-# Cities: colombo, malabe, negombo, kandy, galle, ratnapura
+# Cities: cairo, alexandria, giza, luxor, aswan, portsaid
 
-CITY=${1:-"colombo"}
+CITY=${1:-"cairo"}
 
 case $CITY in
-    "colombo")
-        echo "🏙️ Setting location to Colombo, Sri Lanka..."
-        adb emu geo fix 79.8612 6.9271
+    "cairo")
+        echo "🏙️ Setting location to Cairo, Egypt..."
+        adb emu geo fix 31.2357 30.0444
         ;;
-    "malabe")
-        echo "🏫 Setting location to Malabe, Sri Lanka..."
-        adb emu geo fix 79.958 6.9056
+    "alexandria")
+        echo "🌊 Setting location to Alexandria, Egypt..."
+        adb emu geo fix 29.9187 31.2001
         ;;
-    "negombo")
-        echo "🏖️ Setting location to Negombo, Sri Lanka..."
-        adb emu geo fix 79.8353 7.2083
+    "giza")
+        echo "🏛️ Setting location to Giza, Egypt..."
+        adb emu geo fix 31.2118 29.9870
         ;;
-    "kandy")
-        echo "⛰️ Setting location to Kandy, Sri Lanka..."
-        adb emu geo fix 80.6337 7.2966
+    "luxor")
+        echo "🏺 Setting location to Luxor, Egypt..."
+        adb emu geo fix 32.6396 25.6872
         ;;
-    "galle")
-        echo "🏰 Setting location to Galle, Sri Lanka..."
-        adb emu geo fix 80.2170 6.0367
+    "aswan")
+        echo "⛵ Setting location to Aswan, Egypt..."
+        adb emu geo fix 32.8998 24.0889
         ;;
-    "ratnapura")
-        echo "💎 Setting location to Ratnapura, Sri Lanka..."
-        adb emu geo fix 80.4037 6.6828
+    "portsaid")
+        echo "⚓ Setting location to Port Said, Egypt..."
+        adb emu geo fix 32.3019 31.2653
         ;;
     *)
         echo "❌ Unknown city: $CITY"
-        echo "Available cities: colombo, malabe, negombo, kandy, galle, ratnapura"
+        echo "Available cities: cairo, alexandria, giza, luxor, aswan, portsaid"
         exit 1
         ;;
 esac

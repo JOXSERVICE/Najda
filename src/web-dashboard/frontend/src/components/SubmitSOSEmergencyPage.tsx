@@ -198,7 +198,7 @@ const SubmitSOSEmergencyPage: React.FC = () => {
     );
   }
 
-  const sriLankaDistricts = [
+  const egyptDistricts = [
     'Alexandria', 'Aswan', 'Asyut', 'Beheira', 'Beni Suef', 'Cairo',
     'Dakahlia', 'Damietta', 'Faiyum', 'Gharbia', 'Giza', 'Ismailia',
     'Kafr El Sheikh', 'Luxor', 'Matrouh', 'Minya', 'Monufia',
@@ -316,7 +316,7 @@ const SubmitSOSEmergencyPage: React.FC = () => {
                     className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                   >
                     <option value="">Select Governorate</option>
-                    {sriLankaDistricts.map(district => (
+                    {egyptDistricts.map(district => (
                       <option key={district} value={district}>{district}</option>
                     ))}
                   </select>
