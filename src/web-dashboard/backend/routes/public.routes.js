@@ -32,6 +32,20 @@ RESPONSE FORMAT:
 - Include relevant warnings and precautions
 - End with follow-up resources or contacts`;
 
+const roundCoordinate = (coordinate) => Math.round(coordinate * 100) / 100;
+
+const toPublicReport = (report) => ({
+  id: report._id.toString(),
+  type: report.type,
+  status: report.status,
+  priority: report.priority,
+  timestamp: report.timestamp,
+  location: {
+    lat: roundCoordinate(report.location.lat),
+    lng: roundCoordinate(report.location.lng)
+  }
+});
+
 // POST /api/public/sos - Send SOS signal (no auth required for emergencies)
 router.post('/sos', async (req, res) => {
   try {
@@ -168,96 +182,54 @@ router.post('/volunteer', async (req, res) => {
   }
 });
 
-// GET /api/public/volunteer - Get volunteer list
+// GET /api/public/volunteer - Get aggregate volunteer availability counts
 router.get('/volunteer', async (req, res) => {
   try {
-    const { status, limit = 100 } = req.query;
     const Volunteer = require('../models/Volunteer');
-    const query = status ? { status } : {};
-    const data = await Volunteer.find(query).sort({ created_at: -1 }).limit(parseInt(limit));
+    const [total, available, assigned, unavailable] = await Promise.all([
+      Volunteer.countDocuments(),
+      Volunteer.countDocuments({ status: 'available' }),
+      Volunteer.countDocuments({ status: 'assigned' }),
+      Volunteer.countDocuments({ status: 'unavailable' })
+    ]);
 
-    res.json({ success: true, data, source: 'mongodb', counts: { mongodb: data.length, total: data.length } });
+    res.json({
+      success: true,
+      data: [],
+      source: 'mongodb',
+      counts: { total, available, assigned, unavailable }
+    });
   } catch (error) {
     console.error('VOLUNTEER FETCH ERROR:', error);
     res.status(500).json({ success: false, message: error.message || 'Server error fetching volunteers' });
   }
 });
 
-router.get('/sos-signals-debug', async (req, res) => {
-  try {
-    const allSignals = await SosSignal.find({})
-      .sort({ timestamp: -1 })
-      .limit(100)
-      .lean();
-
-    const analysis = allSignals.map((signal, idx) => {
-      const locationFields = {
-        _id: signal._id,
-        has_location: !!signal.location,
-        location_lat: signal.location?.lat,
-        location_lng: signal.location?.lng,
-        has_latitude: signal.latitude !== undefined,
-        has_longitude: signal.longitude !== undefined,
-        has_coordinates: Array.isArray(signal.location?.coordinates),
-        coordinates_value: signal.location?.coordinates,
-        public_visibility: signal.public_visibility,
-        status: signal.status,
-        message: signal.message?.substring(0, 50),
-      };
-      return locationFields;
-    });
-
-    res.json({
-      success: true,
-      total: allSignals.length,
-      analysis,
-      raw_sample: allSignals.slice(0, 3) // First 3 full documents
-    });
-  } catch (error) {
-    console.error('❌ ERROR in debug endpoint:', error);
-    res.status(500).json({ success: false, error: error.message });
-  }
-});
-
 // GET /api/public/sos-signals - Get user-submitted SOS signals from MongoDB
 router.get('/sos-signals', async (req, res) => {
   try {
-    const { status, limit = 100, public_visibility } = req.query;
+    const { status, limit = 100 } = req.query;
+    const query = { public_visibility: { $ne: false } };
+    if (status) query.status = status;
 
-    console.log('📡 FETCHING MongoDB SOS signals...', { status, public_visibility, limit });
-
-    let query = {};
-    
-    // Filter by status if provided
-    if (status) {
-      query.status = status;
-    }
-    
-    // SIMPLIFIED: For public emergency map, show ALL SOS signals regardless of public_visibility
-    // This is critical for emergency response - all signals should be visible to help people
-    // The public_visibility flag was causing 6 signals to be hidden
-    // If you need to hide signals later, update those documents in MongoDB directly
-    
-    // Original logic (commented out - was hiding 6 signals):
-    // if (public_visibility === 'true' || public_visibility === true) {
-    //   query.$or = [
-    //     { public_visibility: true },
-    //     { public_visibility: { $exists: false } }
-    //   ];
-    // }
-    
-    // NEW: Show all signals for public safety
-
-
-    const sosSignals = await SosSignal.find(query)
+    const signals = await SosSignal.find(query)
+      .select('_id status priority timestamp location.lat location.lng')
       .sort({ timestamp: -1 })
       .limit(parseInt(limit))
       .lean();
 
-
-    console.log(`✅ Found ${sosSignals.length} SOS signals in MongoDB (showing all for emergency response)`);
-    console.log(`Query used:`, JSON.stringify(query));
-
+    const sosSignals = signals
+      .filter((signal) => Number.isFinite(signal.location?.lat) && Number.isFinite(signal.location?.lng))
+      .map((signal) => ({
+        id: signal._id.toString(),
+        status: signal.status,
+        priority: signal.priority,
+        timestamp: signal.timestamp,
+        location: {
+          lat: roundCoordinate(signal.location.lat),
+          lng: roundCoordinate(signal.location.lng)
+        }
+      }));
 
     res.json({
       success: true,
@@ -279,29 +251,25 @@ router.get('/sos-signals', async (req, res) => {
 router.get('/user-reports', async (req, res) => {
   try {
     const { type, status, limit = 100 } = req.query;
-
-    console.log('📡 FETCHING MongoDB user reports...');
-
-    let query = {};
-    if (type) {
-      query.type = type;
-    }
-    if (status) {
-      query.status = status;
-    }
+    const query = {};
+    if (type) query.type = type;
+    if (status) query.status = status;
 
     const reports = await Report.find(query)
+      .select('_id type status priority timestamp location.lat location.lng')
       .sort({ timestamp: -1 })
       .limit(parseInt(limit))
       .lean();
 
-    console.log(`✅ Found ${reports.length} user reports in MongoDB`);
+    const publicReports = reports
+      .filter((report) => Number.isFinite(report.location?.lat) && Number.isFinite(report.location?.lng))
+      .map(toPublicReport);
 
     res.json({
       success: true,
-      data: reports,
+      data: publicReports,
       source: 'mongodb',
-      count: reports.length
+      count: publicReports.length
     });
   } catch (error) {
     console.error('❌ ERROR fetching MongoDB reports:', error);
@@ -317,29 +285,25 @@ router.get('/user-reports', async (req, res) => {
 router.get('/reports', async (req, res) => {
   try {
     const { type, status, limit = 100 } = req.query;
-
-    console.log('📡 FETCHING MongoDB incident reports via /reports endpoint...');
-
-    let query = {};
-    if (type) {
-      query.type = type;
-    }
-    if (status) {
-      query.status = status;
-    }
+    const query = {};
+    if (type) query.type = type;
+    if (status) query.status = status;
 
     const reports = await Report.find(query)
+      .select('_id type status priority timestamp location.lat location.lng')
       .sort({ timestamp: -1 })
       .limit(parseInt(limit))
       .lean();
 
-    console.log(`✅ Found ${reports.length} incident reports in MongoDB`);
+    const publicReports = reports
+      .filter((report) => Number.isFinite(report.location?.lat) && Number.isFinite(report.location?.lng))
+      .map(toPublicReport);
 
     res.json({
       success: true,
-      data: reports,
+      data: publicReports,
       source: 'mongodb',
-      count: reports.length
+      count: publicReports.length
     });
   } catch (error) {
     console.error('❌ ERROR fetching MongoDB reports:', error);

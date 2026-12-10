@@ -77,7 +77,7 @@ This will test:
 ## 📡 API Endpoints
 
 ### Map Visualization
-- `GET /api/map/reports` - Get reports with geographic data
+- `GET /api/map/reports` - Get reports with geographic data (admin/responder authentication required)
 - `GET /api/map/heatmap` - Get heatmap data
 - `GET /api/map/disasters` - Get disaster data
 
@@ -186,7 +186,9 @@ The seed script creates:
 // Fetch reports for map markers
 const fetchReports = async (filters = {}) => {
   const params = new URLSearchParams(filters);
-  const response = await fetch(`/api/map/reports?${params}`);
+  const response = await fetch(`/api/map/reports?${params}`, {
+    headers: { Authorization: `Bearer ${token}` }
+  });
   return response.json();
 };
 
@@ -208,8 +210,8 @@ const fetchAnalysis = async (filters = {}) => {
 ### API Testing with curl
 
 ```bash
-# Get all reports
-curl http://localhost:5000/api/map/reports
+# Get all reports (admin/responder token required)
+curl -H "Authorization: Bearer $TOKEN" http://localhost:5000/api/map/reports
 
 # Get heatmap data
 curl http://localhost:5000/api/map/heatmap?gridSize=0.02

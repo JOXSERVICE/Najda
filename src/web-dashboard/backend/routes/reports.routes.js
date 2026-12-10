@@ -2,14 +2,14 @@ const express = require('express');
 const router = express.Router();
 const Report = require('../models/Report');
 const reportGenerator = require('../services/report-generator.service');
-const { authenticateToken } = require('../middleware/auth');
+const { authenticateToken, requireResponder } = require('../middleware/auth');
 
 /**
  * @route   GET /api/reports
  * @desc    Get all reports with filters
- * @access  Private
+ * @access  Admin or responder
  */
-router.get('/', authenticateToken, async (req, res) => {
+router.get('/', authenticateToken, requireResponder, async (req, res) => {
   try {
     const {
       type,

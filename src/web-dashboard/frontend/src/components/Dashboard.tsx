@@ -84,9 +84,10 @@ const Dashboard: React.FC = () => {
 
       // Fetch all data in parallel with error handling
       const [reportsResponse, sosResponse, disasterResponse, resourceResponse] = await Promise.allSettled([
-        fetch(`${API_BASE_URL}/api/public/reports`, {
+        fetch(`${API_BASE_URL}/api/reports?limit=100`, {
           signal: controller.signal,
           headers: {
+            'Authorization': `Bearer ${localStorage.getItem('token')}`,
             'Content-Type': 'application/json'
           }
         }),

@@ -54,7 +54,10 @@ const AdminIncidentReportsPage: React.FC = () => {
       if (filters.priority !== 'all') params.append('priority', filters.priority);
       params.append('limit', '100');
 
-      const response = await axios.get(`${API_BASE_URL}/api/public/user-reports?${params}`);
+      const token = localStorage.getItem('token');
+      const response = await axios.get(`${API_BASE_URL}/api/reports?${params}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
       
       if (response.data.success) {
         console.log(`✅ Loaded ${response.data.data.length} incident reports from MongoDB`);

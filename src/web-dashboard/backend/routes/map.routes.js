@@ -2,9 +2,10 @@ const express = require('express');
 const router = express.Router();
 const Report = require('../models/Report');
 const Disaster = require('../models/Disaster');
+const { authenticateToken, requireResponder } = require('../middleware/auth');
 
 // Get all reports with geographic data for map visualization
-router.get('/reports', async (req, res) => {
+router.get('/reports', authenticateToken, requireResponder, async (req, res) => {
   try {
     const { 
       status, 

@@ -73,14 +73,13 @@ const CitizenSOSPage: React.FC = () => {
         },
         (error) => {
           console.error('Location error:', error);
-          // Default to Cairo
-          setLocation({ lat: 30.0444, lng: 31.2357 });
-          toast.error('Using default location. Please enable GPS for accurate location.');
+          setLocation(null);
+          toast.error('Location unavailable. Use the emergency call buttons below.');
         }
       );
     } else {
-      setLocation({ lat: 30.0444, lng: 31.2357 });
-      toast.error('Geolocation not supported. Using default location.');
+      setLocation(null);
+      toast.error('Geolocation is unavailable. Use the emergency call buttons below.');
     }
   };
 
@@ -256,8 +255,26 @@ const CitizenSOSPage: React.FC = () => {
                 </div>
               </div>
             ) : (
-              <div className="bg-slate-50 rounded-2xl p-4">
-                <p className="text-sm text-slate-500">Getting your location...</p>
+              <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4">
+                <p className="text-sm text-amber-900 mb-3">
+                  Location is unavailable. Call emergency services directly:
+                </p>
+                <div className="grid grid-cols-3 gap-2">
+                  {[
+                    { number: '123', label: 'Ambulance' },
+                    { number: '122', label: 'Police' },
+                    { number: '180', label: 'Civil Protection' },
+                  ].map(({ number, label }) => (
+                    <a
+                      key={number}
+                      href={`tel:${number}`}
+                      className="text-center bg-white border border-amber-200 rounded-xl py-2 px-1 hover:bg-amber-100 transition-colors"
+                    >
+                      <span className="block font-extrabold text-slate-900">{number}</span>
+                      <span className="block text-[11px] text-slate-600">{label}</span>
+                    </a>
+                  ))}
+                </div>
               </div>
             )}
           </div>

@@ -66,25 +66,23 @@ interface ReliefCamp {
 }
 
 interface SOSSignal {
-  _id: string;
+  id: string;
   location: {
     lat: number;
     lng: number;
   };
-  message: string;
   priority: string;
   status: string;
   timestamp: string;
 }
 
 interface UserReport {
-  _id: string;
+  id: string;
   location: {
     lat: number;
     lng: number;
   };
   type: string;
-  description: string;
   status: string;
   timestamp: string;
 }
@@ -165,22 +163,8 @@ const CitizenMapPage: React.FC = () => {
     setFloodData([]);
   };
 
-  // DEBUG: Expose function to check what backend returns
-  (window as any).debugSOSSignals = async () => {
-    try {
-      const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000';
-      const response = await axios.get(`${API_BASE}/api/public/sos-signals-debug`);
-      console.log('🔍 DEBUG SOS SIGNALS:', response.data);
-      console.table(response.data.analysis);
-      return response.data;
-    } catch (err) {
-      console.error('Debug endpoint failed:', err);
-    }
-  };
-
   const fetchSOSSignals = async () => {
     try {
-      // HYBRID DATA MODEL: Fetch ALL MongoDB SOS signals for emergency response
       const response = await axios.get(
         `${import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000'}/api/public/sos-signals?limit=100`
       );
@@ -193,7 +177,7 @@ const CitizenMapPage: React.FC = () => {
                                   !isNaN(sos.location.lng);
           
           if (!hasValidLocation) {
-            console.warn('⚠️ Invalid SOS signal location:', sos);
+            console.warn('⚠️ Invalid public SOS signal location:', sos.id);
           }
           return hasValidLocation;
         });
@@ -212,7 +196,6 @@ const CitizenMapPage: React.FC = () => {
 
   const fetchUserReports = async () => {
     try {
-      // HYBRID DATA MODEL: Fetch MongoDB user incident reports
       const response = await axios.get(
         `${import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000'}/api/public/user-reports?limit=100`
       );
@@ -521,7 +504,7 @@ const CitizenMapPage: React.FC = () => {
                   )
                   .map((sos) => (
                   <Marker
-                    key={sos._id}
+                    key={sos.id}
                     position={[sos.location.lat, sos.location.lng]}
                     icon={createCustomIcon('#ef4444', '🚨')}
                   >
@@ -530,15 +513,13 @@ const CitizenMapPage: React.FC = () => {
                       type="sos"
                       priority={(sos.priority?.toUpperCase() as any) || 'HIGH'}
                       title="SOS Signal"
-                      reference={sos._id}
+                      reference={sos.id}
                       location={{
                         lat: sos.location.lat,
                         lng: sos.location.lng,
                         address: 'User location',
                       }}
                       data={{
-                        ...sos,
-                        description: sos.message,
                         status: sos.status,
                         timestamp: sos.timestamp,
                       }}
@@ -580,7 +561,7 @@ const CitizenMapPage: React.FC = () => {
             {showUserReports &&
               userReports.map((report) => (
                 <Marker
-                  key={report._id}
+                  key={report.id}
                   position={[report.location.lat, report.location.lng]}
                   icon={createCustomIcon('#f59e0b', '📝')}
                 >
@@ -609,9 +590,6 @@ const CitizenMapPage: React.FC = () => {
                           >
                             {report.status}
                           </span>
-                        </p>
-                        <p>
-                          <span className="font-semibold">Description:</span> {report.description}
                         </p>
                         {report.timestamp && (
                           <p className="text-xs text-gray-500 mt-2">
