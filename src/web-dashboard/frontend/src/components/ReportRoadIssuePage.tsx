@@ -1,510 +1,193 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { MapPin, Phone, AlertTriangle, Navigation, ArrowLeft } from 'lucide-react';
 import axios from 'axios';
 import toast from 'react-hot-toast';
+import { AlertTriangle, ArrowLeft, Camera, MapPin, Navigation } from 'lucide-react';
 import CitizenNavbar from './CitizenNavbar';
 
-const ReportRoadIssuePage: React.FC = () => {
-  const navigate = useNavigate();
-  const [loading, setLoading] = useState(false);
-  const [location, setLocation] = useState<{ latitude: number; longitude: number } | null>(null);
-  const [locationName, setLocationName] = useState('');
+const API_BASE_URL=import.meta.env.VITE_API_BASE_URL||'http://localhost:5000';
+const governoratePairs=[
+  ['Alexandria','الإسكندرية','alexandria'],['Aswan','أسوان','aswan'],['Asyut','أسيوط','asyut'],
+  ['Beheira','البحيرة','beheira'],['Beni Suef','بني سويف','beni suef'],['Cairo','القاهرة','cairo'],
+  ['Dakahlia','الدقهلية','dakahlia'],['Damietta','دمياط','damietta'],['Faiyum','الفيوم','faiyum'],
+  ['Gharbia','الغربية','gharbia'],['Giza','الجيزة','giza'],['Ismailia','الإسماعيلية','ismailia'],
+  ['Kafr El Sheikh','كفر الشيخ','kafr el sheikh'],['Luxor','الأقصر','luxor'],['Matrouh','مطروح','matrouh'],
+  ['Minya','المنيا','minya'],['Monufia','المنوفية','monufia'],['New Valley','الوادي الجديد','new valley'],
+  ['North Sinai','شمال سيناء','north sinai'],['Port Said','بور سعيد','port said'],['Qalyubia','القليوبية','qalyubia'],
+  ['Qena','قنا','qena'],['Red Sea','البحر الأحمر','red sea'],['Sharqia','الشرقية','sharqia'],
+  ['Sohag','سوهاج','sohag'],['South Sinai','جنوب سيناء','south sinai'],['Suez','السويس','suez']
+] as const;
 
-  const [formData, setFormData] = useState({
-    reporter_name: '',
-    reporter_phone: '',
-    reporter_email: '',
-    location_name: '',
-    district: '',
-    city: '',
-    road_name: '',
-    condition: 'blocked',
-    severity: 'medium',
-    description: '',
-    affected_lanes: 'all',
-    traffic_status: 'completely_blocked',
-    estimated_clearance_time: '',
-    alternative_route: '',
-    emergency_vehicles_accessible: false,
-    casualties_reported: false,
-    casualties_count: 0
-  });
+const normalizeGovernorate=(value:string)=>{
+  const normalized=value.trim().toLowerCase();
+  const found=governoratePairs.find(([,ar,en])=>normalized.includes(ar)||normalized.includes(en));
+  return found?.[0]||'';
+};
 
-  const EGYPT_DISTRICTS = [
-    'Alexandria', 'Aswan', 'Asyut', 'Beheira', 'Beni Suef', 'Cairo',
-    'Dakahlia', 'Damietta', 'Faiyum', 'Gharbia', 'Giza', 'Ismailia',
-    'Kafr El Sheikh', 'Luxor', 'Matrouh', 'Minya', 'Monufia',
-    'New Valley', 'North Sinai', 'Port Said', 'Qalyubia', 'Qena',
-    'Red Sea', 'Sharqia', 'Sohag', 'South Sinai', 'Suez'
-  ];
+const IssueTypes=[
+  ['flooded','غمر شارع','Flooded street'],['blocked','طريق مغلق بالكامل','Completely blocked road'],
+  ['damaged','طريق تالف/حفرة','Damaged road or pothole'],['debris','شجرة ساقطة أو عائق','Fallen tree or obstacle'],
+  ['electric','عمود كهرباء أو سلك ساقط','Dangerous electrical pole or wire'],
+  ['landslide','انهيار أرضي أو حالة طريق خطرة','Landslide or dangerous road'],
+  ['other','خطر طريق آخر','Other road hazard']
+] as const;
 
-  useEffect(() => {
-    getCurrentLocation();
-  }, []);
+const ReportRoadIssuePage:React.FC=()=>{
+  const navigate=useNavigate();
+  const [language]=useState<'ar'|'en'>((localStorage.getItem('najda-language') as 'ar'|'en')||'ar');
+  const [gps,setGps]=useState<{latitude:number;longitude:number;accuracy:number}|null>(null);
+  const [gpsError,setGpsError]=useState('');
+  const [address,setAddress]=useState<any>(null);
+  const [condition,setCondition]=useState('blocked');
+  const [severity,setSeverity]=useState('medium');
+  const [roadName,setRoadName]=useState('');
+  const [description,setDescription]=useState('');
+  const [photo,setPhoto]=useState('');
+  const [cameraError,setCameraError]=useState('');
+  const [cameraOn,setCameraOn]=useState(false);
+  const [submitting,setSubmitting]=useState(false);
+  const videoRef=useRef<HTMLVideoElement>(null);
+  const streamRef=useRef<MediaStream|null>(null);
+  const ar=language==='ar';
 
-  const getCurrentLocation = () => {
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        async (position) => {
-          const { latitude, longitude } = position.coords;
-          setLocation({ latitude, longitude });
-          setLocationName(`${latitude.toFixed(4)}, ${longitude.toFixed(4)}`);
-          
-          // Try reverse geocoding with timeout - fallback to coordinates if fails
-          try {
-            const controller = new AbortController();
-            const timeoutId = setTimeout(() => controller.abort(), 5000); // 5 second timeout
-            
-            // Use fetch instead of axios to avoid CORS issues
-            const response = await fetch(
-              `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}`,
-              { 
-                signal: controller.signal,
-                headers: {
-                  'Accept': 'application/json',
-                  'User-Agent': 'Najda-Emergency-Platform/1.0'
-                }
-              }
-            );
-            clearTimeout(timeoutId);
-            
-            if (response.ok) {
-              const data = await response.json();
-              const name = data.display_name || `${latitude.toFixed(4)}, ${longitude.toFixed(4)}`;
-              setLocationName(name);
-              
-              setFormData(prev => ({
-                ...prev,
-                location_name: data.address?.road || data.address?.neighbourhood || 'Current Location',
-                city: data.address?.city || data.address?.town || '',
-                district: data.address?.state_district || data.address?.county || ''
-              }));
-            }
-          } catch (error) {
-            // Silently fail and use coordinates
-            console.log('Using coordinates for location (geocoding unavailable)');
-          }
-        },
-        (error) => {
-          console.error('Geolocation error:', error);
-          toast.error('Unable to get your location. Please enter manually.');
-        }
-      );
-    }
-  };
+  useEffect(()=>{
+    requestLocation();
+    return()=>stopCamera();
+  },[]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-
-    if (!location) {
-      toast.error('Location is required. Please enable location services.');
+  const requestLocation=()=>{
+    setGpsError('');
+    if(!navigator.geolocation){
+      setGpsError(ar?'الموقع الجغرافي غير مدعوم على هذا الجهاز.':'GPS is not supported by this device.');
       return;
     }
-
-    if (!formData.reporter_name || !formData.reporter_phone || !formData.road_name || 
-        !formData.district || !formData.description) {
-      toast.error('Please fill in all required fields');
-      return;
-    }
-
-    setLoading(true);
-
-    try {
-      const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000';
-      
-      const response = await axios.post(`${API_BASE_URL}/api/public/road-reports`, {
-        ...formData,
-        latitude: location.latitude,
-        longitude: location.longitude
-      });
-
-      if (response.data.success) {
-        toast.success('Road report submitted successfully!');
-        navigate('/citizen/route-watch');
+    navigator.geolocation.getCurrentPosition(async position=>{
+      const current={latitude:position.coords.latitude,longitude:position.coords.longitude,accuracy:position.coords.accuracy};
+      setGps(current);
+      if(!Number.isFinite(current.accuracy)||current.accuracy>100){
+        setGpsError(ar?'دقة الموقع ضعيفة ولا يُسمح بإرسال بلاغ كموقع مؤكد. انتقل لمكان مفتوح وحاول مجددًا.':'GPS accuracy is poor and this report cannot be submitted as verified location. Move outdoors and retry.');
       }
-    } catch (error: any) {
-      console.error('Error submitting road report:', error);
-      toast.error(error.response?.data?.message || 'Failed to submit report');
-    } finally {
-      setLoading(false);
-    }
+      try{
+        const response=await axios.get(`${API_BASE_URL}/api/geocode/reverse`,{params:{lat:current.latitude,lon:current.longitude}});
+        const data=response.data?.data;
+        setAddress(data?.address_parts?{
+          governorate:normalizeGovernorate(data.address_parts.state||data.address_parts.state_district||data.address_parts.county||''),
+          area:data.address_parts.city||data.address_parts.town||data.address_parts.suburb||data.address_parts.village||'',
+          street:data.address_parts.road||'',
+          landmark:data.landmark||'',
+          display:data.address||data.display_name||''
+        }:null);
+      }catch{
+        setAddress(null);
+        setGpsError(ar?'تعذر تحويل الموقع إلى عنوان مقروء. لا يمكن تأكيد الموقع حتى تتوفر بيانات عنوان موثوقة.':'The location could not be converted to a readable address. It cannot be submitted as a verified location until address data is available.');
+      }
+    },error=>{
+      setGpsError(error.code===1?(ar?'تم رفض إذن الموقع. فعّل GPS لإرسال البلاغ.':'Location permission was denied. Enable GPS to submit this report.')
+        :(ar?'الموقع غير متاح حاليًا. تحقق من GPS وحاول مجددًا.':'Location is unavailable. Check GPS and try again.'));
+    },{enableHighAccuracy:true,timeout:15000,maximumAge:0});
   };
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
-    const { name, value, type } = e.target;
-    
-    if (type === 'checkbox') {
-      const checked = (e.target as HTMLInputElement).checked;
-      setFormData(prev => ({ ...prev, [name]: checked }));
-    } else {
-      setFormData(prev => ({ ...prev, [name]: value }));
+  const startCamera=async()=>{
+    setCameraError('');
+    try{
+      if(!navigator.mediaDevices?.getUserMedia) throw new Error('not-supported');
+      const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
+      streamRef.current=stream;
+      if(videoRef.current) videoRef.current.srcObject=stream;
+      setCameraOn(true);
+    }catch{
+      setCameraError(ar?'الكاميرا غير متاحة أو فُعّل الإذن للكاميرا. البلاغ سيحتوي دليلًا أضعف بدون صورة مباشرة. لا تقترِب من خطر لالتقاط صورة.':'The camera is unavailable or permission was denied. The report will have weaker evidence without a live photo. Do not approach a hazard to take a picture.');
     }
   };
+  const stopCamera=()=>{
+    streamRef.current?.getTracks().forEach(track=>track.stop());
+    streamRef.current=null;
+    setCameraOn(false);
+  };
+  const capturePhoto=()=>{
+    const video=videoRef.current;
+    if(!video) return;
+    const canvas=document.createElement('canvas');
+    canvas.width=video.videoWidth||1280; canvas.height=video.videoHeight||720;
+    const ctx=canvas.getContext('2d');
+    if(!ctx) return;
+    ctx.drawImage(video,0,0,canvas.width,canvas.height);
+    const data=canvas.toDataURL('image/jpeg',0.82);
+    setPhoto(data);
+    stopCamera();
+  };
 
-  return (
-    <div className="min-h-screen bg-gradient-to-br from-red-50 via-white to-orange-50">
-      <CitizenNavbar />
+  const deviceHash=async()=>{
+    const seed=`${navigator.userAgent}|${navigator.language}|${screen.width}x${screen.height}`;
+    const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(seed));
+    return Array.from(new Uint8Array(digest)).map(b=>b.toString(16).padStart(2,'0')).join('');
+  };
 
-      {/* Page Header */}
-      <div className="bg-gradient-to-r from-red-600 to-red-700 text-white py-6 shadow-lg">
-        <div className="container mx-auto px-4">
-          <div className="flex items-center space-x-3">
-            <AlertTriangle className="h-8 w-8" />
-            <div>
-              <h1 className="text-2xl font-bold">Report Road Issue</h1>
-              <p className="text-red-100 text-sm">Help keep our roads safe - Report hazards immediately</p>
-            </div>
-          </div>
-        </div>
-      </div>
+  const submit=async(e:React.FormEvent)=>{
+    e.preventDefault();
+    if(!gps) return toast.error(ar?'الموقع الجغرافي مطلوب قبل الإرسال.':'GPS location is required before submission.');
+    if(gps.accuracy>100) return toast.error(ar?'دقة GPS ضعيفة جدًا. لا يمكن إرسال الموقع كموقع مؤكد.':'GPS accuracy is too poor to submit as a verified location.');
+    if(!address?.display||!address.governorate) return toast.error(ar?'تعذر تأكيد عنوانك المقروء. حاول مجددًا.':'A readable address could not be confirmed. Please retry.');
+    if(!roadName.trim()||description.trim().length<10) return toast.error(ar?'أدخل اسم الطريق ووصفًا واضحًا.':'Enter a road name and a clear description.');
+    setSubmitting(true);
+    try{
+      const hash=await deviceHash();
+      await axios.post(`${API_BASE_URL}/api/public/road-reports`,{
+        latitude:gps.latitude,longitude:gps.longitude,gps_accuracy_m:gps.accuracy,
+        captured_at:new Date().toISOString(),readable_address:address,location_name:address.area||address.street||'',
+        district:address.governorate,city:address.area,road_name:roadName,condition,severity,description,
+        affected_lanes:'all',traffic_status:condition==='blocked'?'completely_blocked':'slow_moving',
+        photo:photo||undefined,device_hash:hash
+      });
+      toast.success(ar?'تم إرسال البلاغ بانتظار المراجعة.':'Report submitted and marked Pending.');
+      navigate('/citizen/route-watch');
+    }catch(error:any){
+      toast.error(error.response?.data?.message||(ar?'تعذر إرسال البلاغ.':'Failed to submit report.'));
+    }finally{setSubmitting(false);}
+  };
 
-      <div className="container mx-auto px-4 py-8 max-w-4xl">
-        <button
-          onClick={() => navigate('/citizen/route-watch')}
-          className="flex items-center text-blue-600 hover:text-blue-800 mb-6 transition-colors"
-        >
-          <ArrowLeft className="h-5 w-5 mr-2" />
-          Back to Najda Routes
-        </button>
+  return(
+    <div className="min-h-screen bg-slate-50 pb-24" dir={ar?'rtl':'ltr'}>
+      <CitizenNavbar/>
+      <div className="max-w-3xl mx-auto px-4 py-6">
+        <button onClick={()=>navigate('/citizen/route-watch')} className="flex items-center gap-2 text-indigo-700 mb-5"><ArrowLeft className="h-4 w-4"/>{ar?'العودة إلى نجدة للطرق':'Back to Najda Routes'}</button>
+        <div className="bg-white border rounded-3xl shadow-sm p-5 sm:p-7">
+          <h1 className="text-2xl font-bold flex gap-2 items-center"><AlertTriangle className="text-red-600"/>{ar?'بلاغ عن مشكلة طريق':'Report Road Issue'}</h1>
+          <p className="text-sm text-slate-500 mt-2">{ar?'سيظهر البلاغ بانتظار المراجعة ولن يُعرض كخطر مؤكد تلقائيًا.':'This report will remain Pending and will not appear as a confirmed hazard automatically.'}</p>
+          <form onSubmit={submit} className="mt-6 space-y-6">
+            <section className="border rounded-2xl p-4">
+              <h2 className="font-bold flex items-center gap-2"><MapPin className="h-5 w-5 text-blue-600"/>{ar?'الموقع الحالي':'Current location'}</h2>
+              {gps&&!gpsError&&<div className="mt-3 text-sm"><p className="font-bold">{address?.display||address?.area||address?.street||''}</p><p>{address?.governorate}{address?.area?' • '+address.area:''}</p><p className="text-xs text-slate-500 mt-1">{ar?'دقة GPS':'GPS accuracy'}: {Math.round(gps.accuracy)} m</p></div>}
+              {gpsError&&<p className="mt-3 text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl p-3">{gpsError}</p>}
+              {!gps&&!gpsError&&<p className="mt-3 text-sm">{ar?'جارٍ طلب إذن الموقع وقراءة موقعك الحالي...':'Requesting location permission and reading your current position...'}</p>}
+              <button type="button" onClick={requestLocation} className="mt-3 text-sm border rounded-lg px-3 py-2 flex gap-2"><Navigation className="h-4 w-4"/>{ar?'إعادة تحديد الموقع':'Retry location'}</button>
+            </section>
 
-        {/* Current Location Display */}
-        {location && (
-          <div className="bg-blue-50 border-2 border-blue-200 rounded-lg p-4 mb-6">
-            <div className="flex items-center space-x-3">
-              <Navigation className="h-6 w-6 text-blue-600" />
-              <div className="flex-1">
-                <p className="font-semibold text-gray-900">Current Location Detected</p>
-                <p className="text-sm text-gray-600">{locationName}</p>
-                <p className="text-xs text-gray-500">
-                  {location.latitude.toFixed(6)}, {location.longitude.toFixed(6)}
-                </p>
-              </div>
-            </div>
-          </div>
-        )}
+            <section>
+              <label className="block text-sm font-bold mb-2">{ar?'نوع المشكلة':'Issue type'} *</label>
+              <select value={condition} onChange={e=>setCondition(e.target.value)} className="w-full border rounded-xl px-3 py-3">
+                {IssueTypes.map(([value,arabic,english])=><option key={value} value={value}>{ar?arabic:english}</option>)}
+              </select>
+            </section>
+            <section className="grid sm:grid-cols-2 gap-4">
+              <div><label className="block text-sm font-bold mb-2">{ar?'اسم الطريق':'Road name'} *</label><input value={roadName} onChange={e=>setRoadName(e.target.value)} className="w-full border rounded-xl px-3 py-3" required/></div>
+              <div><label className="block text-sm font-bold mb-2">{ar?'درجة الخطورة':'Severity'}</label><select value={severity} onChange={e=>setSeverity(e.target.value)} className="w-full border rounded-xl px-3 py-3"><option value="low">{ar?'منخفضة':'Low'}</option><option value="medium">{ar?'متوسطة':'Medium'}</option><option value="high">{ar?'عالية':'High'}</option><option value="critical">{ar?'حرجة':'Critical'}</option></select></div>
+            </section>
+            <section><label className="block text-sm font-bold mb-2">{ar?'الوصف':'Description'} *</label><textarea value={description} onChange={e=>setDescription(e.target.value)} minLength={10} rows={4} className="w-full border rounded-xl px-3 py-3" required/></section>
 
-        <form onSubmit={handleSubmit} className="bg-white rounded-xl shadow-lg p-8">
-          {/* Reporter Information */}
-          <div className="mb-8">
-            <h2 className="text-xl font-bold text-gray-900 mb-4 flex items-center">
-              <Phone className="h-5 w-5 mr-2 text-blue-600" />
-              Your Information
-            </h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Name <span className="text-red-600">*</span>
-                </label>
-                <input
-                  type="text"
-                  name="reporter_name"
-                  value={formData.reporter_name}
-                  onChange={handleChange}
-                  required
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                  placeholder="Your full name"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Phone Number <span className="text-red-600">*</span>
-                </label>
-                <input
-                  type="tel"
-                  name="reporter_phone"
-                  value={formData.reporter_phone}
-                  onChange={handleChange}
-                  required
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                  placeholder="01XXXXXXXXX"
-                />
-              </div>
-              <div className="md:col-span-2">
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Email (Optional)
-                </label>
-                <input
-                  type="email"
-                  name="reporter_email"
-                  value={formData.reporter_email}
-                  onChange={handleChange}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                  placeholder="your.email@example.com"
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* Location Information */}
-          <div className="mb-8">
-            <h2 className="text-xl font-bold text-gray-900 mb-4 flex items-center">
-              <MapPin className="h-5 w-5 mr-2 text-blue-600" />
-              Location Details
-            </h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Road Name <span className="text-red-600">*</span>
-                </label>
-                <input
-                  type="text"
-                  name="road_name"
-                  value={formData.road_name}
-                  onChange={handleChange}
-                  required
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                  placeholder="e.g., Cairo Ring Road"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Governorate <span className="text-red-600">*</span>
-                </label>
-                <select
-                  name="district"
-                  value={formData.district}
-                  onChange={handleChange}
-                  required
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                >
-                  <option value="">Select Governorate</option>
-                  {EGYPT_DISTRICTS.map(district => (
-                    <option key={district} value={district}>{district}</option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Location/Landmark <span className="text-red-600">*</span>
-                </label>
-                <input
-                  type="text"
-                  name="location_name"
-                  value={formData.location_name}
-                  onChange={handleChange}
-                  required
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                  placeholder="Nearest landmark or area"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  City/Town
-                </label>
-                <input
-                  type="text"
-                  name="city"
-                  value={formData.city}
-                  onChange={handleChange}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                  placeholder="City or town name"
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* Issue Details */}
-          <div className="mb-8">
-            <h2 className="text-xl font-bold text-gray-900 mb-4 flex items-center">
-              <AlertTriangle className="h-5 w-5 mr-2 text-red-600" />
-              Issue Details
-            </h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Condition Type <span className="text-red-600">*</span>
-                </label>
-                <select
-                  name="condition"
-                  value={formData.condition}
-                  onChange={handleChange}
-                  required
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                >
-                  <option value="blocked">Blocked</option>
-                  <option value="damaged">Damaged Road</option>
-                  <option value="flooded">Flooded</option>
-                  <option value="landslide">Landslide</option>
-                  <option value="accident">Accident</option>
-                  <option value="hazardous">Hazardous Conditions</option>
-                  <option value="debris">Debris on Road</option>
-                  <option value="closed">Road Closed</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Severity Level <span className="text-red-600">*</span>
-                </label>
-                <select
-                  name="severity"
-                  value={formData.severity}
-                  onChange={handleChange}
-                  required
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                >
-                  <option value="low">Low - Minor inconvenience</option>
-                  <option value="medium">Medium - Significant delay</option>
-                  <option value="high">High - Major hazard</option>
-                  <option value="critical">Critical - Immediate danger</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Affected Lanes
-                </label>
-                <select
-                  name="affected_lanes"
-                  value={formData.affected_lanes}
-                  onChange={handleChange}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                >
-                  <option value="all">All Lanes</option>
-                  <option value="partial">Partial Lanes</option>
-                  <option value="one_lane">One Lane</option>
-                  <option value="shoulder">Shoulder Only</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Traffic Status
-                </label>
-                <select
-                  name="traffic_status"
-                  value={formData.traffic_status}
-                  onChange={handleChange}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                >
-                  <option value="completely_blocked">Completely Blocked</option>
-                  <option value="slow_moving">Slow Moving</option>
-                  <option value="one_way">One Way Only</option>
-                  <option value="detour_available">Detour Available</option>
-                  <option value="normal">Normal Flow</option>
-                </select>
-              </div>
-              <div className="md:col-span-2">
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Description <span className="text-red-600">*</span>
-                </label>
-                <textarea
-                  name="description"
-                  value={formData.description}
-                  onChange={handleChange}
-                  required
-                  rows={4}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                  placeholder="Describe the road condition in detail..."
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* Additional Information */}
-          <div className="mb-8">
-            <h2 className="text-xl font-bold text-gray-900 mb-4">Additional Information</h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Estimated Clearance Time
-                </label>
-                <input
-                  type="text"
-                  name="estimated_clearance_time"
-                  value={formData.estimated_clearance_time}
-                  onChange={handleChange}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                  placeholder="e.g., 2 hours, 1 day, Unknown"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Alternative Route (if known)
-                </label>
-                <input
-                  type="text"
-                  name="alternative_route"
-                  value={formData.alternative_route}
-                  onChange={handleChange}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                  placeholder="Suggest an alternative route"
-                />
-              </div>
-            </div>
-
-            <div className="mt-4 space-y-3">
-              <label className="flex items-center space-x-3 cursor-pointer">
-                <input
-                  type="checkbox"
-                  name="emergency_vehicles_accessible"
-                  checked={formData.emergency_vehicles_accessible}
-                  onChange={handleChange}
-                  className="w-5 h-5 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
-                />
-                <span className="text-sm font-medium text-gray-700">
-                  Emergency vehicles can still access this route
-                </span>
-              </label>
-
-              <label className="flex items-center space-x-3 cursor-pointer">
-                <input
-                  type="checkbox"
-                  name="casualties_reported"
-                  checked={formData.casualties_reported}
-                  onChange={handleChange}
-                  className="w-5 h-5 text-red-600 border-gray-300 rounded focus:ring-red-500"
-                />
-                <span className="text-sm font-medium text-gray-700">
-                  Casualties or injuries reported
-                </span>
-              </label>
-
-              {formData.casualties_reported && (
-                <div className="ml-8">
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Number of Casualties
-                  </label>
-                  <input
-                    type="number"
-                    name="casualties_count"
-                    value={formData.casualties_count}
-                    onChange={handleChange}
-                    min="0"
-                    className="w-32 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                  />
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Submit Button */}
-          <div className="flex justify-end space-x-4">
-            <button
-              type="button"
-              onClick={() => navigate('/citizen/route-watch')}
-              className="px-6 py-3 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={loading || !location}
-              className="px-8 py-3 bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors font-semibold"
-            >
-              {loading ? 'Submitting...' : 'Submit Report'}
-            </button>
-          </div>
-        </form>
-
-        {/* Emergency Notice */}
-        <div className="mt-6 bg-red-50 border-2 border-red-200 rounded-lg p-4">
-          <p className="text-sm text-red-800">
-            <strong>⚠️ Emergency Situations:</strong> If this is a life-threatening emergency or requires immediate attention, 
-            please call <strong>122 (Police)</strong>, <strong>180 (Civil Protection)</strong>, or <strong>123 (Ambulance)</strong> immediately.
-          </p>
+            <section className="border rounded-2xl p-4">
+              <h2 className="font-bold flex items-center gap-2"><Camera className="h-5 w-5"/>{ar?'صورة بالكاميرا المباشرة':'Live camera photo'}</h2>
+              <p className="text-xs text-slate-500 mt-1">{ar?'الصورة اختيارية؛ لا نزعم أنها تثبت صحة الواقعة بشكل قطعي.':'Photo is optional; it does not guarantee report authenticity.'}</p>
+              {!cameraOn&&!photo&&<button type="button" onClick={startCamera} className="mt-3 border rounded-xl px-4 py-2 text-sm">{ar?'فتح الكاميرا':'Open camera'}</button>}
+              {cameraOn&&<div className="mt-3"><video ref={videoRef} autoPlay playsInline muted className="w-full rounded-xl bg-black"/><button type="button" onClick={capturePhoto} className="mt-3 bg-red-600 text-white rounded-xl px-4 py-2 text-sm">{ar?'التقاط الصورة':'Capture photo'}</button></div>}
+              {photo&&<div className="mt-3"><img src={photo} alt="Captured evidence" className="w-full max-h-80 object-contain rounded-xl border"/><button type="button" onClick={()=>setPhoto('')} className="mt-2 text-sm underline">{ar?'حذف وإعادة الالتقاط':'Remove and capture again'}</button></div>}
+              {cameraError&&<p className="mt-3 text-sm text-amber-800 bg-amber-50 border rounded-xl p-3">{cameraError}</p>}
+            </section>
+            <button type="submit" disabled={submitting||!gps||gps.accuracy>100||!address?.governorate} className="w-full rounded-xl bg-red-600 disabled:bg-slate-300 text-white py-3 font-bold">{submitting?(ar?'جارٍ الإرسال...':'Submitting...'):(ar?'إرسال البلاغ كـ Pending':'Submit as Pending')}</button>
+          </form>
         </div>
       </div>
     </div>
   );
 };
-
 export default ReportRoadIssuePage;

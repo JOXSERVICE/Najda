@@ -4,12 +4,12 @@ const RoadReportSchema = new mongoose.Schema({
   // Reporter Information
   reporter_name: {
     type: String,
-    required: true,
+    required: false,
     trim: true
   },
   reporter_phone: {
     type: String,
-    required: true,
+    required: false,
     trim: true
   },
   reporter_email: {
@@ -40,6 +40,13 @@ const RoadReportSchema = new mongoose.Schema({
     required: true,
     trim: true
   },
+  readable_address: {
+    governorate: { type: String, trim: true },
+    area: { type: String, trim: true },
+    street: { type: String, trim: true },
+    landmark: { type: String, trim: true },
+    display: { type: String, trim: true }
+  },
   district: {
     type: String,
     required: true,
@@ -59,7 +66,7 @@ const RoadReportSchema = new mongoose.Schema({
   condition: {
     type: String,
     required: true,
-    enum: ['blocked', 'damaged', 'flooded', 'landslide', 'accident', 'hazardous', 'debris', 'closed'],
+    enum: ['blocked', 'damaged', 'flooded', 'landslide', 'accident', 'hazardous', 'debris', 'closed', 'electric', 'other'],
     default: 'blocked'
   },
   severity: {
@@ -109,16 +116,70 @@ const RoadReportSchema = new mongoose.Schema({
   // Media
   photos: [{
     url: String,
+    mime_type: String,
+    size_bytes: Number,
+    captured_at: Date,
+    camera_capture: { type: Boolean, default: false },
     uploaded_at: {
       type: Date,
       default: Date.now
     }
   }],
+  gps_accuracy_m: {
+    type: Number,
+    min: 0
+  },
+  captured_at: {
+    type: Date
+  },
+  server_received_at: {
+    type: Date,
+    default: Date.now
+  },
+  evidence: {
+    live_camera: { type: Boolean, default: false },
+    gps_verified: { type: Boolean, default: false }
+  },
+  trust_level: {
+    type: String,
+    enum: ['low', 'medium', 'high'],
+    default: 'low'
+  },
+  trust_reasons: [{
+    type: String,
+    trim: true
+  }],
+  duplicate_group_id: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'RoadReport'
+  },
+  confirmations: [{
+    device_hash: { type: String, trim: true },
+    account_id: { type: String, trim: true },
+    confirmed_at: { type: Date, default: Date.now }
+  }],
+  submitted_device_hash: {
+    type: String,
+    trim: true,
+    select: false
+  },
+  submitted_account_id: {
+    type: String,
+    trim: true,
+    select: false
+  },
+  rejected_at: Date,
+  rejected_by: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  rejected_reason: { type: String, trim: true },
+  reviewed_by: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  reviewed_by_id: { type: String, trim: true, select: false },
+  reviewed_by_name: { type: String, trim: true, select: false },
+  reviewed_at: Date,
 
   // Status and Verification
   status: {
     type: String,
-    enum: ['pending', 'verified', 'in_progress', 'resolved', 'dismissed'],
+    enum: ['pending', 'verified', 'in_progress', 'resolved', 'dismissed', 'rejected'],
     default: 'pending'
   },
   verified_by: {

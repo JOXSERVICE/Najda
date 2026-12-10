@@ -7,6 +7,7 @@ import axios from 'axios';
 import { API_BASE_URL } from '../config/api';
 import { Filter, Loader2, AlertTriangle } from 'lucide-react';
 import MainLayout from './MainLayout';
+import { locationPopupHtml } from '../utils/locationLinks';
 
 // Fix for default markers in react-leaflet
 delete (L.Icon.Default.prototype as unknown as { _getIconUrl?: () => string })._getIconUrl;
@@ -19,7 +20,7 @@ L.Icon.Default.mergeOptions({
 // Types
 interface Report {
   id: string;
-  location: { lat: number; lng: number };
+  location: { lat: number; lng: number; address?: string; landmark?: string };
   type: string;
   status: string;
   priority: string;
@@ -70,25 +71,38 @@ const ReportsLayer: React.FC<{ reports: Report[]; loading: boolean }> = ({ repor
     const markers: L.Marker[] = [];
 
     reports.forEach((report) => {
+      const buildPopup = (address?: string, landmark?: string) => `
+        <div class="p-2">
+          <h3 class="font-bold text-lg">${report.type}</h3>
+          ${locationPopupHtml(report.location.lat, report.location.lng, address, landmark)}
+          <p class="text-sm text-gray-600">${report.description || 'No description'}</p>
+          <div class="mt-2">
+            <span class="inline-block bg-${report.priority === 'high' ? 'red' : report.priority === 'medium' ? 'yellow' : 'green'}-100 text-${report.priority === 'high' ? 'red' : report.priority === 'medium' ? 'yellow' : 'green'}-800 text-xs px-2 py-1 rounded-full">
+              ${report.priority.toUpperCase()}
+            </span>
+            <span class="inline-block ml-2 bg-blue-100 text-blue-800 text-xs px-2 py-1 rounded-full">
+              ${report.status}
+            </span>
+          </div>
+          ${report.affected_people ? `<div class="mt-2"><strong>Affected People:</strong> ${report.affected_people}</div>` : ''}
+          ${report.resource_requirements ? `<div class="mt-2"><strong>Resources:</strong> ${Object.keys(report.resource_requirements).join(', ')}</div>` : ''}
+        </div>
+      `;
       const marker = L.marker([report.location.lat, report.location.lng])
         .addTo(map)
-        .bindPopup(`
-          <div class="p-2">
-            <h3 class="font-bold text-lg">${report.type}</h3>
-            <p class="text-sm text-gray-600">${report.description || 'No description'}</p>
-            <div class="mt-2">
-              <span class="inline-block bg-${report.priority === 'high' ? 'red' : report.priority === 'medium' ? 'yellow' : 'green'}-100 text-${report.priority === 'high' ? 'red' : report.priority === 'medium' ? 'yellow' : 'green'}-800 text-xs px-2 py-1 rounded-full">
-                ${report.priority.toUpperCase()}
-              </span>
-              <span class="inline-block ml-2 bg-blue-100 text-blue-800 text-xs px-2 py-1 rounded-full">
-                ${report.status}
-              </span>
-            </div>
-            ${report.affected_people ? `<div class="mt-2"><strong>Affected People:</strong> ${report.affected_people}</div>` : ''}
-            ${report.resource_requirements ? `<div class="mt-2"><strong>Resources:</strong> ${Object.keys(report.resource_requirements).join(', ')}</div>` : ''}
-          </div>
-        `);
+        .bindPopup(buildPopup(report.location.address));
       markers.push(marker);
+      marker.on('popupopen', async () => {
+        try {
+          const response = await axios.get(`${API_BASE_URL}/api/geocode/reverse`, {
+            params: { lat: report.location.lat, lon: report.location.lng },
+            timeout: 10000
+          });
+          marker.setPopupContent(buildPopup(response.data.data?.address, response.data.data?.landmark));
+        } catch (error) {
+          console.error('Map location lookup failed:', error);
+        }
+      });
     });
 
     return () => {

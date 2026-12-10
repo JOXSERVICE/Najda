@@ -139,11 +139,15 @@ const CitizenHazardsPage: React.FC = () => {
     }).then((response) => {
       if (requestId !== geocodeRequestRef.current || addressEditedRef.current) return;
       const data = response.data.data;
+      if (typeof data?.address === 'string') {
+        if (response.data.success) setAddress(data.address);
+        return;
+      }
       const parts = [
-        data?.address?.road,
-        data?.address?.neighbourhood || data?.address?.suburb,
-        data?.address?.city || data?.address?.town || data?.address?.village,
-        data?.address?.state_district,
+        data?.address_parts?.road || data?.address?.road,
+        data?.address_parts?.neighbourhood || data?.address_parts?.suburb || data?.address?.neighbourhood || data?.address?.suburb,
+        data?.address_parts?.city || data?.address_parts?.town || data?.address_parts?.village || data?.address?.city || data?.address?.town || data?.address?.village,
+        data?.address_parts?.state_district || data?.address_parts?.county || data?.address?.state_district,
       ].filter((part): part is string => typeof part === 'string' && part.length > 0);
       if (response.data.success && parts.length > 0) setAddress(parts.join('، '));
     }).catch((error: unknown) => {

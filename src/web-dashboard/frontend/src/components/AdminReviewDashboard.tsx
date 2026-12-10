@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { authService } from '../services/authService';
 import MainLayout from './MainLayout';
+import LocationPreview from './LocationPreview';
 import '../styles/AdminReviewDashboard.css';
 
 const API_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000';
@@ -385,7 +386,7 @@ const AdminReviewDashboard: React.FC = () => {
                     <td className="name-cell">{report.full_name}</td>
                     <td>{report.age} / {report.gender}</td>
                     <td className="location-cell">
-                      <div>{report.last_seen_location.address}</div>
+                      <LocationPreview location={report.last_seen_location} className="w-56" />
                       <small>{new Date(report.last_seen_date).toLocaleDateString()}</small>
                     </td>
                     <td>
@@ -517,10 +518,7 @@ const MissingPersonDetailModal: React.FC<DetailModalProps> = ({
                 <label>Date:</label>
                 <span>{new Date(report.last_seen_date).toLocaleString()}</span>
               </div>
-              <div className="info-row">
-                <label>Coordinates:</label>
-                <span>{report.last_seen_location.lat.toFixed(6)}, {report.last_seen_location.lng.toFixed(6)}</span>
-              </div>
+              <LocationPreview location={report.last_seen_location} className="max-w-sm" />
             </div>
 
             <div className="detail-section">

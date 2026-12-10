@@ -6,6 +6,7 @@ import axios from 'axios';
 import { API_BASE_URL, API_ENDPOINTS } from '../config/api';
 import { Filter, Loader2, AlertTriangle } from 'lucide-react';
 import MainLayout from './MainLayout';
+import { locationPopupHtml } from '../utils/locationLinks';
 
 // Fix for default markers in react-leaflet
 delete (L.Icon.Default.prototype as unknown as { _getIconUrl?: () => string })._getIconUrl;
@@ -23,6 +24,7 @@ interface SosSignal {
     lat: number;
     lng: number;
     address?: string;
+    landmark?: string;
   };
   message: string;
   priority: 'low' | 'medium' | 'high' | 'critical';
@@ -178,7 +180,7 @@ const SosSignalsLayer: React.FC<{ sosSignals: SosSignal[]; loading: boolean }> =
                   ${signal.status.toUpperCase()}
                 </span>
               </p>
-              <p><strong>Location:</strong> ${signal.location.address || 'Unknown'}</p>
+              ${locationPopupHtml(signal.location.lat, signal.location.lng, signal.location.address, signal.location.landmark)}
               <p><strong>Emergency Type:</strong> ${signal.emergency_type}</p>
               <p><strong>Time:</strong> ${new Date(signal.created_at).toLocaleString()}</p>
               ${signal.message ? `<p><strong>Message:</strong> ${signal.message}</p>` : ''}
@@ -188,6 +190,32 @@ const SosSignalsLayer: React.FC<{ sosSignals: SosSignal[]; loading: boolean }> =
         `);
 
       markers.push(marker);
+      if (!signal.location.address || !signal.location.landmark) {
+        marker.on('popupopen', async () => {
+          try {
+            const response = await axios.get(`${API_BASE_URL}/api/geocode/reverse`, {
+              params: { lat: signal.location.lat, lon: signal.location.lng },
+              timeout: 10000
+            });
+            marker.setPopupContent(marker.getPopup()?.getContent()?.toString().replace(
+              locationPopupHtml(signal.location.lat, signal.location.lng, signal.location.address, signal.location.landmark),
+              locationPopupHtml(
+                signal.location.lat,
+                signal.location.lng,
+                response.data.data?.address,
+                response.data.data?.landmark
+              )
+            ) || locationPopupHtml(
+              signal.location.lat,
+              signal.location.lng,
+              response.data.data?.address,
+              response.data.data?.landmark
+            ));
+          } catch (error) {
+            console.error('SOS map address lookup failed:', error);
+          }
+        });
+      }
     });
 
     return () => {

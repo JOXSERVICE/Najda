@@ -5,6 +5,7 @@ import { DeploymentTracking, DeploymentTrackingQueryParams } from '../../types/r
 import { canManageDeployments, canCompleteDeployments, canRecallDeployments } from '../../utils/permissions';
 import { Truck, MapPin, Clock, CheckCircle, AlertCircle, Package } from 'lucide-react';
 import toast from 'react-hot-toast';
+import LocationPreview from '../LocationPreview';
 
 const AllocationTracking: React.FC = () => {
   const { user, token } = useAuth();
@@ -209,15 +210,9 @@ const AllocationTracking: React.FC = () => {
                     </div>
 
                     <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-                      <div className="flex items-center text-gray-600">
-                        <MapPin className="w-4 h-4 mr-2" />
-                        <span>
-                          {deployment.deployment_location?.address || 
-                           (deployment.deployment_location?.lat && deployment.deployment_location?.lng 
-                             ? `${deployment.deployment_location.lat}, ${deployment.deployment_location.lng}` 
-                             : 'Location not specified')}
-                        </span>
-                      </div>
+                      {deployment.deployment_location && (
+                        <LocationPreview location={deployment.deployment_location} className="max-w-sm" />
+                      )}
                       <div className="flex items-center text-gray-600">
                         <Clock className="w-4 h-4 mr-2" />
                         <span>

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import LocationPreview from './LocationPreview';
 import { ndxService } from '../services/ndxService';
 import { Database, Download, MapPin, Calendar, AlertCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -27,7 +28,7 @@ interface DisasterData {
   type: string;
   severity: string;
   description: string;
-  location?: { lat: number; lng: number };
+  location?: { lat: number; lng: number; address?: string; landmark?: string };
   timestamp: string;
 }
 
@@ -356,10 +357,7 @@ const NDXDataExchange: React.FC = () => {
                 <p className="text-gray-700 mb-3">{item.description}</p>
                 
                 {item.location && item.location.lat !== undefined && item.location.lng !== undefined ? (
-                  <div className="flex items-center gap-1 text-sm text-gray-600">
-                    <MapPin className="w-4 h-4" />
-                    <span>Lat: {item.location.lat.toFixed(4)}, Lng: {item.location.lng.toFixed(4)}</span>
-                  </div>
+                  <LocationPreview location={item.location} className="max-w-sm" />
                 ) : (
                   <div className="flex items-center gap-1 text-sm text-gray-500">
                     <MapPin className="w-4 h-4" />

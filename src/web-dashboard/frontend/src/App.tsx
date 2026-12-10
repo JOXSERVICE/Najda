@@ -43,6 +43,7 @@ import EnhancedRouteMapPage from './components/EnhancedRouteMapPage';
 import ProtectedRoute from './components/ProtectedRoute';
 import ErrorBoundary from './components/ErrorBoundary';
 import MobileBottomNav from './components/MobileBottomNav';
+import AdminRoadReportsPage from './components/AdminRoadReportsPage';
 
 function App() {
   return (
@@ -161,6 +162,14 @@ function App() {
                   element={
                     <ProtectedRoute>
                       <AdminHazardsPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/admin/road-reports"
+                  element={
+                    <ProtectedRoute>
+                      <AdminRoadReportsPage />
                     </ProtectedRoute>
                   }
                 />

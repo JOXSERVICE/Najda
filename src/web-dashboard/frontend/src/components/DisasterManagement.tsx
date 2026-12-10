@@ -4,7 +4,6 @@ import {
   Search,
   Filter,
   AlertTriangle,
-  MapPin,
   Clock,
   Edit3,
   Trash2,
@@ -17,7 +16,10 @@ import { disasterService, Disaster, DisasterFilters } from '../services/disaster
 import CreateDisasterForm from './CreateDisasterForm';
 import EditDisasterForm from './EditDisasterForm';
 import DisasterDetailsModal from './DisasterDetailsModal';
-import MainLayout from './MainLayout';interface DisasterManagementProps {}
+import LocationPreview from './LocationPreview';
+import MainLayout from './MainLayout';
+
+interface DisasterManagementProps {}
 
 const DisasterManagement: React.FC<DisasterManagementProps> = () => {
   const [disasters, setDisasters] = useState<Disaster[]>([]);
@@ -351,13 +353,7 @@ const DisasterManagement: React.FC<DisasterManagementProps> = () => {
                         </div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="flex items-center text-sm text-gray-900">
-                          <MapPin className="w-4 h-4 mr-1 text-gray-400" />
-                          {disaster.location ? 
-                            `${disaster.location.lat.toFixed(4)}, ${disaster.location.lng.toFixed(4)}` : 
-                            'No location'
-                          }
-                        </div>
+                        {disaster.location && <LocationPreview location={disaster.location} className="w-56" />}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${getSeverityColor(disaster.severity)}`}>

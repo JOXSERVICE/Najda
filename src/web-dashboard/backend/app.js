@@ -5,6 +5,7 @@ const path = require('path');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const fileUpload = require('express-fileupload');
+const { lookupAddress } = require('./services/reverse-geocode.service');
 
 require('dotenv').config({ path: path.join(__dirname, '.env') });
 
@@ -192,30 +193,15 @@ app.get('/api/geocode/reverse', async (req, res) => {
       });
     }
 
-    console.log(`🌍 Geocoding request: lat=${lat}, lon=${lon}`);
-
-    const axios = require('axios');
-    const response = await axios.get(
-      `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&addressdetails=1&accept-language=ar`,
-      {
-        timeout: 8000,
-        headers: {
-          'Accept': 'application/json',
-          'User-Agent': 'Najda-Emergency-Platform/1.0'
-        }
-      }
-    );
-
-    if (response.data && response.data.display_name) {
-      console.log(`✅ Geocoding success: ${response.data.display_name.substring(0, 50)}...`);
-      return res.json({ success: true, data: response.data });
-    } else {
-      console.log('⚠️ Geocoding returned empty data');
+    const data = await lookupAddress(lat, lon);
+    if (!data.address) {
       return res.status(404).json({ 
         success: false, 
-        error: 'Location not found' 
+        message: 'العنوان غير متاح',
+        data
       });
     }
+    return res.json({ success: true, data });
   } catch (error) {
     console.error('❌ Geocoding proxy error:', error.message);
     if (error.response) {

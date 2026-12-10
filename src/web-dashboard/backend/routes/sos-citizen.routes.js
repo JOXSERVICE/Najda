@@ -8,6 +8,7 @@ const router = express.Router();
 const SosSignal = require('../models/SosSignal');
 const ShadowAuthService = require('../services/shadow-auth.service');
 const { authenticateToken } = require('../middleware/auth');
+const { addGeocodedAddress } = require('../services/location-address.service');
 
 /**
  * POST /api/sos/citizen/submit
@@ -39,14 +40,17 @@ router.post('/submit', async (req, res) => {
     const citizen = await ShadowAuthService.findOrCreateCitizen(phone, name);
     
     // Step 2: Create SOS signal
+    const savedLocation = await addGeocodedAddress({
+      lat: parseFloat(location.lat),
+      lng: parseFloat(location.lng),
+      address: location.address,
+      landmark: location.landmark
+    });
     const sos = new SosSignal({
       user_id: citizen._id.toString(),
       citizen_name: name,
       citizen_phone: phone,
-      location: {
-        lat: parseFloat(location.lat),
-        lng: parseFloat(location.lng)
-      },
+      location: savedLocation,
       message,
       priority: priority || 'high',
       photo_url: photo,

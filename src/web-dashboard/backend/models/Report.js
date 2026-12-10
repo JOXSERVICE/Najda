@@ -43,6 +43,7 @@ const ReportSchema = new mongoose.Schema({
       required: true
     },
     address: String,
+    landmark: String,
     city: String,
     state: String,
     country: {

@@ -1,13 +1,15 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { FileText, Filter, RefreshCw, Edit2, Trash2, CheckCircle, XCircle, MapPin } from 'lucide-react';
+import { FileText, Filter, RefreshCw, Edit2, Trash2, CheckCircle, XCircle } from 'lucide-react';
 import axios from 'axios';
 import toast from 'react-hot-toast';
 import MainLayout from './MainLayout';
+import LocationPreview from './LocationPreview';
 
 interface Location {
   lat: number;
   lng: number;
   address?: string;
+  landmark?: string;
   city?: string;
   state?: string;
   country?: string;
@@ -333,10 +335,6 @@ const AdminIncidentReportsPage: React.FC = () => {
                         <span className={`px-3 py-1 rounded-full text-xs font-semibold ${getPriorityColor(report.priority)}`}>
                           {report.priority} priority
                         </span>
-                        <span className="px-3 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-800 flex items-center">
-                          <MapPin className="h-3 w-3 mr-1" />
-                          [{report.location.lat.toFixed(4)}, {report.location.lng.toFixed(4)}]
-                        </span>
                         {report.affected_people > 0 && (
                           <span className="px-3 py-1 rounded-full text-xs font-semibold bg-purple-100 text-purple-800">
                             {report.affected_people} people affected
@@ -346,6 +344,7 @@ const AdminIncidentReportsPage: React.FC = () => {
                           📡 MongoDB
                         </span>
                       </div>
+                      <LocationPreview location={report.location} className="max-w-sm" />
                     </div>
 
                     <div className="flex flex-col space-y-2 ml-4">

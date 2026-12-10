@@ -3,6 +3,7 @@ import { CheckCircle, RefreshCw, XCircle } from 'lucide-react';
 import axios from 'axios';
 import toast from 'react-hot-toast';
 import MainLayout from './MainLayout';
+import LocationPreview from './LocationPreview';
 
 type HazardStatus = 'pending' | 'verified' | 'rejected' | 'resolved';
 type HazardType = 'flood' | 'building-collapse' | 'fire' | 'gas-leak' | 'electric' | 'road-accident';
@@ -101,10 +102,14 @@ const AdminHazardsPage: React.FC = () => {
                           المية دخلت البيت؟ {hazard.water_entered_home ? 'أيوه' : 'لأ'}
                         </p>
                       )}
-                      <p className="text-sm text-slate-600">{hazard.note || 'بدون ملاحظة'} · {hazard.location.lat.toFixed(5)}, {hazard.location.lng.toFixed(5)}</p>
+                      <p className="text-sm text-slate-600">{hazard.note || 'بدون ملاحظة'}</p>
                       <p className="text-xs text-slate-500">{new Date(hazard.created_at).toLocaleString('ar-EG')}</p>
                       {hazard.photo && <img src={hazard.photo} alt="صورة مرفقة بالبلاغ" className="max-h-64 rounded-xl border border-slate-200 object-contain" />}
                     </div>
+                    <LocationPreview
+                      location={{ ...hazard.location, address: hazard.address, landmark: hazard.landmark }}
+                      className="w-full sm:max-w-56"
+                    />
                     <div className="flex flex-wrap gap-2 shrink-0">
                       {hazard.status === 'pending' && (
                         <>

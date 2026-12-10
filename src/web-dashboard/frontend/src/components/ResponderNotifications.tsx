@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { Bell, BellRing, X, CheckCircle, Clock, AlertTriangle, MapPin } from 'lucide-react';
+import { Bell, BellRing, X, CheckCircle, Clock, AlertTriangle } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { authService } from '../services/authService';
 import toast from 'react-hot-toast';
+import LocationPreview from './LocationPreview';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
 
@@ -20,6 +21,7 @@ interface Notification {
       lat: number;
       lng: number;
       address?: string;
+      landmark?: string;
     };
     emergencyType: string;
     citizenMessage: string;
@@ -290,10 +292,7 @@ const ResponderNotifications: React.FC<NotificationPanelProps> = ({ isOpen, onCl
                     
                     {/* Emergency Details */}
                     <div className="bg-gray-50 rounded-lg p-3 text-sm space-y-2">
-                      <div className="flex items-center gap-1 text-gray-600">
-                        <MapPin className="w-3 h-3" />
-                        <span>Location: {notification.data.location.address || `${notification.data.location.lat}, ${notification.data.location.lng}`}</span>
-                      </div>
+                      <LocationPreview location={notification.data.location} />
                       <div className="text-gray-600">
                         <strong>Type:</strong> {notification.data.emergencyType || 'Unknown'}
                       </div>

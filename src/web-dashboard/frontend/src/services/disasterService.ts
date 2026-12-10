@@ -4,6 +4,8 @@ import { authService } from './authService';
 export interface Location {
   lat: number;
   lng: number;
+  address?: string;
+  landmark?: string;
 }
 
 export interface Zone {

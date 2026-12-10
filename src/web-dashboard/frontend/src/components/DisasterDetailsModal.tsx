@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { X, MapPin, Clock, Users, AlertTriangle, Edit3, Save } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Disaster, disasterService } from '../services/disasterService';
+import LocationPreview from './LocationPreview';
 
 interface DisasterDetailsModalProps {
   disaster: Disaster;
@@ -211,10 +212,7 @@ const DisasterDetailsModal: React.FC<DisasterDetailsModalProps> = ({
                   <MapPin className="w-5 h-5 mr-2" />
                   Location
                 </h4>
-                <div className="text-sm text-gray-900">
-                  Latitude: {disaster.location.lat.toFixed(6)}<br />
-                  Longitude: {disaster.location.lng.toFixed(6)}
-                </div>
+                <LocationPreview location={disaster.location} className="max-w-sm" />
               </div>
             )}
 

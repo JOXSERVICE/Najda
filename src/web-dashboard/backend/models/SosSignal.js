@@ -17,6 +17,10 @@ const SosSignalSchema = new mongoose.Schema({
     address: {
       type: String,
       default: ''
+    },
+    landmark: {
+      type: String,
+      default: ''
     }
   },
   message: {

@@ -255,6 +255,7 @@ export interface DeploymentTracking {
     lat: number;
     lng: number;
     address?: string;
+    landmark?: string;
   };
   status: 'pending' | 'in_transit' | 'deployed' | 'completed' | 'recalled';
   estimated_duration: number;

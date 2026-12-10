@@ -2,8 +2,9 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { getAllResources, allocateResource } from '../../services/resourceService';
 import { Resource } from '../../types/resource';
-import { X, Package, MapPin, Search, CheckCircle } from 'lucide-react';
+import { X, Package, Search, CheckCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
+import LocationPreview from '../LocationPreview';
 
 interface QuickAllocationModalProps {
   isOpen: boolean;
@@ -242,10 +243,7 @@ const QuickAllocationModal: React.FC<QuickAllocationModalProps> = ({
                           </div>
 
                           <div className="flex items-center justify-between">
-                            <div className="flex items-center text-sm text-gray-500">
-                              <MapPin className="w-3 h-3 mr-1" />
-                              {resource.location.address || `${resource.location.lat.toFixed(4)}, ${resource.location.lng.toFixed(4)}`}
-                            </div>
+                            <LocationPreview location={resource.location} className="max-w-sm" />
                             <div className="text-right">
                               <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${
                                 resource.priority === 'critical' ? 'bg-red-100 text-red-800' :

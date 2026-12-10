@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const Report = require('../models/Report');
+const { addGeocodedAddress } = require('../services/location-address.service');
 const reportGenerator = require('../services/report-generator.service');
 const { authenticateToken, requireResponder } = require('../middleware/auth');
 
@@ -214,6 +215,9 @@ router.post('/', authenticateToken, async (req, res) => {
       ...req.body,
       reported_by: req.user.userId
     };
+    if (reportData.location) {
+      reportData.location = await addGeocodedAddress(reportData.location);
+    }
 
     const report = new Report(reportData);
     await report.save();

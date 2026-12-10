@@ -7,6 +7,7 @@ const Report = require('../models/Report');
 const ChatLog = require('../models/ChatLog');
 const { GoogleGenerativeAI } = require('@google/generative-ai');
 const axios = require('axios');
+const { addGeocodedAddress } = require('../services/location-address.service');
 
 const router = express.Router();
 
@@ -78,9 +79,14 @@ router.post('/sos', async (req, res) => {
       console.log('[PUBLIC SOS] No token provided, using anonymous');
     }
 
+    const savedLocation = await addGeocodedAddress({
+      ...location,
+      address: location.address || locationDetails?.address,
+      landmark: location.landmark || locationDetails?.landmark
+    });
     const sos = new SosSignal({
       user_id: userId,
-      location,
+      location: savedLocation,
       message: message || 'Emergency SOS - Need immediate assistance',
       priority: priority || 'high',
       status: 'pending',
@@ -127,11 +133,12 @@ router.post('/reports', async (req, res) => {
       });
     }
 
+    const savedLocation = await addGeocodedAddress(location);
     const report = new Report({
       user_id: 'anonymous',
       type,
       description,
-      location,
+      location: savedLocation,
       status: 'pending'
     });
 

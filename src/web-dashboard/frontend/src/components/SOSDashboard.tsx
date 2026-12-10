@@ -18,6 +18,7 @@ import {
 import { authService } from '../services/authService';
 import toast from 'react-hot-toast';
 import MainLayout from './MainLayout';
+import LocationPreview from './LocationPreview';
 
 interface SOSSignal {
   _id: string;
@@ -26,6 +27,7 @@ interface SOSSignal {
     lat: number;
     lng: number;
     address?: string;
+    landmark?: string;
   };
   message: string;
   status: 'pending' | 'acknowledged' | 'responding' | 'resolved' | 'false_alarm';
@@ -593,12 +595,7 @@ const SOSDashboard: React.FC<SOSDashboardProps> = ({ standalone = true }) => {
                       <td className="px-3 sm:px-6 py-4 whitespace-nowrap hidden sm:table-cell">
                         <div className="flex items-center text-xs sm:text-sm text-gray-900">
                           <MapPin className="w-3 h-3 sm:w-4 sm:h-4 text-gray-400 mr-1 flex-shrink-0" />
-                          <div className="truncate max-w-32">
-                            <div className="truncate">{signal.location.lat.toFixed(4)}, {signal.location.lng.toFixed(4)}</div>
-                            {signal.location.address && (
-                              <div className="text-xs text-gray-500 truncate">{signal.location.address}</div>
-                            )}
-                          </div>
+                          <LocationPreview location={signal.location} className="max-w-48" />
                         </div>
                       </td>
                       <td className="px-3 sm:px-6 py-4 whitespace-nowrap">
@@ -696,10 +693,7 @@ const SOSDashboard: React.FC<SOSDashboardProps> = ({ standalone = true }) => {
                     </span>
                   </div>
                   <div className="text-sm text-gray-600">
-                    <div className="flex items-center">
-                      <MapPin className="w-4 h-4 mr-1" />
-                      {cluster.center.lat.toFixed(4)}, {cluster.center.lng.toFixed(4)}
-                    </div>
+                    <LocationPreview location={cluster.center} className="mt-2" />
                     <div className="mt-1">
                       Radius: {cluster.radius.toFixed(2)} km
                     </div>
@@ -776,13 +770,7 @@ const SOSDashboard: React.FC<SOSDashboardProps> = ({ standalone = true }) => {
                 
                 <div>
                   <label className="text-sm font-medium text-gray-500">Location</label>
-                  <div className="text-sm text-gray-900">
-                    <div>Latitude: {selectedSignal.location.lat}</div>
-                    <div>Longitude: {selectedSignal.location.lng}</div>
-                    {selectedSignal.location.address && (
-                      <div>Address: {selectedSignal.location.address}</div>
-                    )}
-                  </div>
+                  <LocationPreview location={selectedSignal.location} className="max-w-sm" />
                 </div>
                 
                 <div>
@@ -1116,12 +1104,7 @@ const SOSDashboard: React.FC<SOSDashboardProps> = ({ standalone = true }) => {
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex items-center text-sm text-gray-900">
                         <MapPin className="w-4 h-4 text-gray-400 mr-1" />
-                        <div className="max-w-32 truncate">
-                          <div className="truncate">{signal.location.lat.toFixed(6)}, {signal.location.lng.toFixed(6)}</div>
-                          {signal.location.address && (
-                            <div className="text-xs text-gray-500 truncate">{signal.location.address}</div>
-                          )}
-                        </div>
+                        <LocationPreview location={signal.location} className="max-w-48" />
                       </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
@@ -1272,10 +1255,7 @@ const SOSDashboard: React.FC<SOSDashboardProps> = ({ standalone = true }) => {
                   </span>
                 </div>
                 <div className="text-sm text-gray-600">
-                  <div className="flex items-center">
-                    <MapPin className="w-4 h-4 mr-1" />
-                    {cluster.center.lat.toFixed(4)}, {cluster.center.lng.toFixed(4)}
-                  </div>
+                  <LocationPreview location={cluster.center} className="mt-2" />
                   <div className="mt-1">
                     Radius: {cluster.radius.toFixed(2)} km
                   </div>
@@ -1352,13 +1332,7 @@ const SOSDashboard: React.FC<SOSDashboardProps> = ({ standalone = true }) => {
               
               <div>
                 <label className="text-sm font-medium text-gray-500">Location</label>
-                <div className="text-sm text-gray-900">
-                  <div>Latitude: {selectedSignal.location.lat}</div>
-                  <div>Longitude: {selectedSignal.location.lng}</div>
-                  {selectedSignal.location.address && (
-                    <div>Address: {selectedSignal.location.address}</div>
-                  )}
-                </div>
+                <LocationPreview location={selectedSignal.location} className="max-w-sm" />
               </div>
               
               <div>

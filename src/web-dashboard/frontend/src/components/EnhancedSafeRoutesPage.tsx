@@ -27,6 +27,7 @@ interface RouteSegment {
   distance: number;
   duration: number;
   steps: any[];
+  alternatives?: {geometry:[number,number][];distance:number;duration:number}[];
 }
 
 interface DangerZone {
@@ -239,7 +240,7 @@ const EnhancedSafeRoutesPage: React.FC = () => {
       const response = await fetch(
         `https://router.project-osrm.org/route/v1/driving/` +
         `${from[1]},${from[0]};${to[1]},${to[0]}?` +
-        `overview=full&geometries=geojson&steps=true`
+        `overview=full&geometries=geojson&steps=true&alternatives=true`
       );
       
       if (!response.ok) throw new Error('Route not found');
@@ -259,7 +260,12 @@ const EnhancedSafeRoutesPage: React.FC = () => {
         geometry,
         distance: route.distance / 1000, // Convert to km
         duration: route.duration / 60, // Convert to minutes
-        steps: route.legs[0].steps
+        steps: route.legs[0].steps,
+        alternatives: data.routes.slice(1).map((alternative:any)=>({
+          geometry: alternative.geometry.coordinates.map((coord:number[])=>[coord[1],coord[0]] as [number,number]),
+          distance: alternative.distance/1000,
+          duration: alternative.duration/60
+        }))
       };
     } catch (error) {
       console.error('OSRM routing error:', error);
@@ -430,7 +436,7 @@ const EnhancedSafeRoutesPage: React.FC = () => {
       setSafetyAnalysis(analysis);
       
       if (analysis.isSafe) {
-        toast.success(`✅ Route is safe! ${routeData.distance.toFixed(1)} km, ~${Math.round(routeData.duration)} min`, { 
+        toast.success(`No known verified hazards on this routing result. ${routeData.distance.toFixed(1)} km, ~${Math.round(routeData.duration)} min`, { 
           id: 'hazard-check',
           duration: 5000 
         });
@@ -700,7 +706,7 @@ const EnhancedSafeRoutesPage: React.FC = () => {
                 <div className="flex-1">
                   {safetyAnalysis.isSafe ? (
                     <>
-                      <h3 className="text-3xl font-bold mb-2">✅ Route is Safe!</h3>
+                      <h3 className="text-3xl font-bold mb-2">No known verified hazards detected</h3>
                       <p className="text-green-50 text-lg">
                         No hazards detected on your route from <strong>{fromLocation}</strong> to <strong>{toLocation}</strong>
                       </p>

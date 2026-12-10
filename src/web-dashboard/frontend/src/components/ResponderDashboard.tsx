@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Bell, Clock, MapPin, User, RotateCw } from 'lucide-react';
+import { Bell, Clock, User, RotateCw } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import MainLayout from './MainLayout';
 import ResponderNotifications from './ResponderNotifications';
+import LocationPreview from './LocationPreview';
 import toast from 'react-hot-toast';
 
 interface SOSSignal {
@@ -12,6 +13,7 @@ interface SOSSignal {
     lat: number;
     lng: number;
     address?: string;
+    landmark?: string;
   };
   message: string;
   status: 'pending' | 'acknowledged' | 'responding' | 'resolved' | 'false_alarm';
@@ -351,12 +353,7 @@ const ResponderDashboard: React.FC = () => {
                       <p className="text-sm text-gray-700 mb-3 leading-relaxed">{signal.message}</p>
 
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-3">
-                        <div className="flex items-center text-xs text-gray-500 gap-1">
-                          <MapPin className="w-3 h-3 flex-shrink-0" />
-                          <span className="truncate">
-                            {signal.location.address || `${signal.location.lat.toFixed(4)}, ${signal.location.lng.toFixed(4)}`}
-                          </span>
-                        </div>
+                        <LocationPreview location={signal.location} className="max-w-xs" />
                         <div className="flex items-center text-xs text-gray-500 gap-1">
                           <Clock className="w-3 h-3 flex-shrink-0" />
                           <span>{getTimeAgo(signal.created_at)}</span>
@@ -407,16 +404,6 @@ const ResponderDashboard: React.FC = () => {
                         </button>
                       )}
 
-                      <button
-                        onClick={() => {
-                          // Open location in maps (could integrate with map service)
-                          const url = `https://www.google.com/maps?q=${signal.location.lat},${signal.location.lng}`;
-                          window.open(url, '_blank');
-                        }}
-                        className="px-3 py-2 bg-indigo-600 text-white text-xs rounded hover:bg-indigo-700 transition-colors"
-                      >
-                        View Location
-                      </button>
                     </div>
                   </div>
                 </div>

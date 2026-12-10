@@ -175,7 +175,7 @@ const EnhancedRouteMapPage: React.FC<RouteMapViewProps> = () => {
                     ? 'bg-green-500 text-white' 
                     : 'bg-red-500 text-white'
                 }`}>
-                  {safetyAnalysis.isSafe ? '✅ SAFE' : `⚠️ ${safetyAnalysis.intersections.length} HAZARDS`}
+                  {safetyAnalysis.isSafe ? 'No known verified hazards' : `⚠️ ${safetyAnalysis.intersections.length} HAZARDS`}
                 </div>
               )}
             </div>

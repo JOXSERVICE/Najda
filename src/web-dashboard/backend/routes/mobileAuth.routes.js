@@ -1,5 +1,6 @@
 // routes/mobileAuth.routes.js
 const SosSignal = require('../models/SosSignal');
+const { addGeocodedAddress } = require('../services/location-address.service');
 const Disaster = require('../models/Disaster');
 const Report = require('../models/Report');
 const Resource = require('../models/Resource');
@@ -137,9 +138,10 @@ router.post('/login', async (req, res) => {
       });
     }
 
+    const savedLocation = await addGeocodedAddress(location);
     const sos = new SosSignal({
       user_id: userId,
-      location,
+      location: savedLocation,
       message,
       priority: priority || 'medium'
     });

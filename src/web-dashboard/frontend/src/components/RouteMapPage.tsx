@@ -6,6 +6,7 @@ import { MapPin, ArrowLeft, AlertTriangle, Layers, Info } from 'lucide-react';
 import { MapContainer, TileLayer, Marker, Popup, Circle } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import { googleMapsDirectionsUrl, openStreetMapEmbedUrl } from '../utils/locationLinks';
 
 // Fix Leaflet default marker icons
 delete (L.Icon.Default.prototype as any)._getIconUrl;
@@ -309,8 +310,22 @@ const RouteMapPage: React.FC = () => {
                                 </div>
                                 
                                 <div>
-                                  <span className="text-gray-600">Location:</span>
-                                  <p className="mt-1">{report.location_name}, {report.district}</p>
+                                  <span className="text-gray-600">العنوان:</span>
+                                  <p className="mt-1">{report.location_name || 'العنوان غير متاح'}, {report.district}</p>
+                                  <iframe
+                                    title="خريطة موقع البلاغ"
+                                    src={openStreetMapEmbedUrl(lat, lng)}
+                                    loading="lazy"
+                                    className="mt-2 h-28 w-full rounded-lg border border-slate-200"
+                                  />
+                                  <a
+                                    href={googleMapsDirectionsUrl(lat, lng)}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="mt-2 inline-block rounded-lg bg-indigo-600 px-3 py-2 text-xs font-bold text-white"
+                                  >
+                                    وديني هناك
+                                  </a>
                                 </div>
                                 
                                 <div>
