@@ -50,70 +50,75 @@ interface DisasterGuideItem {
 
 const DISASTER_GUIDES: DisasterGuideItem[] = [
   {
-    id: 'floods',
-    title: 'Floods',
-    icon: '/icons/flood.png',
-    summary: 'Flash flood & river basin safety guidance for Egypt.',
+    id: 'flood-rain',
+    title: 'سيول وأمطار',
+    icon: '🌧️',
+    summary: 'إرشادات السلامة أثناء السيول والأمطار الغزيرة.',
     tips: [
-      'Move immediately to higher ground if water rises near your home.',
-      'Never walk, swim, or drive through moving floodwater.',
-      'Turn off main electricity and gas valves before evacuating.',
-      'Keep drinking water, medicines, and NIC/documents in a waterproof bag.',
+      'انتقل إلى مكان مرتفع وآمن إذا بدأت المياه في الارتفاع.',
+      'لا تمشِ أو تقد السيارة في مياه السيول، حتى لو بدت ضحلة.',
+      'ابتعد عن مجاري المياه والأنفاق والطرق المنخفضة.',
+      'اتبع تعليمات الجهات الرسمية ولا تعد إلى المنطقة قبل إعلان الأمان.',
     ],
   },
   {
-    id: 'landslide',
-    title: 'Landslide',
-    icon: '/icons/landslide.png',
-    summary: 'Hill-country slope failure & early warning signs.',
+    id: 'building-collapse',
+    title: 'انهيار عقار',
+    icon: '🏚️',
+    summary: 'خطوات السلامة عند وجود خطر انهيار أو وقوعه.',
     tips: [
-      'Watch for sudden muddy water springs, cracks in walls, or leaning trees.',
-      'Evacuate immediately if NBRO issues a Level 2 or Level 3 warning.',
-      'Stay awake and alert during continuous heavy overnight rainfall.',
-    ],
-  },
-  {
-    id: 'cyclone',
-    title: 'Cyclone',
-    icon: '/icons/cyclone.png',
-    summary: 'Coastal & monsoon cyclone preparedness checklist.',
-    tips: [
-      'Secure loose roofing sheets, outdoor items, and trim weak branches.',
-      'Charge phones and power banks before power outages occur.',
-      'Stay indoors away from windows until official all-clear is issued.',
-    ],
-  },
-  {
-    id: 'storm',
-    title: 'Strong Winds',
-    icon: '/icons/storm.png',
-    summary: 'Lightning, squall, and fallen-line precautions.',
-    tips: [
-      'Avoid sheltering under tall trees or metal structures during lightning.',
-      'Keep clear of downed power lines and report them to CEB/LECO (1987).',
-      'Delay small-boat fishing or coastal travel during rough sea advisories.',
-    ],
-  },
-  {
-    id: 'tsunami',
-    title: 'Tsunami',
-    icon: '/icons/tsunami.png',
-    summary: 'Coastal evacuation & high-ground response protocol.',
-    tips: [
-      'If you feel strong coastal shaking or see sudden sea recession, move inland.',
-      'Head to elevated ground or a vertical evacuation shelter at least 2 km inland.',
-      'Wait for official confirmation before returning to coastal zones.',
+      'غادر المبنى فورًا باستخدام السلالم، ولا تستخدم المصعد.',
+      'ابتعد عن المبنى والمنطقة المحيطة به ولا تعد إلى الداخل.',
+      'لا تحاول تحريك الأنقاض أو الدخول إلى مبنى متضرر.',
+      'اتصل بالحماية المدنية على 180 والشرطة على 122.',
     ],
   },
   {
     id: 'fire',
-    title: 'Fire',
-    icon: '/icons/fire.png',
-    summary: 'Household & dry-season fire emergency actions.',
+    title: 'حريق',
+    icon: '🔥',
+    summary: 'إرشادات التصرف عند نشوب حريق.',
     tips: [
-      'Call 180 (Civil Protection) immediately and alert nearby residents.',
-      'Stay low under smoke and use wet cloth over your nose and mouth.',
-      'Never use elevators during a building fire; use stairwells.',
+      'غادر المكان فورًا ونبّه الموجودين، واستخدم السلالم بدلًا من المصعد.',
+      'ابقَ منخفضًا إذا وُجد دخان، ولا تعد إلى المبنى.',
+      'لا تحاول إطفاء حريق كبير أو تعرّض نفسك للخطر.',
+      'اتصل بالحماية المدنية على 180 من مكان آمن.',
+    ],
+  },
+  {
+    id: 'gas-leak',
+    title: 'تسرب غاز',
+    icon: '💨',
+    summary: 'احتياطات مهمة عند الاشتباه في تسرب الغاز.',
+    tips: [
+      'غادر المكان فورًا وأبعد الآخرين عن مصدر التسرب.',
+      'لا تشعل نارًا ولا تستخدم مفاتيح الكهرباء أو الأجهزة داخل المكان.',
+      'لا تحاول إصلاح مصدر التسرب بنفسك.',
+      'اتصل بالطوارئ أو شركة الغاز من مكان آمن خارج المبنى.',
+    ],
+  },
+  {
+    id: 'electric-hazard',
+    title: 'عمود أو سلك كهربا',
+    icon: '⚡',
+    summary: 'ابتعد عن أعمدة وأسلاك الكهرباء المتضررة.',
+    tips: [
+      'لا تلمس السلك أو العمود، ولا تقترب منهما أو من أي شيء يلامسهما.',
+      'أبعد الآخرين عن الموقع من مسافة آمنة، خاصة عند وجود مياه.',
+      'لا تحاول نقل السلك أو إصلاحه.',
+      'أبلغ طوارئ الكهرباء على 121 من مكان آمن.',
+    ],
+  },
+  {
+    id: 'road-accident',
+    title: 'حادث طريق',
+    icon: '🚗',
+    summary: 'حافظ على سلامتك عند مشاهدة حادث على الطريق.',
+    tips: [
+      'توقف في مكان آمن ولا تعرّض نفسك أو الآخرين لخطر إضافي.',
+      'نبّه حركة المرور من مكان آمن، ولا تقف في مسار المركبات.',
+      'لا تحرّك المصاب إلا إذا كان في خطر مباشر.',
+      'اتصل بالإسعاف على 123 والشرطة على 122 عند الحاجة.',
     ],
   },
 ];
@@ -737,11 +742,7 @@ const CitizenDashboard: React.FC = () => {
                         className="bg-white hover:bg-indigo-50/40 border border-slate-200/80 hover:border-indigo-200 rounded-2xl p-3.5 sm:p-4 shadow-sm hover:shadow transition-all flex flex-col items-center text-center group"
                       >
                         <div className="h-12 w-12 sm:h-14 sm:w-14 flex items-center justify-center mb-2 group-hover:scale-110 transition-transform">
-                          <img
-                            src={guide.icon}
-                            alt={guide.title}
-                            className="h-11 w-11 sm:h-12 sm:w-12 object-contain"
-                          />
+                          <span className="text-3xl sm:text-4xl" aria-hidden="true">{guide.icon}</span>
                         </div>
                         <span className="text-xs sm:text-sm font-semibold text-slate-800">
                           {guide.title}
@@ -882,15 +883,11 @@ const CitizenDashboard: React.FC = () => {
                   <div className="flex items-start justify-between gap-3 mb-4">
                     <div className="flex items-center gap-3">
                       <div className="p-2.5 rounded-2xl bg-indigo-50">
-                        <img
-                          src={selectedGuide.icon}
-                          alt={selectedGuide.title}
-                          className="h-10 w-10 object-contain"
-                        />
+                        <span className="text-3xl" aria-hidden="true">{selectedGuide.icon}</span>
                       </div>
                       <div>
                         <h3 className="text-lg font-extrabold text-slate-900">
-                          {selectedGuide.title} Safety Guide
+                          إرشادات السلامة: {selectedGuide.title}
                         </h3>
                         <p className="text-xs text-slate-500">{selectedGuide.summary}</p>
                       </div>
