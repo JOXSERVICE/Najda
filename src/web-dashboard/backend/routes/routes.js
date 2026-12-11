@@ -24,6 +24,7 @@ const {
   reportIsOpen
 } = require('../services/road-report-incident.service');
 const { acquireRoadReportSubmissionLock } = require('../services/road-report-submission-lock.service');
+const { notifyResolvedRoadIncident } = require('../services/citizen-web-push.service');
 const staffObjectId = (req) => {
   const value = req.user?._id;
   return value && mongoose.Types.ObjectId.isValid(value) ? value : undefined;
@@ -580,6 +581,19 @@ router.get('/road-reports', async (req, res) => {
   }
 });
 
+router.get('/road-reports/:id/incident', async (req, res) => {
+  try {
+    const result = await findIncidentReports(req.params.id);
+    if (!result) {
+      return res.status(404).json({ success: false, message: 'Road incident not found.' });
+    }
+    return res.json({ success: true, data: publicIncidentSummary(result.incident) });
+  } catch (error) {
+    console.error('Failed to load public road incident details:', error);
+    return res.status(500).json({ success: false, message: 'Failed to load road incident.' });
+  }
+});
+
 /**
  * @route   GET /api/public/road-reports/:id
  * @desc    Get single road report by ID
@@ -753,14 +767,40 @@ router.get('/staff/road-reports', authenticateToken, requireResponder, async (re
   }
 });
 
-const updateIncidentReports = async (id, mutate) => {
+const updateIncidentReports = async (id, mutate, { includeReporters = false } = {}) => {
   const result = await findIncidentReports(id);
   if (!result) return null;
+  const newlyResolved = result.documents.some((report) => report.status !== 'resolved');
   await Promise.all(result.documents.map(async (report) => {
     await mutate(report);
     await report.save();
   }));
+  if (includeReporters) {
+    return {
+      incident: result.incident,
+      newlyResolved,
+      reporterIds: [...new Set(result.documents
+        .map((report) => String(report.submitted_account_id || ''))
+        .filter(Boolean))]
+    };
+  }
   return result.incident;
+};
+
+const sendIncidentResolvedNotifications = async ({ incident, reporterIds }) => {
+  try {
+    return {
+      delivery: await notifyResolvedRoadIncident({
+        reporterIds,
+        incidentId: incident.incident_id
+      })
+    };
+  } catch (error) {
+    console.error('Road incident resolved but notification delivery failed:', error);
+    return {
+      warning: 'The incident was resolved, but some notifications could not be saved or sent.'
+    };
+  }
 };
 
 router.patch('/staff/road-reports/:id/verify', authenticateToken, requireResponder, async (req, res) => {
@@ -816,14 +856,23 @@ router.patch('/staff/road-reports/:id/resolve', authenticateToken, requireRespon
     if (!String(req.body.notes || '').trim()) {
       return res.status(400).json({ success: false, message: 'Resolution confirmation notes are required.' });
     }
-    const incident = await updateIncidentReports(req.params.id, (report) => {
+    const result = await updateIncidentReports(req.params.id, (report) => {
       report.status = 'resolved';
       report.resolved_at = new Date();
       report.resolution_notes = String(req.body.notes).trim();
       recordVerificationChange(req, report, 'RESOLVED', String(req.body.notes).trim());
+    }, { includeReporters: true });
+    if (!result) return res.status(404).json({ success: false, message: 'Report not found.' });
+    const notificationResult = result.newlyResolved
+      ? await sendIncidentResolvedNotifications(result)
+      : null;
+
+    res.json({
+      success: true,
+      data: { incident_id: result.incident.incident_id, status: 'resolved' },
+      ...(notificationResult?.delivery ? { notifications: notificationResult.delivery } : {}),
+      ...(notificationResult?.warning ? { notification_warning: notificationResult.warning } : {})
     });
-    if (!incident) return res.status(404).json({ success: false, message: 'Report not found.' });
-    res.json({ success: true, data: { incident_id: incident.incident_id, status: 'resolved' } });
   } catch (error) {
     console.error('Failed to resolve road report incident:', error);
     res.status(500).json({ success: false, message: 'Failed to resolve report.' });
@@ -987,7 +1036,7 @@ router.get('/route-status', async (req, res) => {
         const reason = String(req.body.reason || '').trim();
         if (!allowed.includes(status)) return res.status(400).json({ success: false, message: 'Invalid verification status.' });
         if (!reason) return res.status(400).json({ success: false, message: 'A reason is required for every verification update.' });
-        const incident = await updateIncidentReports(req.params.id, (report) => {
+        const result = await updateIncidentReports(req.params.id, (report) => {
           recordVerificationChange(req, report, status, reason);
           if (status === 'UNDER_REVIEW') report.status = 'pending';
           if (status === 'OFFICIALLY_VERIFIED') {
@@ -1003,9 +1052,18 @@ router.get('/route-status', async (req, res) => {
             report.status = 'resolved';
             report.expires_at = new Date();
           }
+        }, { includeReporters: status === 'RESOLVED' });
+        if (!result) return res.status(404).json({ success: false, message: 'Report not found.' });
+        const incident = status === 'RESOLVED' ? result.incident : result;
+        const notificationResult = status === 'RESOLVED' && result.newlyResolved
+          ? await sendIncidentResolvedNotifications(result)
+          : null;
+        res.json({
+          success: true,
+          data: { incident_id: incident.incident_id, verification_status: status },
+          ...(notificationResult ? { notifications: notificationResult.delivery } : {}),
+          ...(notificationResult?.warning ? { notification_warning: notificationResult.warning } : {})
         });
-        if (!incident) return res.status(404).json({ success: false, message: 'Report not found.' });
-        res.json({ success: true, data: { incident_id: incident.incident_id, verification_status: status } });
       } catch (error) {
         res.status(500).json({ success: false, message: 'Failed to update verification status.' });
       }

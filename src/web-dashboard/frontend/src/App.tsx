@@ -44,6 +44,7 @@ import ProtectedRoute from './components/ProtectedRoute';
 import ErrorBoundary from './components/ErrorBoundary';
 import MobileBottomNav from './components/MobileBottomNav';
 import AdminRoadReportsPage from './components/AdminRoadReportsPage';
+import CitizenRoadIncidentPage from './components/CitizenRoadIncidentPage';
 
 function App() {
   useEffect(() => {
@@ -220,6 +221,7 @@ function App() {
                 <Route path="/citizen/emergency-contacts" element={<EmergencyContactsPage />} />
                 <Route path="/citizen/volunteer" element={<VolunteerFormPage />} />
                 <Route path="/citizen/route-watch" element={<RouteWatchPage />} />
+                <Route path="/citizen/road-incident/:incidentId" element={<CitizenRoadIncidentPage />} />
                 <Route path="/citizen/report-road" element={<ReportRoadIssuePage />} />
                 <Route path="/citizen/safe-routes" element={<EnhancedSafeRoutesPage />} />
                 <Route path="/citizen/road-authority" element={<RoadAuthorityPortalPage />} />

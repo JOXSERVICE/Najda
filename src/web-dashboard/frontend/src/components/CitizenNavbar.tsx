@@ -20,6 +20,8 @@ import {
   Building2,
 } from 'lucide-react';
 import { citizenAuthService, CitizenUser } from '../services/citizenAuthService';
+import CitizenNotificationControls from './CitizenNotificationControls';
+import { removeCurrentCitizenPush } from '../services/citizenWebPushService';
 import toast from 'react-hot-toast';
 
 interface NavItem {
@@ -113,7 +115,18 @@ const CitizenNavbar: React.FC = () => {
   const isActive = (path: string) => location.pathname === path;
   const isSecondaryActive = secondaryNavItems.some((item) => !item.external && isActive(item.path));
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    const token = citizenAuthService.getToken();
+    if (token) {
+      try {
+        await removeCurrentCitizenPush(token);
+      } catch (error) {
+        toast.error(error instanceof Error
+          ? error.message
+          : 'تعذر إزالة اشتراك الإشعارات؛ تحقق من الاتصال ثم أعد تسجيل الخروج.');
+        return;
+      }
+    }
     citizenAuthService.logout();
     setUser(null);
     toast.success('Logged out successfully');
@@ -272,6 +285,7 @@ const CitizenNavbar: React.FC = () => {
             <div className="hidden lg:flex items-center gap-2 shrink-0">
               {user ? (
                 <>
+                  <CitizenNotificationControls userId={user.id} />
                   <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-700 max-w-[140px]">
                     <UserCircle className="h-4 w-4 text-indigo-600 shrink-0" />
                     <span className="text-sm font-medium truncate">{user.name}</span>
@@ -398,10 +412,11 @@ const CitizenNavbar: React.FC = () => {
                         <UserCircle className="h-5 w-5 text-indigo-600" />
                         <span className="font-semibold text-sm">{user.name}</span>
                       </div>
+                      <CitizenNotificationControls userId={user.id} />
                       <button
                         type="button"
                         onClick={() => {
-                          handleLogout();
+                          void handleLogout();
                           setMobileMenuOpen(false);
                         }}
                         className="flex items-center justify-center gap-2 border border-slate-300 text-slate-700 px-4 py-2.5 rounded-xl font-semibold text-sm hover:bg-slate-100 transition-colors"
