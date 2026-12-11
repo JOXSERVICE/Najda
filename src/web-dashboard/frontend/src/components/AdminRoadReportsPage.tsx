@@ -21,6 +21,16 @@ const SegmentMapClick:React.FC<{onPoint:(point:[number,number])=>void}>=({onPoin
   return null;
 };
 
+const IncidentMap:React.FC<{center:[number,number];segment?:[number,number][]}>=({center,segment})=>(
+  <div className="mt-4 h-56 overflow-hidden rounded-xl border">
+    <MapContainer center={center} zoom={15} style={{height:'100%',width:'100%'}}>
+      <TileLayer attribution='&copy; OpenStreetMap contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"/>
+      <Marker position={center}/>
+      {segment&&segment.length>1&&<Polyline positions={segment.map(([longitude,latitude])=>[latitude,longitude] as [number,number])} pathOptions={{color:'#dc2626',weight:6}}/>}
+    </MapContainer>
+  </div>
+);
+
 const AdminRoadReportsPage:React.FC=()=>{
   const[reports,setReports]=useState<any[]>([]);
   const[status,setStatus]=useState('pending');
@@ -211,18 +221,35 @@ const AdminRoadReportsPage:React.FC=()=>{
                 const coords=report.location?.coordinates;
                 const lat=coords?.[1];
                 const lng=coords?.[0];
+                const segment=(report.affected_segment?.coordinates||[]) as [number,number][];
                 return(
                   <article key={report._id} className="bg-white border rounded-2xl p-5">
                     <div className="flex flex-wrap justify-between gap-3">
                       <div>
                         <h2 className="font-bold">{report.road_name||report.location_name}</h2>
                         <p className="text-sm text-slate-600">{report.readable_address?.display||report.location_name}, {report.district}</p>
-                        <p className="text-xs mt-1">Status: <b>{report.status}</b> • Trust: <b>{report.trust_level}</b> • GPS accuracy: {report.gps_accuracy_m??'unknown'} m</p>
-                        <p className="text-xs mt-1 text-slate-500">Report ID: {report._id}</p>
+                        <p className="text-xs mt-1">Status: <b>{report.status}</b> • {report.reporter_count} distinct reporters • {report.report_count} reports</p>
+                        <p className="text-xs mt-1 text-slate-500">
+                          First: {report.createdAt?new Date(report.createdAt).toLocaleString('ar-EG'):'—'} •
+                          Last: {report.updatedAt?new Date(report.updatedAt).toLocaleString('ar-EG'):'—'}
+                        </p>
                       </div>
                       {lat&&lng&&<a target="_blank" rel="noreferrer" href={`https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`} className="h-fit flex gap-2 border rounded-xl px-3 py-2 text-sm"><ExternalLink className="h-4 w-4"/>وديني هناك / Navigate</a>}
                     </div>
-                    <p className="mt-3">{report.description}</p>
+                    {lat!==undefined&&lng!==undefined&&<IncidentMap center={[lat,lng]} segment={segment}/>}
+                    <div className="mt-4 space-y-3">
+                      {(report.report_details||[]).map((detail:any,index:number)=>(
+                        <div key={`${report._id}-detail-${index}`} className="rounded-xl border bg-slate-50 p-4">
+                          <p className="text-xs font-bold text-slate-600">بلاغ {index+1} • {detail.reported_at?new Date(detail.reported_at).toLocaleString('ar-EG'):'—'}</p>
+                          <p className="mt-2 text-sm">{detail.note||'لا توجد ملاحظة.'}</p>
+                          {detail.photos?.length>0
+                            ? <div className="mt-3 grid grid-cols-2 sm:grid-cols-3 gap-3">
+                                {detail.photos.map((photo:any,photoIndex:number)=>photo.url&&<img key={`${report._id}-photo-${index}-${photoIndex}`} src={photo.url} alt="صورة البلاغ" className="max-h-56 w-full object-contain bg-white rounded-xl"/>)}
+                              </div>
+                            : <p className="mt-2 text-xs text-slate-500">لا توجد صورة مرفقة.</p>}
+                        </div>
+                      ))}
+                    </div>
                     {(report.trust_reasons||[]).length>0&&(
                       <ul className="mt-3 text-xs bg-slate-50 rounded-xl p-3 list-disc px-7">
                         {report.trust_reasons.map((reason:string)=><li key={reason}>{reason}</li>)}
@@ -233,13 +260,11 @@ const AdminRoadReportsPage:React.FC=()=>{
                         Reporter location was far from the reported spot. Review before confirming.
                       </p>
                     )}
-                    {report.photos?.[0]?.url&&<img src={report.photos[0].url} alt="Report evidence" className="mt-3 max-h-72 w-full object-contain bg-slate-100 rounded-xl"/>}
-                    {typeof report.gps_accuracy_m==='number'&&<p className="mt-2 text-xs text-slate-500">Captured: {report.captured_at?new Date(report.captured_at).toLocaleString(): 'unknown'} • Server: {report.server_received_at?new Date(report.server_received_at).toLocaleString(): 'unknown'}</p>}
                     <div className="mt-4 flex flex-wrap gap-2">
                       {report.status==='pending'&&<button onClick={()=>updateVerificationStatus(report._id,'UNDER_REVIEW')} className="border border-amber-300 bg-amber-50 text-amber-800 rounded-xl px-3 py-2 text-sm">Under Review</button>}
                       {report.status==='pending'&&<button onClick={()=>{const reason=window.prompt('Official or administrator verification reason');if(reason?.trim())action(report._id,'verify',reason)}} className="flex gap-2 bg-emerald-600 text-white rounded-xl px-3 py-2 text-sm"><CheckCircle className="h-4 w-4"/>Verify / تأكيد رسمي</button>}
                       {report.status==='pending'&&<button onClick={()=>{const reason=window.prompt('Rejection reason');if(reason!==null)action(report._id,'reject',reason)}} className="flex gap-2 bg-red-600 text-white rounded-xl px-3 py-2 text-sm"><XCircle className="h-4 w-4"/>Reject / رفض</button>}
-                      {report.status==='verified'&&<button onClick={()=>{const notes=window.prompt('Resolution notes')||'';action(report._id,'resolve',notes)}} className="flex gap-2 bg-blue-600 text-white rounded-xl px-3 py-2 text-sm"><Trash2 className="h-4 w-4"/>Resolve / حل</button>}
+                      {['verified','in_progress'].includes(report.status)&&<button onClick={()=>{const notes=window.prompt('Resolution notes')||'';action(report._id,'resolve',notes)}} className="flex gap-2 bg-blue-600 text-white rounded-xl px-3 py-2 text-sm"><Trash2 className="h-4 w-4"/>Resolve / حل</button>}
                       {report.verification_status==='OFFICIALLY_VERIFIED'&&<button onClick={()=>void renewReport(report._id)} className="border border-indigo-300 bg-indigo-50 text-indigo-800 rounded-xl px-3 py-2 text-sm">Renew 12h / تجديد</button>}
                       {report.verification_status==='OFFICIALLY_VERIFIED'&&<button onClick={()=>{
                         const points=(report.affected_segment?.coordinates||[]).map(([longitude,latitude]:[number,number])=>[latitude,longitude] as [number,number]);

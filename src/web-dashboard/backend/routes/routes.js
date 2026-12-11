@@ -18,6 +18,12 @@ const {
   isActiveUnconfirmedRoadReport,
   routeImpactForCandidates
 } = require('../services/road-hazard.service');
+const {
+  groupRoadReportIncidents,
+  publicIncidentSummary,
+  reportIsOpen
+} = require('../services/road-report-incident.service');
+const { acquireRoadReportSubmissionLock } = require('../services/road-report-submission-lock.service');
 const staffObjectId = (req) => {
   const value = req.user?._id;
   return value && mongoose.Types.ObjectId.isValid(value) ? value : undefined;
@@ -59,6 +65,49 @@ const PUBLIC_ROAD_REPORT_FIELDS = [
   'verification_status', 'source', 'affected_segment', 'expected_resolution_at',
   'expires_at', 'verification_history', 'captured_at', 'server_received_at', 'evidence', 'duplicate_group_id'
 ].join(' ');
+const INCIDENT_REPORT_FIELDS = `${PUBLIC_ROAD_REPORT_FIELDS} +submitted_account_id duplicate_group_center photos review_flags`;
+
+const findIncidentReports = async (reportId) => {
+  const selected = await RoadReport.findById(reportId).select(INCIDENT_REPORT_FIELDS);
+  if (!selected) return null;
+  const groupId = String(selected.duplicate_group_id || selected._id);
+  const root = groupId === String(selected._id)
+    ? selected
+    : await RoadReport.findById(groupId).select(INCIDENT_REPORT_FIELDS);
+  const center = root?.location?.coordinates ||
+    selected.duplicate_group_center ||
+    selected.location?.coordinates;
+  const [sameGroup, nearby, nearbySelected] = await Promise.all([
+    RoadReport.find({
+      condition: selected.condition,
+      $or: [{ duplicate_group_id: selected.duplicate_group_id || selected._id }, { _id: selected._id }]
+    }).select(INCIDENT_REPORT_FIELDS),
+    RoadReport.find({
+      condition: selected.condition,
+      location: {
+        $near: {
+          $geometry: { type: 'Point', coordinates: center },
+          $maxDistance: 50
+        }
+      }
+    }).select(INCIDENT_REPORT_FIELDS),
+    RoadReport.find({
+      condition: selected.condition,
+      location: {
+        $near: {
+          $geometry: selected.location,
+          $maxDistance: 50
+        }
+      }
+    }).select(INCIDENT_REPORT_FIELDS)
+  ]);
+  const candidates = new Map([...sameGroup, ...nearby, ...nearbySelected].map((report) => [String(report._id), report]));
+  const incident = groupRoadReportIncidents([...candidates.values()], Date.now(), { includeClosed: true })
+    .find((group) => group.report_ids.includes(String(selected._id)));
+  if (!incident) return null;
+  const documents = incident.report_ids.map((id) => candidates.get(id)).filter(Boolean);
+  return { selected, incident, documents };
+};
 
 const toPublicRoadReport = (report) => {
   const record = typeof report.toObject === 'function' ? report.toObject() : report;
@@ -108,6 +157,7 @@ const roadReportSubmitLimiter = rateLimit({
 });
 
 router.post('/road-reports', roadReportSubmitLimiter, authenticateToken, async (req, res) => {
+  let releaseSubmissionLock;
   try {
     const body = req.body || {};
     if (req.user?.role !== 'citizen') {
@@ -205,40 +255,63 @@ router.post('/road-reports', roadReportSubmitLimiter, authenticateToken, async (
     if (!accountId) {
       return res.status(401).json({ success: false, message: 'A verified citizen account is required.' });
     }
+    releaseSubmissionLock = await acquireRoadReportSubmissionLock(
+      mongoose.connection.collection('road_report_submission_locks')
+    );
     const now = new Date();
     const reportExpiresAt = new Date(now.getTime() + CORROBORATION_WINDOW_MS);
     const locationQuery = {
       $near: {
         $geometry: { type: 'Point', coordinates: [longitude, latitude] },
-        $maxDistance: CORROBORATION_DISTANCE_METERS
+        $maxDistance: 101
       }
     };
-    const sameReporterReport = await RoadReport.findOne({
-      submitted_account_id: accountId,
+    const nearbyReports = await RoadReport.find({
+      condition: body.condition,
       status: { $in: ['pending', 'verified', 'in_progress'] },
       resolved_at: { $exists: false },
-      expires_at: { $gt: now },
+      $or: [{ expires_at: { $exists: false } }, { expires_at: { $gt: now } }],
       location: locationQuery
-    }).select('_id').lean();
-    if (sameReporterReport) {
+    }).select('+submitted_account_id duplicate_group_id duplicate_group_center location createdAt expires_at verified_at status verification_status').limit(500);
+    const rootIds = [...new Set(nearbyReports
+      .map((report) => String(report.duplicate_group_id || report._id))
+      .filter((id) => !nearbyReports.some((report) => String(report._id) === id)))];
+    const roots = rootIds.length
+      ? await RoadReport.find({ _id: { $in: rootIds } }).select('location duplicate_group_center').lean()
+      : [];
+    const rootsById = new Map(roots.map((root) => [String(root._id), root]));
+    const candidateIncidents = new Map();
+    for (const report of nearbyReports) {
+      if (!reportIsOpen(report, now.getTime())) continue;
+      const groupId = String(report.duplicate_group_id || report._id);
+      const center = report.duplicate_group_center ||
+        rootsById.get(groupId)?.location?.coordinates ||
+        report.location?.coordinates;
+      if (!center ||
+          distanceMeters(center, [longitude, latitude]) > 50 ||
+          distanceMeters(report.location.coordinates, center) > 50) continue;
+      if (!candidateIncidents.has(groupId)) candidateIncidents.set(groupId, { groupId, center, reports: [] });
+      candidateIncidents.get(groupId).reports.push(report);
+    }
+    const matchingIncident = [...candidateIncidents.values()].sort((left, right) =>
+      distanceMeters(left.center, [longitude, latitude]) - distanceMeters(right.center, [longitude, latitude])
+    )[0];
+    const matchingReports = matchingIncident?.reports || [];
+    const existingAccountReport = matchingReports.find((report) => String(report.submitted_account_id || '') === accountId);
+    if (existingAccountReport) {
       return res.status(409).json({
         success: false,
         code: 'DUPLICATE_SUBMISSION',
-        message: 'This account already has an active road report within 100 metres.',
-        report_id: sameReporterReport._id
+        message: 'انت بلّغت عن المشكلة دي قبل كده',
+        report_id: existingAccountReport._id
       });
     }
-
-    const nearbyReports = await RoadReport.find({
-      status: 'pending',
-      verification_status: { $in: ['UNVERIFIED', 'CORROBORATED'] },
-      resolved_at: { $exists: false },
-      createdAt: { $gte: new Date(now.getTime() - CORROBORATION_WINDOW_MS) },
-      expires_at: { $gt: now },
-      location: locationQuery
-    }).select('+submitted_account_id duplicate_group_id createdAt expires_at confirmations').limit(50);
-    const reporterIds = getDistinctReporterIds([
-      ...nearbyReports,
+    const incidentReporterIds = new Set(matchingReports
+      .map((report) => String(report.submitted_account_id || ''))
+      .filter(Boolean));
+    const incidentReporterCount = incidentReporterIds.size + 1;
+    const corroborated = getDistinctReporterIds([
+      ...matchingReports,
       {
         submitted_account_id: accountId,
         status: 'pending',
@@ -246,11 +319,9 @@ router.post('/road-reports', roadReportSubmitLimiter, authenticateToken, async (
         createdAt: now,
         expires_at: reportExpiresAt
       }
-    ], now.getTime());
-    const corroborated = reporterIds.size >= 2;
-    const duplicateOf = nearbyReports.length
-      ? (nearbyReports[0].duplicate_group_id || nearbyReports[0]._id)
-      : null;
+    ], now.getTime()).size >= 2;
+    const duplicateOf = matchingIncident?.groupId || null;
+    const duplicateCenter = matchingIncident?.center || [longitude, latitude];
 
     const reporterPosition = body.reporter_position;
     let reporterDistance = null;
@@ -280,7 +351,7 @@ router.post('/road-reports', roadReportSubmitLimiter, authenticateToken, async (
     }
     if (body.photo) trustReasons.push('A live-camera photo was supplied; authenticity still requires review');
     else trustReasons.push('No live-camera photo was supplied');
-    if (corroborated) trustReasons.push('Two distinct citizen accounts reported this hazard within 100 metres and two hours; staff confirmation is still required');
+    if (corroborated) trustReasons.push('Two distinct citizen accounts reported this hazard within 50 metres and two hours; staff confirmation is still required');
     else trustReasons.push('Single reports remain pending and are visible to staff only');
     if (reviewFlags.includes('REPORTER_FAR_FROM_REPORTED_SPOT')) {
       trustReasons.push(`Reporter was approximately ${reporterDistance} metres from the reported spot`);
@@ -321,6 +392,7 @@ router.post('/road-reports', roadReportSubmitLimiter, authenticateToken, async (
       review_flags: reviewFlags,
       reporter_distance_m: reporterDistance ?? undefined,
       duplicate_group_id: duplicateOf,
+      duplicate_group_center: duplicateCenter,
       submitted_device_hash: normalizedDevice,
       submitted_account_id: accountId || undefined,
       photos: body.photo ? [{
@@ -340,7 +412,7 @@ router.post('/road-reports', roadReportSubmitLimiter, authenticateToken, async (
         changed_at: now,
         changed_by_name: 'System',
         reason: corroborated
-          ? 'Independent citizen reports matched within 100 metres and two hours; staff confirmation is still required'
+          ? 'Independent citizen reports matched within 50 metres and two hours; staff confirmation is still required'
           : 'Community report submitted; visible to staff only'
       }],
       source: {
@@ -367,24 +439,25 @@ router.post('/road-reports', roadReportSubmitLimiter, authenticateToken, async (
     await roadReport.save();
     if (!duplicateOf) {
       roadReport.duplicate_group_id = roadReport._id;
+      roadReport.duplicate_group_center = [longitude, latitude];
       await roadReport.save();
     }
     if (corroborated) {
       await RoadReport.updateMany({
-        _id: { $in: nearbyReports.map((report) => report._id) },
+        _id: { $in: matchingReports.map((report) => report._id) },
         status: 'pending',
         verification_status: { $in: ['UNVERIFIED', 'CORROBORATED'] }
       }, {
         $set: { verification_status: 'CORROBORATED' },
         $addToSet: {
-          trust_reasons: 'Two distinct citizen accounts reported this hazard within 100 metres and two hours; staff confirmation is still required'
+          trust_reasons: 'Two distinct citizen accounts reported this hazard within 50 metres and two hours; staff confirmation is still required'
         },
         $push: {
           verification_history: {
             status: 'CORROBORATED',
             changed_at: now,
             changed_by_name: 'System',
-            reason: 'Independent citizen reports matched within 100 metres and two hours; staff confirmation is still required'
+            reason: 'Independent citizen reports matched within 50 metres and two hours; staff confirmation is still required'
           }
         }
       });
@@ -392,10 +465,11 @@ router.post('/road-reports', roadReportSubmitLimiter, authenticateToken, async (
 
     res.status(201).json({
       success: true,
-      message: corroborated
-        ? 'Two independent reports were received. This remains an unconfirmed warning until staff review.'
+      message: duplicateOf
+        ? `اتضاف بلاغك، وبقوا ${incidentReporterCount} أشخاص`
         : 'Report submitted as Pending and visible to staff only.',
       data: toPublicRoadReport(roadReport),
+      incident_reporter_count: incidentReporterCount,
       trust_level: roadReport.trust_level,
       trust_reasons: roadReport.trust_reasons,
       report_id: roadReport._id
@@ -403,11 +477,21 @@ router.post('/road-reports', roadReportSubmitLimiter, authenticateToken, async (
 
   } catch (error) {
     console.error('Error creating road report:', error);
-    res.status(500).json({
+    const statusCode = error.code === 'ROAD_REPORT_SUBMISSION_LOCK_TIMEOUT' ? 503 : 500;
+    res.status(statusCode).json({
       success: false,
-      message: 'Failed to submit road report',
-      error: error.message
+      message: statusCode === 503
+        ? 'تعذر تسجيل البلاغ الآن. حاول مرة أخرى.'
+        : 'Failed to submit road report'
     });
+  } finally {
+    if (releaseSubmissionLock) {
+      try {
+        await releaseSubmissionLock();
+      } catch (error) {
+        console.error('Failed to release road report submission lock:', error);
+      }
+    }
   }
 });
 
@@ -431,79 +515,58 @@ router.get('/road-reports', async (req, res) => {
 
     let query = {
       status: { $in: ['pending', 'verified', 'in_progress'] },
-      verification_status: { $in: ['CORROBORATED', 'OFFICIALLY_VERIFIED'] },
       resolved_at: { $exists: false },
       $or: [{ expires_at: { $exists: false } }, { expires_at: { $gt: new Date() } }]
     };
 
-    // Build query filters
-    if (district) {
-      query.district = district;
-    }
-    if (condition) {
-      query.condition = condition;
-    }
-    if (severity) {
-      query.severity = severity;
-    }
     if (status) {
       query.status = { $in: status.split(',') };
     }
-    let roadReports;
-
-    // If location provided, search nearby
-    if (latitude && longitude) {
-      roadReports = await RoadReport.getNearby(
-        parseFloat(longitude),
-        parseFloat(latitude),
-        parseInt(radius)
-      ).select(PUBLIC_ROAD_REPORT_FIELDS);
-    } else {
-      roadReports = await RoadReport.find(query)
-        .select(PUBLIC_ROAD_REPORT_FIELDS)
-        .sort({ severity: -1, createdAt: -1 })
-        .limit(parseInt(limit));
-    }
     const now = Date.now();
-    roadReports = roadReports.filter((report) => {
-      return isActiveConfirmedRoadReport(report, now) || isActiveUnconfirmedRoadReport(report, now);
-    });
-
-    // Debug logging
-    console.log(`📊 Found ${roadReports.length} road reports`);
-    if (roadReports.length > 0) {
-      console.log('Sample report:', {
-        id: roadReports[0]._id,
-        road: roadReports[0].road_name,
-        hasLocation: !!roadReports[0].location,
-        coordinates: roadReports[0].location?.coordinates
-      });
+    const maxResults = Number.isFinite(parseInt(limit, 10)) ? Math.min(2000, Math.max(1, parseInt(limit, 10))) : 100;
+    if (latitude && longitude) {
+      query.location = {
+        $near: {
+          $geometry: {
+            type: 'Point',
+            coordinates: [Number(longitude), Number(latitude)]
+          },
+          $maxDistance: Number.isFinite(Number(radius)) ? Number(radius) : 10000
+        }
+      };
     }
-
-    // Calculate statistics
+    let incidentGroups = await RoadReport.find(query)
+      .select(INCIDENT_REPORT_FIELDS)
+      .limit(2000);
+    incidentGroups = groupRoadReportIncidents(incidentGroups, now)
+      .filter((incident) => incident.is_confirmed || incident.verification_status === 'CORROBORATED')
+      .filter((incident) => !district || incident.district === district)
+      .filter((incident) => !condition || incident.condition === condition)
+      .filter((incident) => !severity || incident.severity === severity)
+      .filter((incident) => !status || status.split(',').includes(incident.status))
+      .slice(0, maxResults);
+    const roadReports = incidentGroups.map(publicIncidentSummary);
     const stats = {
       total: roadReports.length,
       by_severity: {
-        critical: roadReports.filter(r => r.severity === 'critical').length,
-        high: roadReports.filter(r => r.severity === 'high').length,
-        medium: roadReports.filter(r => r.severity === 'medium').length,
-        low: roadReports.filter(r => r.severity === 'low').length
+        critical: roadReports.filter((report) => report.severity === 'critical').length,
+        high: roadReports.filter((report) => report.severity === 'high').length,
+        medium: roadReports.filter((report) => report.severity === 'medium').length,
+        low: roadReports.filter((report) => report.severity === 'low').length
       },
       by_condition: {
-        blocked: roadReports.filter(r => r.condition === 'blocked').length,
-        flooded: roadReports.filter(r => r.condition === 'flooded').length,
-        damaged: roadReports.filter(r => r.condition === 'damaged').length,
-        landslide: roadReports.filter(r => r.condition === 'landslide').length,
-        hazardous: roadReports.filter(r => r.condition === 'hazardous').length
+        blocked: roadReports.filter((report) => report.condition === 'blocked').length,
+        flooded: roadReports.filter((report) => report.condition === 'flooded').length,
+        damaged: roadReports.filter((report) => report.condition === 'damaged').length,
+        landslide: roadReports.filter((report) => report.condition === 'landslide').length,
+        hazardous: roadReports.filter((report) => report.condition === 'hazardous').length
       }
     };
-
-    console.log(`📊 Retrieved ${roadReports.length} road reports`);
 
     res.json({
       success: true,
       count: roadReports.length,
-      data: roadReports.map(toPublicRoadReport),
+      data: roadReports,
       stats
     });
 
@@ -659,80 +722,110 @@ router.post('/road-reports/:id/confirm', authenticateToken, async (req, res) => 
 router.get('/staff/road-reports', authenticateToken, requireResponder, async (req, res) => {
   try {
     const { status = 'pending', district, condition } = req.query;
-    const query = {};
-    if (status !== 'all') query.status = { $in: String(status).split(',') };
-    if (district) query.district = district;
-    if (condition) query.condition = condition;
-    const reports = await RoadReport.find(query).sort({ severity: -1, createdAt: -1 }).limit(500);
+    const reports = await RoadReport.find()
+      .select(INCIDENT_REPORT_FIELDS)
+      .sort({ createdAt: -1 })
+      .limit(5000);
+    const incidents = groupRoadReportIncidents(reports, Date.now(), { includeClosed: true })
+      .sort((left, right) => new Date(right.last_reported_at || 0).getTime() - new Date(left.last_reported_at || 0).getTime())
+      .filter((incident) => status === 'all' || String(status).split(',').includes(incident.status))
+      .filter((incident) => !district || incident.district === district)
+      .filter((incident) => !condition || incident.condition === condition)
+      .slice(0, 500)
+      .map((incident) => ({
+        ...publicIncidentSummary(incident),
+        report_count: incident.report_count,
+        report_ids: incident.report_ids,
+        report_details: incident.report_details,
+        trust_level: incident.trust_level,
+        trust_reasons: incident.trust_reasons,
+        review_flags: incident.review_flags,
+        photos: incident.photos
+      }));
     res.json({
       success: true,
-      count: reports.length,
-      data: reports
+      count: incidents.length,
+      data: incidents
     });
   } catch (error) {
+    console.error('Failed to load staff road report incidents:', error);
     res.status(500).json({ success: false, message: 'Failed to load staff reports.' });
   }
 });
 
+const updateIncidentReports = async (id, mutate) => {
+  const result = await findIncidentReports(id);
+  if (!result) return null;
+  await Promise.all(result.documents.map(async (report) => {
+    await mutate(report);
+    await report.save();
+  }));
+  return result.incident;
+};
+
 router.patch('/staff/road-reports/:id/verify', authenticateToken, requireResponder, async (req, res) => {
   try {
-    const report = await RoadReport.findById(req.params.id);
-    if (!report) return res.status(404).json({ success: false, message: 'Report not found.' });
     if (!String(req.body.reason || '').trim()) {
       return res.status(400).json({ success: false, message: 'A verification reason is required.' });
     }
-    report.status = 'verified';
-    report.expires_at = new Date(Date.now() + 12 * 60 * 60 * 1000);
-    report.source = {
-      ...(report.source?.toObject ? report.source.toObject() : report.source),
-      name: req.user?.name ? `Najda administrator verification by ${req.user.name}` : 'Najda administrator verification',
-      type: 'ADMINISTRATOR',
-      retrieved_at: new Date(),
-      freshness: 'CURRENT'
-    };
-    report.verified_by = staffObjectId(req);
-    report.verified_at = new Date();
-    recordVerificationChange(req, report, 'OFFICIALLY_VERIFIED', String(req.body.reason).trim());
-    await report.save();
-    res.json({ success: true, data: toPublicRoadReport(report) });
+    const expiresAt = new Date(Date.now() + 12 * 60 * 60 * 1000);
+    const incident = await updateIncidentReports(req.params.id, (report) => {
+      report.status = 'verified';
+      report.expires_at = expiresAt;
+      report.source = {
+        ...(report.source?.toObject ? report.source.toObject() : report.source),
+        name: req.user?.name ? `Najda administrator verification by ${req.user.name}` : 'Najda administrator verification',
+        type: 'ADMINISTRATOR',
+        retrieved_at: new Date(),
+        freshness: 'CURRENT'
+      };
+      report.verified_by = staffObjectId(req);
+      report.verified_at = new Date();
+      recordVerificationChange(req, report, 'OFFICIALLY_VERIFIED', String(req.body.reason).trim());
+    });
+    if (!incident) return res.status(404).json({ success: false, message: 'Report not found.' });
+    res.json({ success: true, data: publicIncidentSummary({ ...incident, is_confirmed: true, verification_status: 'OFFICIALLY_VERIFIED', status: 'verified' }) });
   } catch (error) {
+    console.error('Failed to verify road report incident:', error);
     res.status(500).json({ success: false, message: 'Failed to verify report.' });
   }
 });
 
 router.patch('/staff/road-reports/:id/reject', authenticateToken, requireResponder, async (req, res) => {
   try {
-    const report = await RoadReport.findById(req.params.id);
-    if (!report) return res.status(404).json({ success: false, message: 'Report not found.' });
     if (!String(req.body.reason || '').trim()) {
       return res.status(400).json({ success: false, message: 'A rejection reason is required.' });
     }
-    report.status = 'rejected';
-    report.rejected_by = staffObjectId(req);
-    report.rejected_at = new Date();
-    report.rejected_reason = String(req.body.reason).trim();
-    recordVerificationChange(req, report, 'REJECTED', String(req.body.reason).trim());
-    await report.save();
-    res.json({ success: true, data: report });
+    const incident = await updateIncidentReports(req.params.id, (report) => {
+      report.status = 'rejected';
+      report.rejected_by = staffObjectId(req);
+      report.rejected_at = new Date();
+      report.rejected_reason = String(req.body.reason).trim();
+      recordVerificationChange(req, report, 'REJECTED', String(req.body.reason).trim());
+    });
+    if (!incident) return res.status(404).json({ success: false, message: 'Report not found.' });
+    res.json({ success: true, data: { incident_id: incident.incident_id, status: 'rejected' } });
   } catch (error) {
+    console.error('Failed to reject road report incident:', error);
     res.status(500).json({ success: false, message: 'Failed to reject report.' });
   }
 });
 
 router.patch('/staff/road-reports/:id/resolve', authenticateToken, requireResponder, async (req, res) => {
   try {
-    const report = await RoadReport.findById(req.params.id);
-    if (!report) return res.status(404).json({ success: false, message: 'Report not found.' });
     if (!String(req.body.notes || '').trim()) {
       return res.status(400).json({ success: false, message: 'Resolution confirmation notes are required.' });
     }
-    report.status = 'resolved';
-    report.resolved_at = new Date();
-    report.resolution_notes = String(req.body.notes).trim();
-    recordVerificationChange(req, report, 'RESOLVED', String(req.body.notes).trim());
-    await report.save();
-    res.json({ success: true, data: report });
+    const incident = await updateIncidentReports(req.params.id, (report) => {
+      report.status = 'resolved';
+      report.resolved_at = new Date();
+      report.resolution_notes = String(req.body.notes).trim();
+      recordVerificationChange(req, report, 'RESOLVED', String(req.body.notes).trim());
+    });
+    if (!incident) return res.status(404).json({ success: false, message: 'Report not found.' });
+    res.json({ success: true, data: { incident_id: incident.incident_id, status: 'resolved' } });
   } catch (error) {
+    console.error('Failed to resolve road report incident:', error);
     res.status(500).json({ success: false, message: 'Failed to resolve report.' });
   }
 });
@@ -776,26 +869,37 @@ router.post('/route-impact', async (req, res) => {
       return res.status(400).json({ success: false, message: 'Valid route geometries are required.' });
     }
     const now = new Date();
-    const reports = await RoadReport.find({
-      $and: [
-        {
-          $or: [
-            {
-              status: { $in: ['verified', 'in_progress'] },
-              verification_status: 'OFFICIALLY_VERIFIED'
-            },
-            {
-              status: 'pending',
-              verification_status: 'CORROBORATED',
-              createdAt: { $gte: new Date(now.getTime() - CORROBORATION_WINDOW_MS) }
-            }
-          ]
-        },
-        { $or: [{ expires_at: { $exists: false } }, { expires_at: { $gt: now } }] }
-      ],
+    const reportDocuments = await RoadReport.find({
+      status: { $in: ['pending', 'verified', 'in_progress'] },
       resolved_at: { $exists: false },
-    }).select(PUBLIC_ROAD_REPORT_FIELDS).lean();
-    const analysis = routeImpactForCandidates(candidates, reports, now.getTime());
+      $or: [{ expires_at: { $exists: false } }, { expires_at: { $gt: now } }]
+    }).select(INCIDENT_REPORT_FIELDS).lean();
+    const incidents = groupRoadReportIncidents(reportDocuments, now.getTime())
+      .filter((incident) => incident.is_confirmed || incident.verification_status === 'CORROBORATED')
+      .map((incident) => ({
+        _id: incident.incident_id,
+        location: { type: 'Point', coordinates: incident.center },
+        location_name: incident.location_name,
+        readable_address: incident.readable_address,
+        district: incident.district,
+        road_name: incident.road_name,
+        condition: incident.condition,
+        severity: incident.severity,
+        description: incident.description,
+        status: incident.status,
+        verification_status: incident.verification_status,
+        reporter_count: incident.reporter_count,
+        citizen_message_ar: `بلّغ ${incident.reporter_count} أشخاص عن مشكلة هنا`,
+        citizen_status_ar: incident.is_confirmed ? 'مؤكد من الإدارة' : 'غير مؤكد',
+        report_count: incident.report_count,
+        source: incident.source,
+        affected_segment: incident.affected_segment,
+        createdAt: incident.is_confirmed ? incident.first_reported_at : incident.last_reported_at,
+        updatedAt: incident.last_reported_at,
+        expires_at: incident.expires_at,
+        duplicate_group_id: incident.incident_id
+      }));
+    const analysis = routeImpactForCandidates(candidates, incidents, now.getTime());
     const selectedRoute = analysis.routes.find((route) =>
       route.route_index === analysis.selected_route_index
     );
@@ -883,25 +987,25 @@ router.get('/route-status', async (req, res) => {
         const reason = String(req.body.reason || '').trim();
         if (!allowed.includes(status)) return res.status(400).json({ success: false, message: 'Invalid verification status.' });
         if (!reason) return res.status(400).json({ success: false, message: 'A reason is required for every verification update.' });
-        const report = await RoadReport.findById(req.params.id);
-        if (!report) return res.status(404).json({ success: false, message: 'Report not found.' });
-        recordVerificationChange(req, report, status, reason);
-        if (status === 'UNDER_REVIEW') report.status = 'pending';
-        if (status === 'OFFICIALLY_VERIFIED') {
-          report.status = 'verified';
-          report.expires_at = new Date(Date.now() + 12 * 60 * 60 * 1000);
-        }
-        if (status === 'RESOLVED') {
-          report.status = 'resolved';
-          report.resolved_at = new Date();
-        }
-        if (status === 'REJECTED') report.status = 'rejected';
-        if (status === 'EXPIRED') {
-          report.status = 'resolved';
-          report.expires_at = new Date();
-        }
-        await report.save();
-        res.json({ success: true, data: toPublicRoadReport(report) });
+        const incident = await updateIncidentReports(req.params.id, (report) => {
+          recordVerificationChange(req, report, status, reason);
+          if (status === 'UNDER_REVIEW') report.status = 'pending';
+          if (status === 'OFFICIALLY_VERIFIED') {
+            report.status = 'verified';
+            report.expires_at = new Date(Date.now() + 12 * 60 * 60 * 1000);
+          }
+          if (status === 'RESOLVED') {
+            report.status = 'resolved';
+            report.resolved_at = new Date();
+          }
+          if (status === 'REJECTED') report.status = 'rejected';
+          if (status === 'EXPIRED') {
+            report.status = 'resolved';
+            report.expires_at = new Date();
+          }
+        });
+        if (!incident) return res.status(404).json({ success: false, message: 'Report not found.' });
+        res.json({ success: true, data: { incident_id: incident.incident_id, verification_status: status } });
       } catch (error) {
         res.status(500).json({ success: false, message: 'Failed to update verification status.' });
       }
@@ -911,16 +1015,17 @@ router.get('/route-status', async (req, res) => {
       try {
         const reason = String(req.body.reason || '').trim();
         if (!reason) return res.status(400).json({ success: false, message: 'A renewal reason is required.' });
-        const report = await RoadReport.findById(req.params.id);
-        if (!report) return res.status(404).json({ success: false, message: 'Report not found.' });
-        if (report.verification_status !== 'OFFICIALLY_VERIFIED' ||
-            !['verified', 'in_progress'].includes(report.status) || report.resolved_at) {
+        const existing = await findIncidentReports(req.params.id);
+        if (!existing) return res.status(404).json({ success: false, message: 'Report not found.' });
+        if (!existing.incident.is_confirmed) {
           return res.status(409).json({ success: false, message: 'Only active staff-confirmed reports can be renewed.' });
         }
-        report.expires_at = new Date(Date.now() + 12 * 60 * 60 * 1000);
-        recordVerificationChange(req, report, 'OFFICIALLY_VERIFIED', `Renewed: ${reason}`);
-        await report.save();
-        res.json({ success: true, data: toPublicRoadReport(report) });
+        const expiresAt = new Date(Date.now() + 12 * 60 * 60 * 1000);
+        await updateIncidentReports(req.params.id, (report) => {
+          report.expires_at = expiresAt;
+          recordVerificationChange(req, report, 'OFFICIALLY_VERIFIED', `Renewed: ${reason}`);
+        });
+        res.json({ success: true, data: { incident_id: existing.incident.incident_id, expires_at: expiresAt } });
       } catch (error) {
         console.error('Failed to renew confirmed road report:', error);
         res.status(500).json({ success: false, message: 'Failed to renew report.' });
@@ -936,15 +1041,15 @@ router.get('/route-status', async (req, res) => {
               point[0] < -180 || point[0] > 180 || point[1] < -90 || point[1] > 90)) {
           return res.status(400).json({ success: false, message: 'Affected segment needs at least two valid [longitude, latitude] points.' });
         }
-        const report = await RoadReport.findById(req.params.id);
-        if (!report) return res.status(404).json({ success: false, message: 'Report not found.' });
-        report.affected_segment = {
-          ...(report.affected_segment?.toObject ? report.affected_segment.toObject() : report.affected_segment),
-          coordinates
-        };
-        recordVerificationChange(req, report, report.verification_status, 'Staff updated the affected road segment.');
-        await report.save();
-        res.json({ success: true, data: toPublicRoadReport(report) });
+        const incident = await updateIncidentReports(req.params.id, (report) => {
+          report.affected_segment = {
+            ...(report.affected_segment?.toObject ? report.affected_segment.toObject() : report.affected_segment),
+            coordinates
+          };
+          recordVerificationChange(req, report, report.verification_status, 'Staff updated the affected road segment.');
+        });
+        if (!incident) return res.status(404).json({ success: false, message: 'Report not found.' });
+        res.json({ success: true, data: { incident_id: incident.incident_id, affected_segment: { coordinates } } });
       } catch (error) {
         console.error('Failed to save affected road segment:', error);
         res.status(500).json({ success: false, message: 'Failed to save affected road segment.' });

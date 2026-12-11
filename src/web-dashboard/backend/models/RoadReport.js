@@ -166,6 +166,16 @@ const RoadReportSchema = new mongoose.Schema({
     type: mongoose.Schema.Types.ObjectId,
     ref: 'RoadReport'
   },
+  duplicate_group_center: {
+    type: [Number],
+    validate: {
+      validator: (coordinates) => !coordinates?.length ||
+        (coordinates.length === 2 &&
+          coordinates[0] >= -180 && coordinates[0] <= 180 &&
+          coordinates[1] >= -90 && coordinates[1] <= 90),
+      message: 'Duplicate group centre must be a valid [longitude, latitude] point.'
+    }
+  },
   confirmations: [{
     device_hash: { type: String, trim: true },
     account_id: { type: String, trim: true },

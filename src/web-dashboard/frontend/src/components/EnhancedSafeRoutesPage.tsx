@@ -8,6 +8,7 @@ import L from 'leaflet';
 import { formatReverseGeocodeName, reverseGeocodeCoordinates, searchPlaces } from '../services/geocodingService';
 import SharedLocationPicker, { SelectedLocation } from './SharedLocationPicker';
 import CitizenNavbar from './CitizenNavbar';
+import { buildBypassViaPointPairs, selectFastestHazardFreeDetour } from '../services/routeDetourPlanner.js';
 import 'leaflet/dist/leaflet.css';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000';
@@ -56,6 +57,8 @@ interface DangerZone {
   createdAt?: string;
   duplicateGroupId?: string;
   verificationStatus?: string;
+  reporterCount?: number;
+  citizenMessageAr?: string;
   sourceName?: string;
   sourceType?: string;
 }
@@ -83,6 +86,8 @@ interface RouteImpactReport {
   createdAt?: string;
   duplicate_group_id?: string;
   verification_status?: string;
+  reporter_count?: number;
+  citizen_message_ar?: string;
   source?: { name?: string; type?: string };
 }
 
@@ -96,6 +101,13 @@ interface RouteImpactResponse {
   routes: RouteCandidateImpact[];
   selected_route_index: number | null;
   no_hazardous_alternative: boolean;
+}
+
+interface DetourComparison {
+  original: RouteSegment;
+  detour: RouteSegment;
+  extraDistance: number;
+  extraDuration: number;
 }
 
 const createPointIcon = (kind: 'origin' | 'destination') =>
@@ -149,6 +161,9 @@ const EnhancedSafeRoutesPage: React.FC = () => {
   const [route, setRoute] = useState<RouteSegment | null>(null);
   const [safetyAnalysis, setSafetyAnalysis] = useState<SafetyAnalysis | null>(null);
   const [routeImpact, setRouteImpact] = useState<RouteImpactResponse | null>(null);
+  const [detourComparison, setDetourComparison] = useState<DetourComparison | null>(null);
+  const [detourLoading, setDetourLoading] = useState(false);
+  const [detourMessage, setDetourMessage] = useState('');
   const [loading, setLoading] = useState(false);
   const [loadingLocation, setLoadingLocation] = useState(false);
   const [language,setLanguage]=useState<'ar'|'en'>((localStorage.getItem('najda-language') as 'ar'|'en')||'ar');
@@ -277,15 +292,133 @@ const EnhancedSafeRoutesPage: React.FC = () => {
     }
   };
 
+  const snapPointToRoad = async (point: [number, number]): Promise<[number, number] | null> => {
+    const response = await fetch(
+      `https://router.project-osrm.org/nearest/v1/driving/${point[1]},${point[0]}?number=1`
+    );
+    if (!response.ok) throw new Error('OSRM could not find a nearby road.');
+    const data = await response.json();
+    const snapped = data.code === 'Ok' ? data.waypoints?.[0]?.location : null;
+    return Array.isArray(snapped) && snapped.length === 2
+      ? [Number(snapped[1]), Number(snapped[0])]
+      : null;
+  };
+
+  const findDetour = async () => {
+    if (!route || !origin || !toCoords || !safetyAnalysis || safetyAnalysis.confirmedHazards.length === 0) return;
+    const requestId = ++routeRequestRef.current;
+    setDetourLoading(true);
+    setDetourMessage('');
+    setDetourComparison(null);
+
+    try {
+      const generatedRoutes: RouteSegment[] = [];
+      for (const hazard of safetyAnalysis.confirmedHazards) {
+        const incidentStartCount = generatedRoutes.length;
+        const viaPairs = buildBypassViaPointPairs(route.geometry, hazard.routePoint, [200, 450], 350);
+        for (const pair of viaPairs) {
+          const [before, after] = await Promise.all([
+            snapPointToRoad(pair.before),
+            snapPointToRoad(pair.after)
+          ]);
+          if (requestId !== routeRequestRef.current) return;
+          if (!before || !after) continue;
+          const latitudeScale = 111320;
+          const longitudeScale = latitudeScale * Math.cos((before[0] + after[0]) / 2 * Math.PI / 180);
+          const snappedSeparation = Math.hypot(
+            (after[0] - before[0]) * latitudeScale,
+            (after[1] - before[1]) * longitudeScale
+          );
+          if (snappedSeparation < 80) continue;
+
+          const waypoints: [number, number][] = [[origin.latitude, origin.longitude], before, after, toCoords];
+          const coordinates = waypoints.map(([latitude, longitude]) => `${longitude},${latitude}`).join(';');
+          const response = await fetch(
+            `https://router.project-osrm.org/route/v1/driving/${coordinates}?overview=full&geometries=geojson&steps=false&alternatives=3&continue_straight=true`
+          );
+          if (requestId !== routeRequestRef.current) return;
+          if (!response.ok) throw new Error('OSRM could not calculate the detour.');
+          const data = await response.json();
+          if (data.code !== 'Ok' || !Array.isArray(data.routes)) continue;
+          for (const candidate of data.routes) {
+            if (generatedRoutes.length >= 40) break;
+            generatedRoutes.push({
+              geometry: candidate.geometry.coordinates.map(([longitude, latitude]: [number, number]) => [latitude, longitude]),
+              distance: candidate.distance / 1000,
+              duration: candidate.duration / 60,
+              candidateIndex: generatedRoutes.length
+            });
+          }
+          if (generatedRoutes.length >= 40 || generatedRoutes.length - incidentStartCount >= 8) break;
+        }
+        if (generatedRoutes.length >= 40) break;
+      }
+
+      let best: {
+        route: RouteSegment;
+        impact: RouteCandidateImpact;
+        response: RouteImpactResponse;
+      } | null = null;
+      for (let offset = 0; offset < generatedRoutes.length; offset += 10) {
+        const batch = generatedRoutes.slice(offset, offset + 10);
+        const response = await axios.post(`${API_BASE_URL}/api/public/route-impact`, {
+          routes: batch.map((candidate) =>
+            candidate.geometry.map(([latitude, longitude]) => [longitude, latitude])
+          )
+        });
+        if (requestId !== routeRequestRef.current) return;
+        if (!response.data?.success || !Array.isArray(response.data.routes)) {
+          throw new Error('The road report check failed for the proposed detour.');
+        }
+        const impacts = response.data.routes as RouteCandidateImpact[];
+        const selected = selectFastestHazardFreeDetour(batch, impacts);
+        if (selected && (!best || selected.route.duration < best.route.duration)) {
+          best = {
+            route: selected.route,
+            impact: selected.impact,
+            response: response.data as RouteImpactResponse
+          };
+        }
+      }
+
+      if (!best) {
+        setDetourMessage(ar ? 'لم نجد طريقًا بديلًا' : 'No alternative route was found.');
+        return;
+      }
+
+      const original = { ...route, alternatives: [] };
+      const detour = { ...best.route, alternatives: [] };
+      setRoute(detour);
+      applyRouteImpact(best.response, best.impact.route_index);
+      setDetourComparison({
+        original,
+        detour,
+        extraDistance: detour.distance - original.distance,
+        extraDuration: detour.duration - original.duration
+      });
+    } catch (error) {
+      if (requestId !== routeRequestRef.current) return;
+      console.error('Detour search error:', error);
+      setDetourMessage(ar
+        ? 'تعذر البحث عن طريق بديل الآن. تحقق من الاتصال وحاول مرة أخرى.'
+        : 'Could not search for an alternative right now. Check your connection and try again.');
+    } finally {
+      if (requestId === routeRequestRef.current) setDetourLoading(false);
+    }
+  };
+
   const clearRouteResults = (invalidatePending = true) => {
     if (invalidatePending) {
       routeRequestRef.current += 1;
       setLoading(false);
     }
+    setDetourLoading(false);
     setRoute(null);
     setSafetyAnalysis(null);
     setRouteImpact(null);
     setDangerZones([]);
+    setDetourComparison(null);
+    setDetourMessage('');
     setHazardLastUpdated(null);
     setLastRefreshed(null);
   };
@@ -306,6 +439,8 @@ const EnhancedSafeRoutesPage: React.FC = () => {
     createdAt: report.createdAt,
     duplicateGroupId: report.duplicate_group_id,
     verificationStatus: report.verification_status,
+    reporterCount: report.reporter_count,
+    citizenMessageAr: report.citizen_message_ar,
     sourceName: report.source?.name,
     sourceType: report.source?.type
   });
@@ -416,6 +551,8 @@ const EnhancedSafeRoutesPage: React.FC = () => {
     }
     const selected = route.alternatives?.find((candidate) => candidate.candidateIndex === candidateIndex);
     if (!selected) return;
+    setDetourComparison(null);
+    setDetourMessage('');
     const nextRoute = {
       ...route,
       geometry: selected.geometry,
@@ -645,7 +782,7 @@ const EnhancedSafeRoutesPage: React.FC = () => {
               {loading ? (
                 <span className="flex items-center justify-center gap-2">
                   <div className="animate-spin h-5 w-5 border-2 border-white border-t-transparent rounded-full"></div>
-                  {ar?'جارٍ تحليل سلامة المسار...':'Analyzing route safety...'}
+                  {ar?'جارٍ التحقق من المسار والبلاغات...':'Checking the route and reports...'}
                 </span>
               ) : (
                 ar?'عرض المسار والتحقق من الحوادث':'Show Route'
@@ -709,6 +846,7 @@ const EnhancedSafeRoutesPage: React.FC = () => {
               )}
               {route && (
                 <>
+                  {detourComparison&&<Polyline positions={detourComparison.original.geometry} pathOptions={{color:'#f97316',weight:5,opacity:0.8,dashArray:'8,8'}}/>}
                   <Polyline positions={route.geometry} pathOptions={{ color: '#2563eb', weight: 7, opacity: 0.85 }} />
                   {route.alternatives?.map((alternative, index) => (
                     <Polyline
@@ -732,7 +870,10 @@ const EnhancedSafeRoutesPage: React.FC = () => {
                       <div className="min-w-[220px] text-slate-800">
                         <b className="block">{zone.road_name || (ar ? 'حادث طريق' : 'Road incident')}</b>
                         <p className="text-xs mt-1">{zone.description}</p>
-                        <p className="text-xs mt-2"><b>{ar ? 'الحالة:' : 'Status:'}</b> {(zone.verificationStatus || 'UNVERIFIED').replace('_', ' ')}</p>
+                        <p className="text-xs mt-2">{ar
+                          ? (zone.citizenMessageAr || `بلّغ ${zone.reporterCount || 0} أشخاص عن مشكلة هنا`)
+                          : `${zone.reporterCount || 0} ${zone.reporterCount === 1 ? 'person' : 'people'} reported a problem here`}</p>
+                        <p className="text-xs"><b>{ar ? 'الحالة:' : 'Status:'}</b> {zone.verificationStatus === 'OFFICIALLY_VERIFIED' ? (ar ? 'مؤكد من الإدارة' : 'Staff confirmed') : (ar ? 'غير مؤكد' : 'Unconfirmed')}</p>
                         <p className="text-xs"><b>{ar ? 'المصدر:' : 'Source:'}</b> {zone.sourceName || (ar ? 'بلاغ مجتمعي — غير مؤكد رسميًا' : 'Community report — not officially confirmed')}</p>
                         <p className="text-xs">{ar ? 'نقطة التقاء المسار بالخطر' : 'Route meeting point'}</p>
                         {zone.createdAt && <p className="text-xs"><b>{ar ? 'وقت البلاغ:' : 'Reported:'}</b> {new Date(zone.createdAt).toLocaleString(ar ? 'ar-EG' : 'en-EG')}</p>}
@@ -806,7 +947,38 @@ const EnhancedSafeRoutesPage: React.FC = () => {
                   </div>
                 </div>
               ):<p className="mt-4 text-sm opacity-90">{ar?'لم يُرجع مزود التوجيه مسارات بديلة.':'No alternative routes were returned by the routing provider.'}</p>}
+              {safetyAnalysis.confirmedHazards.length>0&&(
+                <div className="mt-4">
+                  <button type="button" onClick={()=>void findDetour()} disabled={detourLoading} className="flex items-center gap-2 rounded-xl bg-white px-4 py-3 font-bold text-slate-900 disabled:opacity-60">
+                    <Navigation className="h-5 w-5"/>
+                    {detourLoading?(ar?'جارٍ البحث عن طريق بديل...':'Searching for an alternative...'):(ar?'اعرض طريق بديل':'Show an alternative route')}
+                  </button>
+                  {detourMessage&&<p role="status" className="mt-3 rounded-xl border border-white/40 bg-white/15 p-3 font-bold">{detourMessage}</p>}
+                </div>
+              )}
             </div>
+
+            {detourComparison&&(
+              <section className="rounded-2xl border border-blue-200 bg-white p-5 shadow-sm">
+                <h3 className="text-xl font-bold text-slate-900">{ar?'مقارنة المسار السابق والبديل':'Previous route and alternative'}</h3>
+                <p className="mt-2 text-sm text-slate-600">{ar?'البرتقالي المتقطع: السابق • الأزرق: البديل':'Dashed orange: previous • Blue: alternative'}</p>
+                <div className="mt-4 grid grid-cols-2 gap-3">
+                  <div className="rounded-xl bg-slate-50 p-4">
+                    <p className="text-sm text-slate-500">{ar?'المسار السابق':'Previous route'}</p>
+                    <p className="mt-1 font-bold">{detourComparison.original.distance.toFixed(1)} km • {Math.round(detourComparison.original.duration)} min</p>
+                  </div>
+                  <div className="rounded-xl bg-blue-50 p-4">
+                    <p className="text-sm text-slate-500">{ar?'المسار البديل':'Alternative route'}</p>
+                    <p className="mt-1 font-bold">{detourComparison.detour.distance.toFixed(1)} km • {Math.round(detourComparison.detour.duration)} min</p>
+                  </div>
+                </div>
+                <p className="mt-3 font-semibold text-slate-800">
+                  {ar?'فرق المسافة والوقت:':'Distance and time difference:'}
+                  {' '}{detourComparison.extraDistance>=0?'+':''}{detourComparison.extraDistance.toFixed(1)} km •
+                  {' '}{detourComparison.extraDuration>=0?'+':''}{Math.round(detourComparison.extraDuration)} min
+                </p>
+              </section>
+            )}
 
             {/* Hazards List */}
             {safetyAnalysis.confirmedHazards.length > 0 && (

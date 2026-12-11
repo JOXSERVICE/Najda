@@ -20,7 +20,7 @@ const copy = {
   ar: { title:'نجدة للطرق', subtitle:'مراقبة أحوال الطرق في مصر', community:'بيانات المجتمع', national:'حالة شبكة الطرق الوطنية',
     total:'إجمالي البلاغات', active:'المشكلات النشطة', governors:'المحافظات المتأثرة', resolved:'تم حلها',
     contributors:'المساهمون', pending:'بانتظار المراجعة', noReports:'لا توجد بيانات حالية مؤكدة بعد',
-    report:'بلاغ عن مشكلة طريق', find:'البحث عن طرق آمنة', map:'عرض خريطة الطرق', view:'العرض',
+    report:'بلاغ عن مشكلة طريق', find:'تخطيط المسار والتحقق منه', map:'عرض خريطة الطرق', view:'العرض',
     statistics:'الإحصائيات', reports:'البلاغات', governorate:'المحافظة', allGov:'كل المحافظات',
     condition:'الحالة', all:'كل الحالات', verified:'مؤكد', waiting:'بانتظار المراجعة',
     empty:'لا توجد بلاغات مؤكدة تطابق هذه المرشحات.', updated:'آخر تحديث', blocked:'مغلق', flooded:'غمر',
@@ -28,7 +28,7 @@ const copy = {
   en: { title:'Najda Routes', subtitle:'Egypt road-condition monitoring', community:'Community data', national:'National Road Network Status',
     total:'Total Reports', active:'Active Issues', governors:'Governorates Affected', resolved:'Resolved',
     contributors:'Contributors', pending:'Pending Review', noReports:'No confirmed road data yet',
-    report:'Report Road Issue', find:'Find Safe Routes', map:'View Route Map', view:'View',
+    report:'Report Road Issue', find:'Plan and check a route', map:'View Route Map', view:'View',
     statistics:'Statistics', reports:'Reports', governorate:'Governorate', allGov:'All Governorates',
     condition:'Condition', all:'All Conditions', verified:'Verified', waiting:'Pending review',
     empty:'No verified reports match these filters.', updated:'Latest update', blocked:'Blocked', flooded:'Flooded',
@@ -40,7 +40,26 @@ interface Stats {
   contributors:number; affected_districts:number;
   by_condition:Record<string,number>;
 }
-interface Report {_id:string; road_name:string; location_name:string; readable_address?:{display?:string}; district:string; condition:string; severity:string; description:string; status:string; verification_status?:string; source?:{name?:string;type?:string}; expected_resolution_at?:string; createdAt:string; updatedAt:string}
+interface Report {
+  _id:string;
+  road_name:string;
+  location_name:string;
+  readable_address?:{display?:string};
+  district:string;
+  condition:string;
+  severity:string;
+  description:string;
+  status:string;
+  verification_status?:string;
+  is_confirmed:boolean;
+  reporter_count:number;
+  citizen_message_ar:string;
+  citizen_status_ar:string;
+  source?:{name?:string;type?:string};
+  expected_resolution_at?:string;
+  createdAt:string;
+  updatedAt:string;
+}
 
 const RouteWatchPage:React.FC=()=>{
   const navigate=useNavigate();
@@ -64,7 +83,7 @@ const RouteWatchPage:React.FC=()=>{
   const fetchData=async()=>{
     setLoading(true);
     try{
-      const params:any={limit:500,status:'verified'};
+      const params:any={limit:500};
       if(district) params.district=district;
       if(condition) params.condition=condition;
       const [statsRes,reportsRes]=await Promise.all([
@@ -133,7 +152,8 @@ const RouteWatchPage:React.FC=()=>{
           <section className="space-y-3">
             {loading?<p>{language==='ar'?'جارٍ التحميل...':'Loading...'}</p>:reports.length===0?<div className="bg-blue-50 border rounded-2xl p-10 text-center">{t.empty}</div>:reports.map(report=>
               <article key={report._id} className="bg-white border rounded-2xl p-5">
-                <div className="flex justify-between gap-3"><div><h3 className="font-bold">{report.road_name}</h3><p className="text-sm text-slate-500">{report.readable_address?.display||report.location_name}</p></div><span className="text-xs font-bold text-slate-700 bg-slate-100 border border-slate-200 px-3 py-1 rounded-full">{report.verification_status||report.status||'UNVERIFIED'}</span></div>
+                <div className="flex justify-between gap-3">                <div><h3 className="font-bold">{report.road_name||report.location_name}</h3><p className="text-sm text-slate-500">{report.readable_address?.display||report.location_name}</p></div><span className={`text-xs font-bold px-3 py-1 rounded-full ${report.is_confirmed?'bg-emerald-100 text-emerald-800':'bg-amber-100 text-amber-800'}`}>{language==='ar'?report.citizen_status_ar:(report.is_confirmed?'Staff confirmed':'Unconfirmed')}</span></div>
+                <p className="mt-3 font-semibold text-slate-700">{language==='ar'?report.citizen_message_ar:`${report.reporter_count} ${report.reporter_count===1?'person':'people'} reported a problem here`}</p>
                 <p className="mt-3 text-sm">{report.description}</p>
                 <p className="mt-2 text-xs text-slate-600">{language==='ar'?'المصدر:':'Source:'} {report.source?.name|| (language==='ar'?'بلاغ مجتمعي من نجدة — غير موثق':'Najda community report — unverified')} ({report.source?.type||'COMMUNITY'})</p>
                 {report.expected_resolution_at&&<p className="mt-1 text-xs text-slate-600">{language==='ar'?'الفتح المتوقع:':'Expected reopening:'} {new Date(report.expected_resolution_at).toLocaleString(language==='ar'?'ar-EG':'en-EG')}</p>}

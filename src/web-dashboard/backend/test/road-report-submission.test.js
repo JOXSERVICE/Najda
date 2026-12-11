@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const express = require('express');
 const jwt = require('jsonwebtoken');
+const mongoose = require('mongoose');
 const RoadReport = require('../models/RoadReport');
 const routes = require('../routes/routes');
 
@@ -10,8 +11,31 @@ test('citizen reports require distinct accounts for corroboration and flag dista
   const originalFind = RoadReport.find;
   const originalSave = RoadReport.prototype.save;
   const originalUpdateMany = RoadReport.updateMany;
+  const originalCollection = mongoose.connection.collection;
   const originalSecret = process.env.JWT_SECRET;
   process.env.JWT_SECRET = 'route-hazard-test-secret';
+  const lockRecords = new Map();
+  mongoose.connection.collection = () => ({
+    async updateOne(filter, update, options = {}) {
+      let record = lockRecords.get(filter._id);
+      if (!record && options.upsert) {
+        record = { _id: filter._id, ...update.$setOnInsert };
+        lockRecords.set(filter._id, record);
+        return { matchedCount: 0, modifiedCount: 0, upsertedCount: 1 };
+      }
+      if (!record) return { matchedCount: 0, modifiedCount: 0 };
+      if (filter.lease_until?.$lte && record.lease_until <= filter.lease_until.$lte) {
+        Object.assign(record, update.$set);
+        return { matchedCount: 1, modifiedCount: 1 };
+      }
+      if (filter.owner && record.owner === filter.owner) {
+        Object.assign(record, update.$set);
+        if (update.$unset) Object.keys(update.$unset).forEach((key) => delete record[key]);
+        return { matchedCount: 1, modifiedCount: 1 };
+      }
+      return { matchedCount: 0, modifiedCount: 0 };
+    }
+  });
   const savedReports = [];
   let updateManyCalls = 0;
 
@@ -34,7 +58,10 @@ test('citizen reports require distinct accounts for corroboration and flag dista
         submitted_account_id: report.submitted_account_id,
         createdAt: report.createdAt || new Date(),
         expires_at: report.expires_at,
-        duplicate_group_id: report.duplicate_group_id
+        duplicate_group_id: report.duplicate_group_id,
+        duplicate_group_center: report.duplicate_group_center,
+        location: report.location,
+        condition: report.condition
       }))
     })
   });
@@ -62,6 +89,7 @@ test('citizen reports require distinct accounts for corroboration and flag dista
     RoadReport.find = originalFind;
     RoadReport.prototype.save = originalSave;
     RoadReport.updateMany = originalUpdateMany;
+    mongoose.connection.collection = originalCollection;
     if (originalSecret === undefined) delete process.env.JWT_SECRET;
     else process.env.JWT_SECRET = originalSecret;
     return new Promise((resolve) => server.close(resolve));
