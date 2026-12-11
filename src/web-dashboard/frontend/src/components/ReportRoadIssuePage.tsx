@@ -108,6 +108,18 @@ const ReportRoadIssuePage:React.FC=()=>{
     return Array.from(new Uint8Array(digest)).map(b=>b.toString(16).padStart(2,'0')).join('');
   };
 
+  const getReporterPosition=():Promise<{latitude:number;longitude:number;accuracy:number}|undefined>=>new Promise(resolve=>{
+    if(!navigator.geolocation){
+      resolve(undefined);
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      ({coords})=>resolve({latitude:coords.latitude,longitude:coords.longitude,accuracy:coords.accuracy}),
+      ()=>resolve(undefined),
+      {enableHighAccuracy:true,maximumAge:0,timeout:5000}
+    );
+  });
+
   const submit=async(e:React.FormEvent)=>{
     e.preventDefault();
     setSubmittedAttempt(true);
@@ -124,8 +136,12 @@ const ReportRoadIssuePage:React.FC=()=>{
         return;
       }
       const hash=await deviceHash();
+      const reporterPosition=location.source==='gps'
+        ? {latitude:location.latitude,longitude:location.longitude,accuracy:location.accuracy||undefined}
+        : await getReporterPosition();
       await axios.post(`${API_BASE_URL}/api/public/road-reports`,{
         latitude:location.latitude,longitude:location.longitude,
+        reporter_position:reporterPosition,
         location_source:location.source,
         language,
         gps_accuracy_m:location.source==='gps'?location.accuracy:undefined,

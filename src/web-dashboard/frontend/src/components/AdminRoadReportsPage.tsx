@@ -2,7 +2,9 @@ import React,{useEffect,useState}from'react';
 import axios from'axios';
 import toast from'react-hot-toast';
 import {CheckCircle,ExternalLink,Trash2,XCircle,Building2,Database}from'lucide-react';
+import {MapContainer,Marker,Polyline,TileLayer,useMapEvents}from'react-leaflet';
 import MainLayout from './MainLayout';
+import 'leaflet/dist/leaflet.css';
 
 const API_BASE_URL=import.meta.env.VITE_API_BASE_URL||'http://localhost:5000';
 
@@ -12,6 +14,11 @@ const getErrorMessage=(error:unknown,fallback:string)=>{
     return typeof message==='string'?message:error.message||fallback;
   }
   return error instanceof Error?error.message:fallback;
+};
+
+const SegmentMapClick:React.FC<{onPoint:(point:[number,number])=>void}>=({onPoint})=>{
+  useMapEvents({click:event=>onPoint([event.latlng.lat,event.latlng.lng])});
+  return null;
 };
 
 const AdminRoadReportsPage:React.FC=()=>{
@@ -25,6 +32,8 @@ const AdminRoadReportsPage:React.FC=()=>{
   const[externalSourcesError,setExternalSourcesError]=useState<string|null>(null);
   const[authorityLoading,setAuthorityLoading]=useState(true);
   const[externalSourcesLoading,setExternalSourcesLoading]=useState(true);
+  const[drawingReportId,setDrawingReportId]=useState<string|null>(null);
+  const[affectedSegment,setAffectedSegment]=useState<[number,number][]>([]);
   const token=localStorage.getItem('token');
   const config={headers:{Authorization:`Bearer ${token}`}};
 
@@ -97,6 +106,36 @@ const AdminRoadReportsPage:React.FC=()=>{
       toast.success('Verification status updated');
       await load();
     }catch(error:any){toast.error(error.response?.data?.message||'Status update failed');}
+  };
+
+  const saveAffectedSegment=async(reportId:string)=>{
+    if(affectedSegment.length<2){
+      toast.error('Draw the affected road segment with at least two map points.');
+      return;
+    }
+    try{
+      await axios.patch(`${API_BASE_URL}/api/public/staff/road-reports/${reportId}/affected-segment`,{
+        coordinates:affectedSegment.map(([latitude,longitude])=>[longitude,latitude])
+      },config);
+      toast.success('Affected segment saved');
+      setDrawingReportId(null);
+      setAffectedSegment([]);
+      await load();
+    }catch(error:unknown){
+      toast.error(getErrorMessage(error,'Failed to save affected segment'));
+    }
+  };
+
+  const renewReport=async(id:string)=>{
+    const reason=window.prompt('Reason for renewing the confirmed report');
+    if(!reason?.trim()) return;
+    try{
+      await axios.patch(`${API_BASE_URL}/api/public/staff/road-reports/${id}/renew`,{reason:reason.trim()},config);
+      toast.success('Confirmed report renewed for 12 hours');
+      await load();
+    }catch(error:unknown){
+      toast.error(getErrorMessage(error,'Failed to renew report'));
+    }
   };
 
   const publishAuthorityUpdate=async(id:string)=>{
@@ -189,16 +228,43 @@ const AdminRoadReportsPage:React.FC=()=>{
                         {report.trust_reasons.map((reason:string)=><li key={reason}>{reason}</li>)}
                       </ul>
                     )}
+                    {(report.review_flags||[]).includes('REPORTER_FAR_FROM_REPORTED_SPOT')&&(
+                      <p role="alert" className="mt-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm font-semibold text-amber-900">
+                        Reporter location was far from the reported spot. Review before confirming.
+                      </p>
+                    )}
                     {report.photos?.[0]?.url&&<img src={report.photos[0].url} alt="Report evidence" className="mt-3 max-h-72 w-full object-contain bg-slate-100 rounded-xl"/>}
                     {typeof report.gps_accuracy_m==='number'&&<p className="mt-2 text-xs text-slate-500">Captured: {report.captured_at?new Date(report.captured_at).toLocaleString(): 'unknown'} • Server: {report.server_received_at?new Date(report.server_received_at).toLocaleString(): 'unknown'}</p>}
                     <div className="mt-4 flex flex-wrap gap-2">
                       {report.status==='pending'&&<button onClick={()=>updateVerificationStatus(report._id,'UNDER_REVIEW')} className="border border-amber-300 bg-amber-50 text-amber-800 rounded-xl px-3 py-2 text-sm">Under Review</button>}
-                      {report.status==='pending'&&<button onClick={()=>updateVerificationStatus(report._id,'CORROBORATED')} className="border border-blue-300 bg-blue-50 text-blue-800 rounded-xl px-3 py-2 text-sm">Corroborated</button>}
                       {report.status==='pending'&&<button onClick={()=>{const reason=window.prompt('Official or administrator verification reason');if(reason?.trim())action(report._id,'verify',reason)}} className="flex gap-2 bg-emerald-600 text-white rounded-xl px-3 py-2 text-sm"><CheckCircle className="h-4 w-4"/>Verify / تأكيد رسمي</button>}
                       {report.status==='pending'&&<button onClick={()=>{const reason=window.prompt('Rejection reason');if(reason!==null)action(report._id,'reject',reason)}} className="flex gap-2 bg-red-600 text-white rounded-xl px-3 py-2 text-sm"><XCircle className="h-4 w-4"/>Reject / رفض</button>}
                       {report.status==='verified'&&<button onClick={()=>{const notes=window.prompt('Resolution notes')||'';action(report._id,'resolve',notes)}} className="flex gap-2 bg-blue-600 text-white rounded-xl px-3 py-2 text-sm"><Trash2 className="h-4 w-4"/>Resolve / حل</button>}
+                      {report.verification_status==='OFFICIALLY_VERIFIED'&&<button onClick={()=>void renewReport(report._id)} className="border border-indigo-300 bg-indigo-50 text-indigo-800 rounded-xl px-3 py-2 text-sm">Renew 12h / تجديد</button>}
+                      {report.verification_status==='OFFICIALLY_VERIFIED'&&<button onClick={()=>{
+                        const points=(report.affected_segment?.coordinates||[]).map(([longitude,latitude]:[number,number])=>[latitude,longitude] as [number,number]);
+                        setAffectedSegment(points);
+                        setDrawingReportId(drawingReportId===report._id?null:report._id);
+                      }} className="border border-red-300 bg-red-50 text-red-800 rounded-xl px-3 py-2 text-sm">Draw affected segment / تحديد المقطع</button>}
                       <button onClick={async()=>{const sourceId=window.prompt('Source report ID to merge into this report');if(!sourceId) return;try{await axios.patch(`${API_BASE_URL}/api/public/staff/road-reports/${report._id}/merge`,{source_report_id:sourceId},config);toast.success('Reports merged');await load();}catch(error:any){toast.error(error.response?.data?.message||'Merge failed');}}} className="border border-slate-300 text-slate-700 rounded-xl px-3 py-2 text-sm">Merge duplicate</button>
                     </div>
+                    {drawingReportId===report._id&&lat&&lng&&(
+                      <div className="mt-4">
+                        <p className="mb-2 text-sm text-slate-600">Click the map to trace the closed or affected road section (at least two points).</p>
+                        <div className="h-72 overflow-hidden rounded-xl border">
+                          <MapContainer center={[lat,lng]} zoom={15} style={{height:'100%',width:'100%'}}>
+                            <TileLayer attribution='&copy; OpenStreetMap contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"/>
+                            <SegmentMapClick onPoint={point=>setAffectedSegment(points=>[...points,point])}/>
+                            <Marker position={[lat,lng]}/>
+                            {affectedSegment.length>1&&<Polyline positions={affectedSegment} pathOptions={{color:'#dc2626',weight:6}}/>}
+                          </MapContainer>
+                        </div>
+                        <div className="mt-2 flex gap-2">
+                          <button type="button" onClick={()=>setAffectedSegment([])} className="rounded-lg border px-3 py-2 text-sm">Clear line</button>
+                          <button type="button" onClick={()=>void saveAffectedSegment(report._id)} disabled={affectedSegment.length<2} className="rounded-lg bg-red-700 px-3 py-2 text-sm font-bold text-white disabled:opacity-50">Save affected segment</button>
+                        </div>
+                      </div>
+                    )}
                   </article>
                 );
               })}

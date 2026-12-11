@@ -8,7 +8,16 @@ const RouteStatus = require('../models/RouteStatus');
 const RoadAuthority = require('../models/RoadAuthority');
 const ExternalDataSource = require('../models/ExternalDataSource');
 const { lookupAddress } = require('../services/reverse-geocode.service');
-const { authenticateToken, requireResponder, requireAdmin, optionalAuth } = require('../middleware/auth');
+const { authenticateToken, requireResponder, requireAdmin } = require('../middleware/auth');
+const {
+  CORROBORATION_DISTANCE_METERS,
+  CORROBORATION_WINDOW_MS,
+  distance: distanceMeters,
+  getDistinctReporterIds,
+  isActiveConfirmedRoadReport,
+  isActiveUnconfirmedRoadReport,
+  routeImpactForCandidates
+} = require('../services/road-hazard.service');
 const staffObjectId = (req) => {
   const value = req.user?._id;
   return value && mongoose.Types.ObjectId.isValid(value) ? value : undefined;
@@ -75,7 +84,8 @@ const toPublicRoute = (route) => {
   return {
     ...record,
     active_incidents: (record.active_incidents || [])
-      .filter((incident) => incident && incident.location)
+      .filter((incident) => incident?.location &&
+        (isActiveConfirmedRoadReport(incident) || isActiveUnconfirmedRoadReport(incident)))
       .map(toPublicRoadReport)
   };
 };
@@ -100,6 +110,9 @@ const roadReportSubmitLimiter = rateLimit({
 router.post('/road-reports', roadReportSubmitLimiter, authenticateToken, async (req, res) => {
   try {
     const body = req.body || {};
+    if (req.user?.role !== 'citizen') {
+      return res.status(403).json({ success: false, message: 'A logged-in citizen account is required to submit a road report.' });
+    }
     const latitude = Number(body.latitude);
     const longitude = Number(body.longitude);
     const locationSource = body.location_source || 'gps';
@@ -188,27 +201,74 @@ router.post('/road-reports', roadReportSubmitLimiter, authenticateToken, async (
     const normalizedDevice = deviceHash
       ? crypto.createHash('sha256').update(deviceHash).digest('hex')
       : crypto.createHash('sha256').update(`${req.ip}|${req.get('user-agent') || ''}`).digest('hex');
-    const accountId = req.user?.individualId || req.user?.citizenId || req.user?.id || body.account_id || '';
-    const similarQuery = {
-      condition: body.condition,
-      status: { $in: ['pending', 'verified', 'in_progress'] },
-      location: {
-        $near: {
-          $geometry: { type: 'Point', coordinates: [longitude, latitude] },
-          $maxDistance: 250
-        }
+    const accountId = String(req.user?.citizenId || req.user?.individualId || req.user?.id || req.user?._id || '');
+    if (!accountId) {
+      return res.status(401).json({ success: false, message: 'A verified citizen account is required.' });
+    }
+    const now = new Date();
+    const reportExpiresAt = new Date(now.getTime() + CORROBORATION_WINDOW_MS);
+    const locationQuery = {
+      $near: {
+        $geometry: { type: 'Point', coordinates: [longitude, latitude] },
+        $maxDistance: CORROBORATION_DISTANCE_METERS
       }
     };
-    const similar = await RoadReport.findOne(similarQuery).sort({ createdAt: -1 });
-    const duplicateOf = similar ? (similar.duplicate_group_id || similar._id) : null;
-    if (similar && (similar.submitted_device_hash === normalizedDevice ||
-        (accountId && similar.submitted_account_id === accountId))) {
+    const sameReporterReport = await RoadReport.findOne({
+      submitted_account_id: accountId,
+      status: { $in: ['pending', 'verified', 'in_progress'] },
+      resolved_at: { $exists: false },
+      expires_at: { $gt: now },
+      location: locationQuery
+    }).select('_id').lean();
+    if (sameReporterReport) {
       return res.status(409).json({
         success: false,
         code: 'DUPLICATE_SUBMISSION',
-        message: 'A report for this issue was already submitted from this account or device nearby.',
-        report_id: similar._id
+        message: 'This account already has an active road report within 100 metres.',
+        report_id: sameReporterReport._id
       });
+    }
+
+    const nearbyReports = await RoadReport.find({
+      status: 'pending',
+      verification_status: { $in: ['UNVERIFIED', 'CORROBORATED'] },
+      resolved_at: { $exists: false },
+      createdAt: { $gte: new Date(now.getTime() - CORROBORATION_WINDOW_MS) },
+      expires_at: { $gt: now },
+      location: locationQuery
+    }).select('+submitted_account_id duplicate_group_id createdAt expires_at confirmations').limit(50);
+    const reporterIds = getDistinctReporterIds([
+      ...nearbyReports,
+      {
+        submitted_account_id: accountId,
+        status: 'pending',
+        verification_status: 'UNVERIFIED',
+        createdAt: now,
+        expires_at: reportExpiresAt
+      }
+    ], now.getTime());
+    const corroborated = reporterIds.size >= 2;
+    const duplicateOf = nearbyReports.length
+      ? (nearbyReports[0].duplicate_group_id || nearbyReports[0]._id)
+      : null;
+
+    const reporterPosition = body.reporter_position;
+    let reporterDistance = null;
+    const reviewFlags = [];
+    if (reporterPosition &&
+        Number.isFinite(Number(reporterPosition.latitude)) &&
+        Number.isFinite(Number(reporterPosition.longitude)) &&
+        Number(reporterPosition.latitude) >= -90 && Number(reporterPosition.latitude) <= 90 &&
+        Number(reporterPosition.longitude) >= -180 && Number(reporterPosition.longitude) <= 180) {
+      reporterDistance = Math.round(distanceMeters(
+        [longitude, latitude],
+        [Number(reporterPosition.longitude), Number(reporterPosition.latitude)]
+      ));
+      const reporterAccuracy = Number(reporterPosition.accuracy);
+      const farThreshold = Math.max(100, Number.isFinite(reporterAccuracy) && reporterAccuracy > 0
+        ? Math.min(1000, reporterAccuracy * 2)
+        : 100);
+      if (reporterDistance > farThreshold) reviewFlags.push('REPORTER_FAR_FROM_REPORTED_SPOT');
     }
 
     const trustReasons = [];
@@ -220,9 +280,11 @@ router.post('/road-reports', roadReportSubmitLimiter, authenticateToken, async (
     }
     if (body.photo) trustReasons.push('A live-camera photo was supplied; authenticity still requires review');
     else trustReasons.push('No live-camera photo was supplied');
-    if (similar) trustReasons.push('A similar nearby report is already under review');
-    else trustReasons.push('No similar nearby report was found');
-    if (!similar) trustReasons.push('Single reports remain pending until independent review');
+    if (corroborated) trustReasons.push('Two distinct citizen accounts reported this hazard within 100 metres and two hours; staff confirmation is still required');
+    else trustReasons.push('Single reports remain pending and are visible to staff only');
+    if (reviewFlags.includes('REPORTER_FAR_FROM_REPORTED_SPOT')) {
+      trustReasons.push(`Reporter was approximately ${reporterDistance} metres from the reported spot`);
+    }
 
     const roadReport = new RoadReport({
       reporter_name: body.reporter_name || undefined,
@@ -256,6 +318,8 @@ router.post('/road-reports', roadReportSubmitLimiter, authenticateToken, async (
       },
       trust_level: locationSource === 'gps' && gpsAccuracy <= 30 && body.photo ? 'medium' : 'low',
       trust_reasons: trustReasons,
+      review_flags: reviewFlags,
+      reporter_distance_m: reporterDistance ?? undefined,
       duplicate_group_id: duplicateOf,
       submitted_device_hash: normalizedDevice,
       submitted_account_id: accountId || undefined,
@@ -270,12 +334,14 @@ router.post('/road-reports', roadReportSubmitLimiter, authenticateToken, async (
       user_agent: req.get('user-agent'),
       priority: body.severity === 'critical' ? 'urgent' : body.severity === 'high' ? 'high' : 'medium',
       status: 'pending',
-      verification_status: 'UNVERIFIED',
+      verification_status: corroborated ? 'CORROBORATED' : 'UNVERIFIED',
       verification_history: [{
-        status: 'UNVERIFIED',
-        changed_at: new Date(),
+        status: corroborated ? 'CORROBORATED' : 'UNVERIFIED',
+        changed_at: now,
         changed_by_name: 'System',
-        reason: 'Community report submitted'
+        reason: corroborated
+          ? 'Independent citizen reports matched within 100 metres and two hours; staff confirmation is still required'
+          : 'Community report submitted; visible to staff only'
       }],
       source: {
         name: 'Najda community report',
@@ -289,7 +355,7 @@ router.post('/road-reports', roadReportSubmitLimiter, authenticateToken, async (
         affected_section: body.affected_section || '',
         affected_extent: ['partial', 'complete'].includes(body.affected_extent) ? body.affected_extent : 'unknown'
       },
-      expires_at: body.expires_at ? new Date(body.expires_at) : new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+      expires_at: reportExpiresAt,
       audit_log: [{
         action: 'ROAD_REPORT_SUBMITTED',
         actor_name: req.user?.name || 'Registered citizen',
@@ -303,10 +369,32 @@ router.post('/road-reports', roadReportSubmitLimiter, authenticateToken, async (
       roadReport.duplicate_group_id = roadReport._id;
       await roadReport.save();
     }
+    if (corroborated) {
+      await RoadReport.updateMany({
+        _id: { $in: nearbyReports.map((report) => report._id) },
+        status: 'pending',
+        verification_status: { $in: ['UNVERIFIED', 'CORROBORATED'] }
+      }, {
+        $set: { verification_status: 'CORROBORATED' },
+        $addToSet: {
+          trust_reasons: 'Two distinct citizen accounts reported this hazard within 100 metres and two hours; staff confirmation is still required'
+        },
+        $push: {
+          verification_history: {
+            status: 'CORROBORATED',
+            changed_at: now,
+            changed_by_name: 'System',
+            reason: 'Independent citizen reports matched within 100 metres and two hours; staff confirmation is still required'
+          }
+        }
+      });
+    }
 
     res.status(201).json({
       success: true,
-      message: 'Report submitted as Pending. It will not be presented as confirmed until staff review.',
+      message: corroborated
+        ? 'Two independent reports were received. This remains an unconfirmed warning until staff review.'
+        : 'Report submitted as Pending and visible to staff only.',
       data: toPublicRoadReport(roadReport),
       trust_level: roadReport.trust_level,
       trust_reasons: roadReport.trust_reasons,
@@ -341,7 +429,12 @@ router.get('/road-reports', async (req, res) => {
       radius = 10000 // 10km default
     } = req.query;
 
-    let query = {};
+    let query = {
+      status: { $in: ['pending', 'verified', 'in_progress'] },
+      verification_status: { $in: ['CORROBORATED', 'OFFICIALLY_VERIFIED'] },
+      resolved_at: { $exists: false },
+      $or: [{ expires_at: { $exists: false } }, { expires_at: { $gt: new Date() } }]
+    };
 
     // Build query filters
     if (district) {
@@ -356,8 +449,6 @@ router.get('/road-reports', async (req, res) => {
     if (status) {
       query.status = { $in: status.split(',') };
     }
-    query.status = { $nin: ['rejected', 'dismissed'] };
-
     let roadReports;
 
     // If location provided, search nearby
@@ -375,9 +466,7 @@ router.get('/road-reports', async (req, res) => {
     }
     const now = Date.now();
     roadReports = roadReports.filter((report) => {
-      if (report.expires_at && new Date(report.expires_at).getTime() < now) return false;
-      if (report.resolved_at) return false;
-      return ['pending', 'verified', 'in_progress'].includes(report.status);
+      return isActiveConfirmedRoadReport(report, now) || isActiveUnconfirmedRoadReport(report, now);
     });
 
     // Debug logging
@@ -443,11 +532,8 @@ router.get('/road-reports/:id', async (req, res) => {
         message: 'Road report not found'
       });
     }
-    if (['rejected','dismissed'].includes(roadReport.status)) {
+    if (!isActiveConfirmedRoadReport(roadReport) && !isActiveUnconfirmedRoadReport(roadReport)) {
       return res.status(404).json({ success: false, message: 'Road report not publicly available.' });
-    }
-    if (roadReport.expires_at && roadReport.expires_at < new Date()) {
-      return res.status(404).json({ success: false, message: 'Road report has expired.' });
     }
 
     // Increment views
@@ -479,6 +565,7 @@ router.get('/road-reports/district/:district', async (req, res) => {
     const roadReports = await RoadReport.find({
       district: req.params.district,
       status: { $in: ['pending','verified','in_progress'] },
+      verification_status: { $in: ['CORROBORATED','OFFICIALLY_VERIFIED'] },
       resolved_at: { $exists: false },
       $or: [
         { expires_at: { $exists: false } },
@@ -487,11 +574,14 @@ router.get('/road-reports/district/:district', async (req, res) => {
     })
       .select(PUBLIC_ROAD_REPORT_FIELDS);
 
+    const activeReports = roadReports.filter((report) =>
+      isActiveConfirmedRoadReport(report) || isActiveUnconfirmedRoadReport(report)
+    );
     res.json({
       success: true,
-      count: roadReports.length,
+      count: activeReports.length,
       district: req.params.district,
-      data: roadReports.map(toPublicRoadReport)
+      data: activeReports.map(toPublicRoadReport)
     });
 
   } catch (error) {
@@ -504,43 +594,63 @@ router.get('/road-reports/district/:district', async (req, res) => {
   }
 });
 
-// Citizen independent confirmation
-router.post('/road-reports/:id/confirm', optionalAuth, async (req, res) => {
+// A nearby signed-in citizen may corroborate a recent unconfirmed report.
+router.post('/road-reports/:id/confirm', authenticateToken, async (req, res) => {
   try {
-    const deviceHash = String(req.body.device_hash || req.get('x-device-id') || '').trim();
-    if (!deviceHash) return res.status(400).json({ success: false, message: 'A device identifier is required.' });
-    const normalizedDevice = crypto.createHash('sha256').update(deviceHash).digest('hex');
-    const accountId = req.user?.individualId || req.body.account_id || '';
-    const report = await RoadReport.findById(req.params.id);
-    if (!report) return res.status(404).json({ success: false, message: 'Report not found.' });
-    if (report.status !== 'pending' && report.status !== 'verified') {
-      return res.status(409).json({ success: false, message: 'This report is no longer active.' });
+    if (req.user?.role !== 'citizen') {
+      return res.status(403).json({ success: false, message: 'A logged-in citizen account is required to corroborate a road report.' });
     }
-    if (report.submitted_device_hash === normalizedDevice ||
-        (accountId && report.submitted_account_id === accountId)) {
+    const accountId = String(req.user?.citizenId || req.user?.individualId || req.user?.id || req.user?._id || '');
+    const latitude = Number(req.body?.latitude);
+    const longitude = Number(req.body?.longitude);
+    if (!accountId || !Number.isFinite(latitude) || !Number.isFinite(longitude) ||
+        latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
+      return res.status(400).json({ success: false, message: 'A signed-in account and valid current location are required.' });
+    }
+    const report = await RoadReport.findById(req.params.id).select('+submitted_account_id +confirmations');
+    if (!report) return res.status(404).json({ success: false, message: 'Report not found.' });
+    const now = new Date();
+    if (report.status !== 'pending' ||
+        !['UNVERIFIED', 'CORROBORATED'].includes(report.verification_status) ||
+        report.resolved_at ||
+        new Date(report.expires_at || 0).getTime() <= now.getTime() ||
+        new Date(report.createdAt).getTime() < now.getTime() - CORROBORATION_WINDOW_MS) {
+      return res.status(409).json({ success: false, message: 'This report is no longer eligible for corroboration.' });
+    }
+    const distanceFromReport = distanceMeters(
+      report.location.coordinates,
+      [longitude, latitude]
+    );
+    if (distanceFromReport > CORROBORATION_DISTANCE_METERS) {
+      return res.status(400).json({ success: false, message: 'You must be within 100 metres of the reported spot to corroborate it.' });
+    }
+    if (report.submitted_account_id === accountId) {
       return res.status(403).json({ success: false, message: 'The submitting citizen cannot confirm their own report.' });
     }
-    const already = report.confirmations.some((item) =>
-      item.device_hash === normalizedDevice || (accountId && item.account_id === accountId)
-    );
-    if (already) return res.status(409).json({ success: false, message: 'This account or device already confirmed this report.' });
+    const already = report.confirmations.some((item) => item.account_id === accountId);
+    if (already) return res.status(409).json({ success: false, message: 'This account already corroborated this report.' });
 
     report.confirmations.push({
-      device_hash: normalizedDevice,
-      account_id: accountId || undefined
+      account_id: accountId,
+      confirmed_at: now
     });
-    if (report.confirmations.length >= 3) report.trust_level = 'high';
-    else if (report.confirmations.length >= 1) report.trust_level = 'medium';
+    const reporters = new Set([
+      String(report.submitted_account_id || ''),
+      ...report.confirmations.map((item) => String(item.account_id || ''))
+    ].filter(Boolean));
+    if (reporters.size >= 2) report.verification_status = 'CORROBORATED';
     report.trust_reasons = [...new Set([...(report.trust_reasons || []),
-      `${report.confirmations.length} independent confirmation(s) received`
+      'Two distinct citizen accounts reported this hazard within 100 metres; staff confirmation is still required'
     ])];
     await report.save();
     res.json({
       success: true,
       confirmation_count: report.confirmations.length,
-      trust_level: report.trust_level
+      verification_status: report.verification_status,
+      warning_only: report.verification_status === 'CORROBORATED'
     });
   } catch (error) {
+    console.error('Failed to corroborate road report:', error);
     res.status(500).json({ success: false, message: 'Failed to confirm report.' });
   }
 });
@@ -572,6 +682,7 @@ router.patch('/staff/road-reports/:id/verify', authenticateToken, requireRespond
       return res.status(400).json({ success: false, message: 'A verification reason is required.' });
     }
     report.status = 'verified';
+    report.expires_at = new Date(Date.now() + 12 * 60 * 60 * 1000);
     report.source = {
       ...(report.source?.toObject ? report.source.toObject() : report.source),
       name: req.user?.name ? `Najda administrator verification by ${req.user.name}` : 'Najda administrator verification',
@@ -653,65 +764,50 @@ router.patch('/staff/road-reports/:id/merge', authenticateToken, requireResponde
 // ROUTE STATUS ENDPOINTS
 // ========================================
 
-const haversineKm = (a, b) => {
-  const toRad = (value) => value * Math.PI / 180;
-  const dLat = toRad(b[1] - a[1]);
-  const dLon = toRad(b[0] - a[0]);
-  const lat1 = toRad(a[1]);
-  const lat2 = toRad(b[1]);
-  const value = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
-  return 6371 * 2 * Math.atan2(Math.sqrt(value), Math.sqrt(1 - value));
-};
-
-const pointToSegmentDistanceKm = (point, segmentStart, segmentEnd) => {
-  const lat = (point[1] + segmentStart[1] + segmentEnd[1]) / 3 * Math.PI / 180;
-  const cosLat = Math.cos(lat);
-  const toKm = ([lon, latValue]) => [lon * 111.32 * cosLat, latValue * 110.574];
-  const p = toKm(point);
-  const a = toKm(segmentStart);
-  const b = toKm(segmentEnd);
-  const dx = b[0] - a[0];
-  const dy = b[1] - a[1];
-  if (dx === 0 && dy === 0) return Math.hypot(p[0] - a[0], p[1] - a[1]);
-  const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy)));
-  return Math.hypot(p[0] - (a[0] + t * dx), p[1] - (a[1] + t * dy));
-};
-
 router.post('/route-impact', async (req, res) => {
   try {
-    const route = Array.isArray(req.body.route) ? req.body.route : [];
-    if (route.length < 2) return res.status(400).json({ success: false, message: 'A route geometry is required.' });
+    const candidates = Array.isArray(req.body.routes) ? req.body.routes : [req.body.route];
+    if (candidates.length === 0 || candidates.length > 10 || candidates.some((route) =>
+      !Array.isArray(route) || route.length < 2 || route.length > 10000 ||
+      route.some((point) => !Array.isArray(point) || point.length !== 2 ||
+        !Number.isFinite(point[0]) || !Number.isFinite(point[1]) ||
+        point[0] < -180 || point[0] > 180 || point[1] < -90 || point[1] > 90)
+    )) {
+      return res.status(400).json({ success: false, message: 'Valid route geometries are required.' });
+    }
     const now = new Date();
     const reports = await RoadReport.find({
-      status: { $in: ['pending', 'verified', 'in_progress'] },
+      $and: [
+        {
+          $or: [
+            {
+              status: { $in: ['verified', 'in_progress'] },
+              verification_status: 'OFFICIALLY_VERIFIED'
+            },
+            {
+              status: 'pending',
+              verification_status: 'CORROBORATED',
+              createdAt: { $gte: new Date(now.getTime() - CORROBORATION_WINDOW_MS) }
+            }
+          ]
+        },
+        { $or: [{ expires_at: { $exists: false } }, { expires_at: { $gt: now } }] }
+      ],
       resolved_at: { $exists: false },
-      $or: [{ expires_at: { $exists: false } }, { expires_at: { $gt: now } }]
     }).select(PUBLIC_ROAD_REPORT_FIELDS).lean();
-
-    const impacted = [];
-    for (const report of reports) {
-      const coordinates = report.location?.coordinates;
-      if (!coordinates || coordinates.length !== 2) continue;
-      let minKm = Infinity;
-      for (let i = 1; i < route.length; i++) {
-        const point = [coordinates[0], coordinates[1]];
-        const segmentStart = route[i - 1];
-        const segmentEnd = route[i];
-        if (!Array.isArray(segmentStart) || !Array.isArray(segmentEnd)) continue;
-        minKm = Math.min(minKm, pointToSegmentDistanceKm(point, segmentStart, segmentEnd));
-      }
-      if (minKm <= 0.35) {
-        const publicReport = toPublicRoadReport(report);
-        impacted.push({ ...publicReport, estimated_route_distance_km: Math.round(minKm * 1000) / 1000 });
-      }
-    }
+    const analysis = routeImpactForCandidates(candidates, reports, now.getTime());
+    const selectedRoute = analysis.routes.find((route) =>
+      route.route_index === analysis.selected_route_index
+    );
     res.json({
       success: true,
-      count: impacted.length,
-      data: impacted,
-      disclaimer: 'A route warning indicates proximity only; confirm current conditions before travel.'
+      count: selectedRoute?.confirmed_hazards.length || 0,
+      data: selectedRoute?.confirmed_hazards || [],
+      ...analysis,
+      disclaimer: 'Only staff-confirmed, unexpired road reports within 30 metres affect a route.'
     });
   } catch (error) {
+    console.error('Failed to assess route impact:', error);
     res.status(500).json({ success: false, message: 'Failed to assess route impact.' });
   }
 });
@@ -782,7 +878,7 @@ router.get('/route-status', async (req, res) => {
     // Explicit review-state transitions for transparent verification
     router.patch('/staff/road-reports/:id/status', authenticateToken, requireResponder, async (req, res) => {
       try {
-        const allowed = ['UNDER_REVIEW', 'CORROBORATED', 'OFFICIALLY_VERIFIED', 'RESOLVED', 'REJECTED', 'EXPIRED'];
+        const allowed = ['UNDER_REVIEW', 'OFFICIALLY_VERIFIED', 'RESOLVED', 'REJECTED', 'EXPIRED'];
         const status = String(req.body.status || '').toUpperCase();
         const reason = String(req.body.reason || '').trim();
         if (!allowed.includes(status)) return res.status(400).json({ success: false, message: 'Invalid verification status.' });
@@ -791,18 +887,67 @@ router.get('/route-status', async (req, res) => {
         if (!report) return res.status(404).json({ success: false, message: 'Report not found.' });
         recordVerificationChange(req, report, status, reason);
         if (status === 'UNDER_REVIEW') report.status = 'pending';
-        if (status === 'CORROBORATED') report.status = 'in_progress';
-        if (status === 'OFFICIALLY_VERIFIED') report.status = 'verified';
+        if (status === 'OFFICIALLY_VERIFIED') {
+          report.status = 'verified';
+          report.expires_at = new Date(Date.now() + 12 * 60 * 60 * 1000);
+        }
         if (status === 'RESOLVED') {
           report.status = 'resolved';
           report.resolved_at = new Date();
         }
         if (status === 'REJECTED') report.status = 'rejected';
-        if (status === 'EXPIRED') report.status = 'resolved';
+        if (status === 'EXPIRED') {
+          report.status = 'resolved';
+          report.expires_at = new Date();
+        }
         await report.save();
         res.json({ success: true, data: toPublicRoadReport(report) });
       } catch (error) {
         res.status(500).json({ success: false, message: 'Failed to update verification status.' });
+      }
+    });
+
+    router.patch('/staff/road-reports/:id/renew', authenticateToken, requireResponder, async (req, res) => {
+      try {
+        const reason = String(req.body.reason || '').trim();
+        if (!reason) return res.status(400).json({ success: false, message: 'A renewal reason is required.' });
+        const report = await RoadReport.findById(req.params.id);
+        if (!report) return res.status(404).json({ success: false, message: 'Report not found.' });
+        if (report.verification_status !== 'OFFICIALLY_VERIFIED' ||
+            !['verified', 'in_progress'].includes(report.status) || report.resolved_at) {
+          return res.status(409).json({ success: false, message: 'Only active staff-confirmed reports can be renewed.' });
+        }
+        report.expires_at = new Date(Date.now() + 12 * 60 * 60 * 1000);
+        recordVerificationChange(req, report, 'OFFICIALLY_VERIFIED', `Renewed: ${reason}`);
+        await report.save();
+        res.json({ success: true, data: toPublicRoadReport(report) });
+      } catch (error) {
+        console.error('Failed to renew confirmed road report:', error);
+        res.status(500).json({ success: false, message: 'Failed to renew report.' });
+      }
+    });
+
+    router.patch('/staff/road-reports/:id/affected-segment', authenticateToken, requireResponder, async (req, res) => {
+      try {
+        const coordinates = req.body?.coordinates;
+        if (!Array.isArray(coordinates) || coordinates.length < 2 ||
+            coordinates.some((point) => !Array.isArray(point) || point.length !== 2 ||
+              !Number.isFinite(point[0]) || !Number.isFinite(point[1]) ||
+              point[0] < -180 || point[0] > 180 || point[1] < -90 || point[1] > 90)) {
+          return res.status(400).json({ success: false, message: 'Affected segment needs at least two valid [longitude, latitude] points.' });
+        }
+        const report = await RoadReport.findById(req.params.id);
+        if (!report) return res.status(404).json({ success: false, message: 'Report not found.' });
+        report.affected_segment = {
+          ...(report.affected_segment?.toObject ? report.affected_segment.toObject() : report.affected_segment),
+          coordinates
+        };
+        recordVerificationChange(req, report, report.verification_status, 'Staff updated the affected road segment.');
+        await report.save();
+        res.json({ success: true, data: toPublicRoadReport(report) });
+      } catch (error) {
+        console.error('Failed to save affected road segment:', error);
+        res.status(500).json({ success: false, message: 'Failed to save affected road segment.' });
       }
     });
 

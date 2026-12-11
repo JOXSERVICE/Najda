@@ -3,8 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import toast from 'react-hot-toast';
 import { ArrowLeft, AlertTriangle, MapPin, X, Globe2, RefreshCw, Navigation, Search } from 'lucide-react';
-import * as turf from '@turf/turf';
-import { MapContainer, TileLayer, Marker, Polyline, Circle, Popup, useMapEvents, useMap } from 'react-leaflet';
+import { MapContainer, TileLayer, Marker, Polyline, Popup, useMapEvents, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import { formatReverseGeocodeName, reverseGeocodeCoordinates, searchPlaces } from '../services/geocodingService';
 import SharedLocationPicker, { SelectedLocation } from './SharedLocationPicker';
@@ -36,8 +35,9 @@ interface RouteSegment {
   geometry: [number, number][];
   distance: number;
   duration: number;
-  steps: any[];
-  alternatives?: {geometry:[number,number][];distance:number;duration:number}[];
+  steps?: any[];
+  candidateIndex: number;
+  alternatives?: {geometry:[number,number][];distance:number;duration:number;candidateIndex:number}[];
 }
 
 interface DangerZone {
@@ -46,11 +46,12 @@ interface DangerZone {
   severity: 'low' | 'medium' | 'high' | 'critical';
   condition: string;
   location: [number, number];
-  radius: number;
+  routePoint: [number, number];
+  affectedSegment?: [number, number][];
   description: string;
   road_name?: string;
   district?: string;
-  status: 'verified' | 'in_progress';
+  status: 'pending' | 'verified' | 'in_progress';
   updatedAt?: string;
   createdAt?: string;
   duplicateGroupId?: string;
@@ -60,15 +61,41 @@ interface DangerZone {
 }
 
 interface SafetyAnalysis {
-  isSafe: boolean;
-  riskLevel: 'insufficient_data' | 'low' | 'moderate' | 'high' | 'critical';
-  dangerZones: DangerZone[];
-  intersections: {
-    zone: DangerZone;
-    distanceKm: number;
-  }[];
-  totalDistance: number;
-  estimatedDuration: number;
+  confirmedHazards: DangerZone[];
+  unconfirmedWarnings: DangerZone[];
+  noHazardousAlternative: boolean;
+}
+
+interface RouteImpactReport {
+  _id: string;
+  location: { coordinates: [number, number] };
+  route_point: [number, number];
+  hazard_point: [number, number];
+  route_distance_m: number;
+  affected_segment?: { coordinates?: [number, number][] };
+  condition: string;
+  severity: DangerZone['severity'];
+  description: string;
+  road_name?: string;
+  district?: string;
+  status: DangerZone['status'];
+  updatedAt?: string;
+  createdAt?: string;
+  duplicate_group_id?: string;
+  verification_status?: string;
+  source?: { name?: string; type?: string };
+}
+
+interface RouteCandidateImpact {
+  route_index: number;
+  confirmed_hazards: RouteImpactReport[];
+  unconfirmed_warnings: RouteImpactReport[];
+}
+
+interface RouteImpactResponse {
+  routes: RouteCandidateImpact[];
+  selected_route_index: number | null;
+  no_hazardous_alternative: boolean;
 }
 
 const createPointIcon = (kind: 'origin' | 'destination') =>
@@ -121,12 +148,12 @@ const EnhancedSafeRoutesPage: React.FC = () => {
   const [searchingTo, setSearchingTo] = useState(false);
   const [route, setRoute] = useState<RouteSegment | null>(null);
   const [safetyAnalysis, setSafetyAnalysis] = useState<SafetyAnalysis | null>(null);
+  const [routeImpact, setRouteImpact] = useState<RouteImpactResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [loadingLocation, setLoadingLocation] = useState(false);
   const [language,setLanguage]=useState<'ar'|'en'>((localStorage.getItem('najda-language') as 'ar'|'en')||'ar');
   const [locationError,setLocationError]=useState('');
   const [hazardLastUpdated,setHazardLastUpdated]=useState<string|null>(null);
-  const [hazardDataAvailable,setHazardDataAvailable]=useState<boolean|null>(null);
   const [lastRefreshed,setLastRefreshed]=useState<string|null>(null);
   const [dangerZones,setDangerZones]=useState<DangerZone[]>([]);
   const [selectionMode,setSelectionMode]=useState<'destination'|null>(null);
@@ -136,6 +163,7 @@ const EnhancedSafeRoutesPage: React.FC = () => {
   
   const toInputRef = useRef<HTMLInputElement>(null);
   const locationRequestRef = useRef(0);
+  const routeRequestRef = useRef(0);
 
   useEffect(()=>{
     localStorage.setItem('najda-language',language);
@@ -177,8 +205,7 @@ const EnhancedSafeRoutesPage: React.FC = () => {
     setShowToSuggestions(false);
     setToSuggestions([]);
     setLocationError('');
-    setRoute(null);
-    setSafetyAnalysis(null);
+    clearRouteResults();
   };
 
   const setMapPoint = async (coords: [number, number]) => {
@@ -187,8 +214,7 @@ const EnhancedSafeRoutesPage: React.FC = () => {
     setToLocation(ar ? 'الموقع المحدد على الخريطة' : 'Location selected on the map');
     setSelectionMode(null);
 
-    setRoute(null);
-    setSafetyAnalysis(null);
+    clearRouteResults();
     setLocationError('');
     setLoadingLocation(true);
     const [lat, lng] = coords;
@@ -236,11 +262,13 @@ const EnhancedSafeRoutesPage: React.FC = () => {
         geometry,
         distance: route.distance / 1000, // Convert to km
         duration: route.duration / 60, // Convert to minutes
+        candidateIndex: 0,
         steps: route.legs[0].steps,
-        alternatives: data.routes.slice(1).map((alternative:any)=>({
+        alternatives: data.routes.slice(1).map((alternative:any,index:number)=>({
           geometry: alternative.geometry.coordinates.map((coord:number[])=>[coord[1],coord[0]] as [number,number]),
           distance: alternative.distance/1000,
-          duration: alternative.duration/60
+          duration: alternative.duration/60,
+          candidateIndex: index + 1
         }))
       };
     } catch (error) {
@@ -249,222 +277,167 @@ const EnhancedSafeRoutesPage: React.FC = () => {
     }
   };
 
-  // Fetch danger zones from backend
-  const fetchDangerZones = async (): Promise<DangerZone[]> => {
-    const dangerZones: DangerZone[] = [];
-    try {
-      const roadReportsRes = await axios.get(`${API_BASE_URL}/api/public/road-reports`,{
-        params:{limit:1000}
-      });
-      const roadReports = Array.isArray(roadReportsRes.data?.data) ? roadReportsRes.data.data : 
-                         Array.isArray(roadReportsRes.data) ? roadReportsRes.data : [];
-      let latest: string | null = null;
-      
-      roadReports.forEach((report: any) => {
-        if (!report.location?.coordinates) return;
-        
-        const [lon, lat] = report.location.coordinates;
-        
-        // Determine radius based on condition
-        let radius = 1; // Default 1km
-        if (report.condition === 'blocked') radius = 2;
-        if (report.condition === 'flooded') radius = 3;
-        if (report.condition === 'landslide') radius = 2.5;
-        
-        dangerZones.push({
-          id: report._id,
-          type: 'road_report',
-          severity: report.severity || 'medium',
-          condition: report.condition,
-          location: [lat, lon],
-          radius,
-          description: report.description || 'Road hazard reported',
-          road_name: report.road_name,
-          district: report.district,
-          status: report.status,
-          updatedAt: report.updatedAt,
-          createdAt: report.createdAt,
-          duplicateGroupId: report.duplicate_group_id,
-          verificationStatus: report.verification_status,
-          sourceName: report.source?.name,
-          sourceType: report.source?.type
-        });
-        const updateTime=report.updatedAt||report.createdAt;
-        if(updateTime&&(!latest||new Date(updateTime)>new Date(latest))) latest=updateTime;
-      });
-      setDangerZones(dangerZones);
-      setHazardLastUpdated(latest);
-      setLastRefreshed(new Date().toISOString());
-      setHazardDataAvailable(true);
-    } catch (error) {
-      console.error('Error fetching danger zones:', error);
-      setHazardDataAvailable(false);
-      setLastRefreshed(null);
-      throw error;
+  const clearRouteResults = (invalidatePending = true) => {
+    if (invalidatePending) {
+      routeRequestRef.current += 1;
+      setLoading(false);
     }
-    
-    return dangerZones;
+    setRoute(null);
+    setSafetyAnalysis(null);
+    setRouteImpact(null);
+    setDangerZones([]);
+    setHazardLastUpdated(null);
+    setLastRefreshed(null);
   };
 
-  // Analyze route safety using Turf.js
-  const analyzeRouteSafety = (routeGeometry: [number, number][], dangerZones: DangerZone[]): SafetyAnalysis => {
-    // Create a LineString from route geometry
-    const routeLine = turf.lineString(routeGeometry.map(coord => [coord[1], coord[0]]));
-    
-    const intersections: { zone: DangerZone; distanceKm: number }[] = [];
-    let highestRisk: 'insufficient_data' | 'low' | 'moderate' | 'high' | 'critical' = 'low';
-    const countedGroups = new Set<string>();
-    
-    dangerZones.forEach(zone => {
-      const groupKey=zone.duplicateGroupId||zone.id;
-      if(countedGroups.has(groupKey)) return;
-      // Create a circle around the danger zone
-      const zoneCircle = turf.circle([zone.location[1], zone.location[0]], zone.radius, {
-        steps: 64,
-        units: 'kilometers'
-      });
-      
-      // Check if route intersects with danger zone
-      try {
-        const intersects = turf.booleanIntersects(routeLine, zoneCircle);
-        
-        if (intersects) {
-          countedGroups.add(groupKey);
-          // Calculate closest point on route to danger zone
-          const zonePoint = turf.point([zone.location[1], zone.location[0]]);
-          const nearestPoint = turf.nearestPointOnLine(routeLine, zonePoint);
-          const distance = turf.distance(zonePoint, nearestPoint, { units: 'kilometers' });
-          
-          intersections.push({ zone, distanceKm: distance });
-          
-          // Update risk level
-          if (zone.severity === 'critical' || zone.condition === 'blocked') {
-            highestRisk = 'critical';
-          } else if (zone.severity === 'high' && highestRisk !== 'critical') {
-            highestRisk = 'high';
-          } else if (zone.severity === 'medium' && highestRisk !== 'critical' && highestRisk !== 'high') {
-            highestRisk = 'moderate';
-          } else if (zone.severity === 'low' && highestRisk === 'low') {
-            highestRisk = 'low';
-          }
-        }
-      } catch (error) {
-        console.error('Error checking intersection:', error);
-      }
+  const toDangerZone = (report: RouteImpactReport): DangerZone => ({
+    id: report._id,
+    type: 'road_report',
+    severity: report.severity || 'medium',
+    condition: report.condition,
+    location: [report.location.coordinates[1], report.location.coordinates[0]],
+    routePoint: [report.route_point[1], report.route_point[0]],
+    affectedSegment: report.affected_segment?.coordinates?.map(([longitude, latitude]) => [latitude, longitude] as [number, number]),
+    description: report.description || (ar ? 'بلاغ عن خطر طريق' : 'Road hazard report'),
+    road_name: report.road_name,
+    district: report.district,
+    status: report.status,
+    updatedAt: report.updatedAt,
+    createdAt: report.createdAt,
+    duplicateGroupId: report.duplicate_group_id,
+    verificationStatus: report.verification_status,
+    sourceName: report.source?.name,
+    sourceType: report.source?.type
+  });
+
+  const applyRouteImpact = (impact: RouteImpactResponse, selectedIndex: number) => {
+    const selected = impact.routes.find((candidate) => candidate.route_index === selectedIndex);
+    if (!selected) throw new Error('The route impact service returned no assessment for the selected route.');
+    const confirmedHazards = selected.confirmed_hazards.map(toDangerZone);
+    const unconfirmedWarnings = selected.unconfirmed_warnings.map(toDangerZone);
+    setRouteImpact(impact);
+    setSafetyAnalysis({
+      confirmedHazards,
+      unconfirmedWarnings,
+      noHazardousAlternative: impact.no_hazardous_alternative
     });
-    
-    // Sort intersections by distance (closest first)
-    intersections.sort((a, b) => a.distanceKm - b.distanceKm);
-    
-    return {
-      isSafe: intersections.length === 0,
-      riskLevel: highestRisk,
-      dangerZones,
-      intersections,
-      totalDistance: turf.length(routeLine, { units: 'kilometers' }),
-      estimatedDuration: 0 // Will be set from OSRM
-    };
+    setDangerZones([...confirmedHazards, ...unconfirmedWarnings]);
+    const timestamps = [...confirmedHazards, ...unconfirmedWarnings]
+      .map((zone) => zone.updatedAt || zone.createdAt)
+      .filter((timestamp): timestamp is string => Boolean(timestamp));
+    setHazardLastUpdated(timestamps.sort((a, b) => new Date(b).getTime() - new Date(a).getTime())[0] || null);
+    setLastRefreshed(new Date().toISOString());
   };
 
   // Main route check function
   const handleCheckRoute = async () => {
     if (!fromCoords || !toCoords) {
-      toast.error('Please select both locations');
+      toast.error(ar ? 'حدد نقطتي البداية والوجهة أولًا.' : 'Select both the start and destination first.');
       return;
     }
-    
-    const distanceBetweenLocations = turf.distance(
-      turf.point([fromCoords[1], fromCoords[0]]),
-      turf.point([toCoords[1], toCoords[0]]),
-      { units: 'kilometers' }
-    );
-    if (distanceBetweenLocations < 0.05) {
+
+    const toRadians = (degrees: number) => degrees * Math.PI / 180;
+    const latitudeDelta = toRadians(toCoords[0] - fromCoords[0]);
+    const longitudeDelta = toRadians(toCoords[1] - fromCoords[1]);
+    const haversine = Math.sin(latitudeDelta / 2) ** 2 +
+      Math.cos(toRadians(fromCoords[0])) * Math.cos(toRadians(toCoords[0])) *
+      Math.sin(longitudeDelta / 2) ** 2;
+    if (6371008.8 * 2 * Math.atan2(Math.sqrt(haversine), Math.sqrt(1 - haversine)) < 50) {
       toast.error(ar
         ? 'نقطتا البداية والنهاية متقاربتان جدًا. اختر نقطتين تفصل بينهما 50 مترًا على الأقل.'
         : 'Origin and destination must be at least 50 meters apart.');
       return;
     }
     
+    const requestId = ++routeRequestRef.current;
     setLoading(true);
-    setSafetyAnalysis(null);
-    setRoute(null);
+    clearRouteResults(false);
     
     try {
-      // Step 1: Fetch route from OSRM
-      toast.loading('🗺️ Fetching route...', { id: 'route-fetch' });
+      toast.loading(ar ? 'جارٍ إيجاد المسارات...' : 'Finding routes...', { id: 'route-fetch' });
       const routeData = await fetchRoute(fromCoords, toCoords);
+      if (requestId !== routeRequestRef.current) return;
       
       if (!routeData) {
-        toast.error('Could not find a route between these locations', { id: 'route-fetch' });
+        toast.error(ar ? 'تعذر العثور على مسار بين الموقعين.' : 'Could not find a route between these locations.', { id: 'route-fetch' });
         return;
       }
       
-      setRoute(routeData);
-      toast.success('✓ Route found', { id: 'route-fetch' });
-      
-      // Step 2: Fetch danger zones
-      toast.loading('🔍 Checking for hazards...', { id: 'hazard-check' });
-      const dangerZones = await fetchDangerZones();
-      
-      // Step 3: Analyze safety with Turf.js
-      const analysis = analyzeRouteSafety(routeData.geometry, dangerZones);
-      analysis.estimatedDuration = routeData.duration;
-      try {
-        await axios.post(`${API_BASE_URL}/api/public/route-impact`, {
-          route: routeData.geometry.map(([lat, lon]) => [lon, lat])
-        });
-      } catch (impactError) {
-        console.warn('Backend route-impact check unavailable:', impactError);
+      toast.loading(ar ? 'جارٍ التحقق من البلاغات المؤكدة...' : 'Checking confirmed reports...', { id: 'hazard-check' });
+      const candidates = [routeData, ...(routeData.alternatives || [])];
+      const response = await axios.post(`${API_BASE_URL}/api/public/route-impact`, {
+        routes: candidates.map((candidate) =>
+          candidate.geometry.map(([latitude, longitude]) => [longitude, latitude])
+        )
+      });
+      if (requestId !== routeRequestRef.current) return;
+      if (!response.data?.success || !Array.isArray(response.data.routes)) {
+        throw new Error(ar ? 'تعذر التحقق من بلاغات الطريق.' : 'The road report check failed.');
       }
-      
-      setSafetyAnalysis(analysis);
-      
-      if (analysis.isSafe) {
-        toast.success(`No known verified hazards on this routing result. ${routeData.distance.toFixed(1)} km, ~${Math.round(routeData.duration)} min`, { 
-          id: 'hazard-check',
-          duration: 5000 
-        });
-      } else {
-        toast.error(`⚠️ ${analysis.intersections.length} hazard(s) detected on route`, { 
-          id: 'hazard-check',
-          duration: 5000 
-        });
-      }
-      
+
+      const impact = response.data as RouteImpactResponse;
+      const selectedIndex = impact.selected_route_index ?? 0;
+      const selectedRoute = candidates[selectedIndex];
+      if (!selectedRoute) throw new Error('The route impact service selected an unknown route.');
+      setRoute({
+        ...selectedRoute,
+        alternatives: candidates
+          .filter((_, index) => index !== selectedIndex)
+          .map((candidate) => ({
+            geometry: candidate.geometry,
+            distance: candidate.distance,
+            duration: candidate.duration,
+            candidateIndex: candidate.candidateIndex
+          }))
+      });
+      applyRouteImpact(impact, selectedIndex);
+      toast.success(
+        impact.no_hazardous_alternative
+          ? (ar ? 'لا يوجد مسار بديل يخلو من البلاغات المؤكدة.' : 'No alternative route avoids the confirmed reports.')
+          : (ar ? 'لا توجد بلاغات مؤكدة' : 'No confirmed reports'),
+        { id: 'hazard-check', duration: 5000 }
+      );
     } catch (error) {
+      if (requestId !== routeRequestRef.current) return;
       console.error('Route check error:', error);
-      if(hazardDataAvailable===false){
-        setSafetyAnalysis(null);
-        setRoute(null);
-        toast.error(ar?'تعذر التحقق من أحوال الطرق. معلومات سلامة المسار غير متاحة.':'Unable to verify current road conditions. Route safety information is unavailable.',{id:'hazard-check'});
-      }else{
-        toast.error(ar?'تعذر فحص سلامة المسار.':'Failed to check route safety',{id:'route-fetch'});
-      }
+      clearRouteResults(false);
+      toast.error(ar ? 'تعذر فحص المسار أو التحقق من البلاغات. حاول مرة أخرى.' : 'Could not check the route or road reports. Please try again.', { id: 'hazard-check' });
     } finally {
-      setLoading(false);
+      if (requestId === routeRequestRef.current) setLoading(false);
     }
   };
 
-  useEffect(()=>{
-    const refresh=async()=>{
-      try{
-        await fetchDangerZones();
-      }catch{
-        setHazardDataAvailable(false);
-      }
-    };
-    void refresh();
-    const interval=window.setInterval(()=>{void refresh()},5*60*1000);
-    return()=>window.clearInterval(interval);
-  },[]);
-
-  useEffect(()=>{
-    if(route&&hazardDataAvailable&&dangerZones.length>=0){
-      const analysis=analyzeRouteSafety(route.geometry,dangerZones);
-      analysis.estimatedDuration=route.duration;
-      setSafetyAnalysis(analysis);
+  const selectRouteCandidate = (candidateIndex: number) => {
+    if (!route || !routeImpact) return;
+    const candidateImpact = routeImpact.routes.find((candidate) => candidate.route_index === candidateIndex);
+    if (!candidateImpact) {
+      toast.error(ar ? 'تعذر تحميل نتيجة فحص هذا المسار.' : 'This route has no hazard assessment.');
+      return;
     }
-  },[dangerZones]);
+    const selected = route.alternatives?.find((candidate) => candidate.candidateIndex === candidateIndex);
+    if (!selected) return;
+    const nextRoute = {
+      ...route,
+      geometry: selected.geometry,
+      distance: selected.distance,
+      duration: selected.duration,
+      candidateIndex
+    };
+    const previousRoute = {
+      geometry: route.geometry,
+      distance: route.distance,
+      duration: route.duration,
+      candidateIndex: route.candidateIndex
+    };
+    setRoute({
+      ...nextRoute,
+      alternatives: [
+        previousRoute,
+        ...(route.alternatives || []).filter((candidate) => candidate.candidateIndex !== candidateIndex)
+      ]
+    });
+    applyRouteImpact(routeImpact, candidateIndex);
+  };
 
   const clearLocation = () => {
     locationRequestRef.current += 1;
@@ -474,8 +447,7 @@ const EnhancedSafeRoutesPage: React.FC = () => {
     setToCoords(null);
     setToSuggestions([]);
     setSelectionMode(null);
-    setRoute(null);
-    setSafetyAnalysis(null);
+    clearRouteResults();
     toInputRef.current?.focus();
   };
 
@@ -497,8 +469,7 @@ const EnhancedSafeRoutesPage: React.FC = () => {
     } : null);
     setToLocation(previousOrigin?.address.display || '');
     setToCoords(previousOrigin ? [previousOrigin.latitude, previousOrigin.longitude] : null);
-    setRoute(null);
-    setSafetyAnalysis(null);
+    clearRouteResults();
   };
 
   return (
@@ -519,14 +490,14 @@ const EnhancedSafeRoutesPage: React.FC = () => {
                 <MapPin className="h-8 w-8 shrink-0" />
               <div>
                   <h1 className="text-2xl font-bold sm:text-3xl">{ar?'مخطط الطرق الذكي':'Smart Route Planner'}</h1>
-                <p className="text-blue-100 mt-1">{ar?'بحث ذكي • تحذيرات الطرق • OSRM وTurf.js':'Smart search • Road hazard warnings • OSRM + Turf.js'}</p>
+                <p className="text-blue-100 mt-1">{ar?'بحث الأماكن • تدقيق المسارات والبلاغات المؤكدة':'Place search • Route and confirmed-report checking'}</p>
               </div>
                 <div className="flex flex-wrap items-center justify-between gap-3 text-sm bg-white/10 border border-white/20 rounded-xl px-4 py-3">
                 <span>{ar?'آخر تحديث لبلاغات الطرق:':'Last road-condition update:'} {hazardLastUpdated?new Date(hazardLastUpdated).toLocaleString(language==='ar'?'ar-EG':'en-EG'): (ar?'لا توجد بيانات نشطة':'No active report data')}</span>
                 <span>{ar?'آخر تحديث للنظام:':'Data refreshed:'} {lastRefreshed?new Date(lastRefreshed).toLocaleString(language==='ar'?'ar-EG':'en-EG'):(ar?'غير متاح':'Unavailable')}</span>
               </div>
             </div>
-            <button type="button" onClick={async()=>{try{await fetchDangerZones();toast.success(ar?'تم تحديث بيانات الطرق':'Road data refreshed')}catch{toast.error(ar?'تعذر تحديث بيانات الطرق':'Unable to refresh road data')}}} className="flex items-center gap-2 bg-white/15 border border-white/30 rounded-full px-3 py-2 text-sm font-bold">
+            <button type="button" onClick={() => void handleCheckRoute()} disabled={!fromCoords || !toCoords || loading} className="flex items-center gap-2 bg-white/15 border border-white/30 rounded-full px-3 py-2 text-sm font-bold disabled:opacity-50">
               <RefreshCw className="h-4 w-4"/>{ar?'تحديث':'Refresh'}
             </button>
             <button type="button" onClick={()=>setLanguage(ar?'en':'ar')} className="flex items-center gap-2 bg-white/15 border border-white/30 rounded-full px-3 py-2 text-sm font-bold">
@@ -555,8 +526,7 @@ const EnhancedSafeRoutesPage: React.FC = () => {
                 value={origin}
                 onChange={(selected) => {
                   setOrigin(selected);
-                  setRoute(null);
-                  setSafetyAnalysis(null);
+                  clearRouteResults();
                 }}
               />
             </div>
@@ -595,6 +565,7 @@ const EnhancedSafeRoutesPage: React.FC = () => {
                       setToSuggestions([]);
                       setShowToSuggestions(false);
                       setLocationError('');
+                      clearRouteResults();
                     }}
                     onKeyDown={(event) => {
                       if (event.key === 'Enter') {
@@ -741,17 +712,11 @@ const EnhancedSafeRoutesPage: React.FC = () => {
                   <Polyline positions={route.geometry} pathOptions={{ color: '#2563eb', weight: 7, opacity: 0.85 }} />
                   {route.alternatives?.map((alternative, index) => (
                     <Polyline
-                      key={`alternative-${index}`}
+                      key={`alternative-${alternative.candidateIndex}-${index}`}
                       positions={alternative.geometry}
                       pathOptions={{ color: '#0891b2', weight: 4, opacity: 0.55, dashArray: '10,8' }}
                       eventHandlers={{
-                        click: () => {
-                          setRoute({ ...route, geometry: alternative.geometry, distance: alternative.distance, duration: alternative.duration });
-                          const analysis = analyzeRouteSafety(alternative.geometry, dangerZones);
-                          analysis.estimatedDuration = alternative.duration;
-                          setSafetyAnalysis(analysis);
-                          toast.success(ar ? 'تم اختيار المسار البديل' : 'Alternative route selected');
-                        }
+                        click: () => selectRouteCandidate(alternative.candidateIndex)
                       }}
                     />
                   ))}
@@ -759,23 +724,17 @@ const EnhancedSafeRoutesPage: React.FC = () => {
               )}
               {dangerZones.map(zone => (
                 <React.Fragment key={`zone-${zone.id}`}>
-                  <Circle
-                    center={zone.location}
-                    radius={zone.radius * 1000}
-                    pathOptions={{
-                      color: zone.verificationStatus === 'OFFICIALLY_VERIFIED' ? '#dc2626' : '#f59e0b',
-                      fillColor: zone.verificationStatus === 'OFFICIALLY_VERIFIED' ? '#ef4444' : '#fbbf24',
-                      fillOpacity: 0.18,
-                      weight: 2
-                    }}
-                  />
-                  <Marker position={zone.location} icon={createIncidentIcon(zone)}>
+                  {zone.affectedSegment && zone.verificationStatus === 'OFFICIALLY_VERIFIED' && (
+                    <Polyline positions={zone.affectedSegment} pathOptions={{ color: '#dc2626', weight: 9, opacity: 0.9 }} />
+                  )}
+                  <Marker position={zone.routePoint} icon={createIncidentIcon(zone)}>
                     <Popup>
                       <div className="min-w-[220px] text-slate-800">
                         <b className="block">{zone.road_name || (ar ? 'حادث طريق' : 'Road incident')}</b>
                         <p className="text-xs mt-1">{zone.description}</p>
                         <p className="text-xs mt-2"><b>{ar ? 'الحالة:' : 'Status:'}</b> {(zone.verificationStatus || 'UNVERIFIED').replace('_', ' ')}</p>
                         <p className="text-xs"><b>{ar ? 'المصدر:' : 'Source:'}</b> {zone.sourceName || (ar ? 'بلاغ مجتمعي — غير مؤكد رسميًا' : 'Community report — not officially confirmed')}</p>
+                        <p className="text-xs">{ar ? 'نقطة التقاء المسار بالخطر' : 'Route meeting point'}</p>
                         {zone.createdAt && <p className="text-xs"><b>{ar ? 'وقت البلاغ:' : 'Reported:'}</b> {new Date(zone.createdAt).toLocaleString(ar ? 'ar-EG' : 'en-EG')}</p>}
                         {zone.updatedAt && <p className="text-xs"><b>{ar ? 'آخر تحديث:' : 'Updated:'}</b> {new Date(zone.updatedAt).toLocaleString(ar ? 'ar-EG' : 'en-EG')}</p>}
                       </div>
@@ -792,43 +751,32 @@ const EnhancedSafeRoutesPage: React.FC = () => {
           <div className="space-y-6">
             {/* Safety Overview Card */}
             <div className={`rounded-2xl shadow-xl p-8 ${
-              safetyAnalysis.isSafe 
-                ? 'bg-gradient-to-r from-green-500 to-green-600' 
+              safetyAnalysis.confirmedHazards.length === 0
+                ? 'bg-gradient-to-r from-slate-600 to-slate-700'
                 : 'bg-gradient-to-r from-orange-500 to-red-500'
             } text-white`}>
               <div className="flex items-start justify-between">
                 <div className="flex-1">
-                  {safetyAnalysis.isSafe ? (
+                  {safetyAnalysis.confirmedHazards.length === 0 ? (
                     <>
-                      <h3 className="text-3xl font-bold mb-2">{ar?'لم تُرصد مخاطر في البيانات المتاحة':'No hazards found in available data'}</h3>
-                      <p className="text-green-50 text-lg">
-                        {ar?'لم تُعثر بيانات نجدة الحالية على مخاطر رصدة لهذا المسار من':'No hazard was found in available Najda data between'} <strong>{fromLocation}</strong> → <strong>{toLocation}</strong>. {ar?'هذا لا يضمن أن الطريق آمن.':'This does not guarantee that the route is safe.'}
-                      </p>
+                      <h3 className="text-3xl font-bold mb-2">{ar?'لا توجد بلاغات مؤكدة':'No confirmed reports'}</h3>
+                      <p className="text-green-50 text-lg">{ar?'لم يُعثر على بلاغات مؤكدة تؤثر في المسار المحدد.':'No confirmed reports affect the selected route.'}</p>
                     </>
                   ) : (
                     <>
-                      <h3 className="text-3xl font-bold mb-2">⚠️ {ar?'تم العثور على مخاطر':'Hazards detected'}</h3>
+                      <h3 className="text-3xl font-bold mb-2">⚠️ {ar?'بلاغات مؤكدة تؤثر في المسار':'Confirmed reports affect this route'}</h3>
                       <p className="text-orange-50 text-lg">
-                        {ar?'تم العثور على':'Found'} <strong>{safetyAnalysis.intersections.length}</strong> {ar?'خطرًا على المسار أو بالقرب منه':'hazard(s) on or near the route'}
+                        {safetyAnalysis.noHazardousAlternative
+                          ? (ar?'لم يُعثر على بديل من المسارات المتاحة يخلو من هذه البلاغات.':'None of the available alternatives avoids these reports.')
+                          : (ar?'المسار المحدد يتأثر ببلاغات مؤكدة؛ اختر مسارًا بديلًا لتفاديها.':'This selected route is affected; choose an alternative to avoid these reports.')}
                       </p>
                     </>
                   )}
                 </div>
-                <div className={`px-6 py-3 rounded-xl text-sm font-bold border-2 ${
-                  safetyAnalysis.isSafe ? 'bg-white/20 border-white/40' : 'bg-white/20 border-white/40'
-                }`}>
-                  {ar?'المخاطر:':'RISK:'} {({
-                    insufficient_data:ar?'بيانات غير كافية':'Insufficient Data',
-                    low:ar?'مخاطر منخفضة':'Low Risk',
-                    moderate:ar?'مخاطر متوسطة':'Moderate Risk',
-                    high:ar?'مخاطر عالية':'High Risk',
-                    critical:ar?'مخاطر حرجة':'Critical Risk'
-                  } as Record<string,string>)[safetyAnalysis.riskLevel]}
-                </div>
               </div>
               
               {/* Route Stats */}
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6">
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mt-6">
                 <div className="bg-white/20 backdrop-blur rounded-xl p-4">
                   <p className="text-sm opacity-90">{ar?'المسافة':'Distance'}</p>
                   <p className="text-2xl font-bold">{route.distance.toFixed(1)} km</p>
@@ -838,28 +786,21 @@ const EnhancedSafeRoutesPage: React.FC = () => {
                   <p className="text-2xl font-bold">~{Math.round(route.duration)} min</p>
                 </div>
                 <div className="bg-white/20 backdrop-blur rounded-xl p-4">
-                  <p className="text-sm opacity-90">{ar?'سرعة متوسطة':'Average speed'}</p>
-                  <p className="text-2xl font-bold">{Math.round((route.distance / route.duration) * 60)} km/h</p>
+                  <p className="text-sm opacity-90">{ar?'البلاغات المؤكدة المؤثرة':'Confirmed reports affecting route'}</p>
+                  <p className="text-2xl font-bold">{safetyAnalysis.confirmedHazards.length}</p>
                 </div>
                 <div className="bg-white/20 backdrop-blur rounded-xl p-4">
-                  <p className="text-sm opacity-90">{ar?'المخاطر المتاحة':'Available hazards'}</p>
-                  <p className="text-2xl font-bold">{safetyAnalysis.intersections.length}</p>
+                  <p className="text-sm opacity-90">{ar?'تحذيرات غير مؤكدة':'Unconfirmed warnings'}</p>
+                  <p className="text-2xl font-bold">{safetyAnalysis.unconfirmedWarnings.length}</p>
                 </div>
               </div>
               {route.alternatives&&route.alternatives.length>0?(
                 <div className="mt-4 bg-white/10 border border-white/20 rounded-xl p-4">
-                  <p className="font-bold mb-2">{ar?'مسارات بديلة من مزود التوجيه':'Alternative routes from routing provider'}</p>
+                  <p className="font-bold mb-2">{ar?'المسارات البديلة بعد فحص البلاغات':'Alternatives checked against reports'}</p>
                   <div className="flex flex-wrap gap-2">
-                    {route.alternatives.map((alternative,index)=>(
-                      <button key={index} type="button" onClick={()=>{
-                        const selected={...route,geometry:alternative.geometry,distance:alternative.distance,duration:alternative.duration};
-                        setRoute(selected);
-                        const analysis=analyzeRouteSafety(alternative.geometry,dangerZones);
-                        analysis.estimatedDuration=alternative.duration;
-                        setSafetyAnalysis(analysis);
-                        toast.success(ar?'تم اختيار المسار البديل':'Alternative route selected');
-                      }} className="bg-white text-slate-800 rounded-lg px-3 py-2 text-sm">
-                        {ar?'بديل':'Alternative'} {index+1}: {alternative.distance.toFixed(1)} km • ~{Math.round(alternative.duration)} min
+                    {route.alternatives.map((alternative)=>(
+                      <button key={alternative.candidateIndex} type="button" onClick={() => selectRouteCandidate(alternative.candidateIndex)} className="bg-white text-slate-800 rounded-lg px-3 py-2 text-sm">
+                        {ar?'بديل':'Alternative'} {alternative.candidateIndex + 1}: {alternative.distance.toFixed(1)} km • ~{Math.round(alternative.duration)} min
                       </button>
                     ))}
                   </div>
@@ -868,57 +809,42 @@ const EnhancedSafeRoutesPage: React.FC = () => {
             </div>
 
             {/* Hazards List */}
-            {safetyAnalysis.intersections.length > 0 && (
+            {safetyAnalysis.confirmedHazards.length > 0 && (
               <div className="bg-white rounded-2xl shadow-xl p-6">
                 <h3 className="text-2xl font-bold text-gray-900 mb-4 flex items-center gap-2">
                   <AlertTriangle className="h-6 w-6 text-red-600" />
-                  Hazards Along Your Route
+                  {ar?'البلاغات المؤكدة على المسار':'Confirmed reports affecting the route'}
                 </h3>
-                
                 <div className="space-y-4">
-                  {safetyAnalysis.intersections.map((intersection, index) => {
-                    const zone = intersection.zone;
-                    return (
-                      <div key={zone.id} className="bg-red-50 border-2 border-red-200 rounded-xl p-5 hover:shadow-md transition-shadow">
+                  {safetyAnalysis.confirmedHazards.map((zone, index) => (
+                      <div key={zone.id} className="bg-red-50 border-2 border-red-200 rounded-xl p-5">
                         <div className="flex items-start justify-between mb-3">
                           <div className="flex-1">
                             <div className="flex items-center gap-2 mb-2">
                               <span className="text-2xl">{index + 1}</span>
-                              <span className={`px-3 py-1 rounded-full text-xs font-bold ${
-                                zone.severity === 'critical' ? 'bg-red-600 text-white' :
-                                zone.severity === 'high' ? 'bg-orange-600 text-white' :
-                                zone.severity === 'medium' ? 'bg-yellow-600 text-white' :
-                                'bg-blue-600 text-white'
-                              }`}>
-                                {zone.severity.toUpperCase()}
-                              </span>
-                              <span className="px-3 py-1 rounded-full text-xs font-bold bg-purple-100 text-purple-800">
-                                {zone.condition.toUpperCase()}
-                              </span>
-                              <span className="px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-800">
-                                {ar?'الحالة:':'Status:'} {(zone.verificationStatus||'UNVERIFIED').replace('_',' ')}
-                              </span>
+                              <span className="px-3 py-1 rounded-full text-xs font-bold bg-red-700 text-white">{ar?'مؤكد من الموظفين':'Staff confirmed'}</span>
                             </div>
                             <h4 className="text-lg font-bold text-gray-900">
-                              {zone.road_name || 'Road Hazard'}
+                              {zone.road_name || (ar?'خطر طريق':'Road hazard')}
                             </h4>
                             <p className="text-gray-700 mt-1">{zone.description}</p>
-                            <p className="text-xs text-slate-600 mt-2">
-                              {ar?'المصدر:':'Source:'} {zone.sourceName|| (ar?'بلاغ مجتمعي من نجدة — غير موثق':'Najda community report — unverified')}
-                            </p>
-                            <div className="flex items-center gap-4 mt-2 text-sm text-gray-600">
-                              {zone.district && (
-                                <span>📍 {zone.district}</span>
-                              )}
-                              <span>📏 {intersection.distanceKm.toFixed(2)} km from route</span>
-                              <span>⚠️ {zone.radius} km danger zone</span>
-                            </div>
+                            <p className="text-sm text-slate-700 mt-2">{ar?'تظهر العلامة عند نقطة التقاء المسار بالخطر.':'The marker shows where the route meets the hazard.'}</p>
                           </div>
                         </div>
                       </div>
-                    );
-                  })}
+                    ))}
                 </div>
+              </div>
+            )}
+
+            {safetyAnalysis.unconfirmedWarnings.length > 0 && (
+              <div className="rounded-2xl border border-amber-300 bg-amber-50 p-5 text-amber-950">
+                <h3 className="font-bold">{ar?'تحذيرات غير مؤكدة — لا تؤثر في اختيار المسار':'Unconfirmed warnings — do not affect route selection'}</h3>
+                <ul className="mt-3 list-disc space-y-1 ps-6">
+                  {safetyAnalysis.unconfirmedWarnings.map((zone) => (
+                    <li key={zone.id}>{zone.road_name || (ar?'خطر طريق':'Road hazard')}: {zone.description}</li>
+                  ))}
+                </ul>
               </div>
             )}
 
@@ -948,22 +874,22 @@ const EnhancedSafeRoutesPage: React.FC = () => {
         {/* Instructions */}
         {!route && !safetyAnalysis && (
           <div className="bg-blue-50 border-2 border-blue-200 rounded-2xl p-8">
-            <h3 className="text-2xl font-bold text-gray-900 mb-4">🎯 How It Works</h3>
+            <h3 className="text-2xl font-bold text-gray-900 mb-4">{ar?'🎯 طريقة الاستخدام':'🎯 How It Works'}</h3>
             <div className="grid md:grid-cols-3 gap-6">
               <div className="bg-white rounded-xl p-6">
                 <div className="text-4xl mb-3">🔍</div>
-                <h4 className="font-bold text-lg mb-2">Smart Search</h4>
-                <p className="text-gray-600">Type any location - streets, landmarks, cities. Powered by OpenStreetMap Nominatim.</p>
+                <h4 className="font-bold text-lg mb-2">{ar?'البحث عن الأماكن':'Place search'}</h4>
+                <p className="text-gray-600">{ar?'ابحث عن الشوارع والمعالم والمدن، أو اختر الوجهة من الخريطة.':'Search for streets, landmarks, or cities, or choose a destination on the map.'}</p>
               </div>
               <div className="bg-white rounded-xl p-6">
                 <div className="text-4xl mb-3">🛣️</div>
-                <h4 className="font-bold text-lg mb-2">OSRM Routing</h4>
-                <p className="text-gray-600">Get accurate driving routes with real distance and duration estimates.</p>
+                <h4 className="font-bold text-lg mb-2">{ar?'حساب المسارات':'Route options'}</h4>
+                <p className="text-gray-600">{ar?'تُفحص كل المسارات المتاحة قبل اختيار الأنسب وفق البلاغات المؤكدة.':'Every available route is checked before selecting one based on confirmed reports.'}</p>
               </div>
               <div className="bg-white rounded-xl p-6">
                 <div className="text-4xl mb-3">🛡️</div>
-                <h4 className="font-bold text-lg mb-2">Turf.js Safety</h4>
-                <p className="text-gray-600">Advanced geospatial analysis checks if your route crosses any reported hazards.</p>
+                <h4 className="font-bold text-lg mb-2">{ar?'بلاغات الطرق':'Road reports'}</h4>
+                <p className="text-gray-600">{ar?'البلاغ المؤكد من الموظفين يؤثر فقط عند اقتراب المسار من موقعه 30 مترًا. البلاغات غير المؤكدة تحذيرات فقط.':'Only staff-confirmed reports within 30 metres affect a route. Unconfirmed reports are warnings only.'}</p>
               </div>
             </div>
           </div>

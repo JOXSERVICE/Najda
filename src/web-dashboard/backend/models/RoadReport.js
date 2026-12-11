@@ -154,6 +154,14 @@ const RoadReportSchema = new mongoose.Schema({
     type: String,
     trim: true
   }],
+  review_flags: [{
+    type: String,
+    trim: true
+  }],
+  reporter_distance_m: {
+    type: Number,
+    min: 0
+  },
   duplicate_group_id: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'RoadReport'
@@ -223,6 +231,18 @@ const RoadReportSchema = new mongoose.Schema({
     road_name: { type: String, trim: true },
     direction: { type: String, trim: true },
     affected_section: { type: String, trim: true },
+    coordinates: {
+      type: [[Number]],
+      validate: {
+        validator: (coordinates) => !coordinates?.length ||
+          (coordinates.length >= 2 && coordinates.every((point) =>
+            point.length === 2 &&
+            point[0] >= -180 && point[0] <= 180 &&
+            point[1] >= -90 && point[1] <= 90
+          )),
+        message: 'Affected segment must contain at least two valid [longitude, latitude] points.'
+      }
+    },
     affected_extent: {
       type: String,
       enum: ['partial', 'complete', 'unknown'],
