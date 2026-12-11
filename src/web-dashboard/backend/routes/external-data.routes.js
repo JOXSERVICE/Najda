@@ -50,8 +50,8 @@ router.get('/relief-data', async (req, res) => {
 // GET /api/external/emergency-requests - Get emergency help requests
 router.get('/emergency-requests', async (req, res) => {
   try {
-    const lat = req.query.lat ? parseFloat(req.query.lat) : 30.0444; // Default: Cairo
-    const lng = req.query.lng ? parseFloat(req.query.lng) : 31.2357;
+    const lat = req.query.lat == null ? undefined : parseFloat(req.query.lat);
+    const lng = req.query.lng == null ? undefined : parseFloat(req.query.lng);
     const radius_km = req.query.radius_km ? parseInt(req.query.radius_km) : 30;
     
     const result = await externalDataService.getEmergencyRequests(lat, lng, radius_km);
@@ -70,8 +70,8 @@ router.get('/emergency-requests', async (req, res) => {
 // GET /api/external/nearby-contributions - Get nearby volunteer contributions
 router.get('/nearby-contributions', async (req, res) => {
   try {
-    const lat = req.query.lat ? parseFloat(req.query.lat) : 30.0444;
-    const lng = req.query.lng ? parseFloat(req.query.lng) : 31.2357;
+    const lat = req.query.lat == null ? undefined : parseFloat(req.query.lat);
+    const lng = req.query.lng == null ? undefined : parseFloat(req.query.lng);
     const radius_km = req.query.radius_km ? parseInt(req.query.radius_km) : 20;
     
     const result = await externalDataService.getNearbyContributions(lat, lng, radius_km);

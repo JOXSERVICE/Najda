@@ -3,7 +3,7 @@ const { lookupAddress } = require('./reverse-geocode.service');
 async function addGeocodedAddress(location = {}) {
   const { lat, lng } = location;
   try {
-    const result = await lookupAddress(lat, lng);
+    const result = await lookupAddress(lat, lng, { fresh: true });
     return {
       ...location,
       address: location.address || result.address || '',

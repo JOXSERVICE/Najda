@@ -294,7 +294,7 @@ const DashboardScreen = ({ navigation }: NavigationProps) => {
       (error) => {
         console.error('Location error:', error);
       },
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 }
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
     );
 
 

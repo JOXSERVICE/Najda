@@ -51,14 +51,11 @@ const ReportScreen = ({ navigation }: { navigation: any }) => {
         setLocation({ lat: latitude, lng: longitude });
       },
       error => {
-        console.warn('📍 Report screen - GPS failed, using default Cairo location');
+        setLocation(null);
         console.error('Location error:', error);
-        
-        // Use default Cairo location when GPS fails
-        const defaultLocation = { lat: 30.0444, lng: 31.2357 };
-        setLocation(defaultLocation);
+        Alert.alert('Location unavailable', 'Enable location access and retry before submitting a report.');
       },
-      { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 }
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
     );
   };
 
@@ -101,17 +98,18 @@ const ReportScreen = ({ navigation }: { navigation: any }) => {
         await submitReportWithLocation(latitude, longitude);
       },
       async error => {
-        console.warn('📍 Report submission - GPS failed, using default Cairo location');
         console.error('Location error:', error);
-        
-        // Use default Cairo location when GPS fails
-        const defaultLat = 30.0444;
-        const defaultLng = 31.2357;
-        
-        console.log('📍 Using default location for report:', defaultLat, defaultLng);
-        await submitReportWithLocation(defaultLat, defaultLng);
+        setLoading(false);
+        Alert.alert(
+          'Location unavailable',
+          error.code === 1
+            ? 'Location permission was denied. Enable location access and try again.'
+            : error.code === 3
+              ? 'Location request timed out. Move to an open area and try again.'
+              : 'Your current location is unavailable. Check GPS and try again.'
+        );
       },
-      { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 }
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
     );
   };
 

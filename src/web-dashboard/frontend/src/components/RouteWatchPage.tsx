@@ -40,7 +40,7 @@ interface Stats {
   contributors:number; affected_districts:number;
   by_condition:Record<string,number>;
 }
-interface Report {_id:string; road_name:string; location_name:string; readable_address?:{display?:string}; district:string; condition:string; severity:string; description:string; status:string; createdAt:string; updatedAt:string}
+interface Report {_id:string; road_name:string; location_name:string; readable_address?:{display?:string}; district:string; condition:string; severity:string; description:string; status:string; verification_status?:string; source?:{name?:string;type?:string}; expected_resolution_at?:string; createdAt:string; updatedAt:string}
 
 const RouteWatchPage:React.FC=()=>{
   const navigate=useNavigate();
@@ -120,11 +120,11 @@ const RouteWatchPage:React.FC=()=>{
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <button onClick={()=>navigate('/citizen/report-road')} className="bg-white border rounded-2xl p-5 text-right flex gap-4"><div className="p-3 rounded-xl bg-red-50"><AlertTriangle className="text-red-600"/></div><div><h3 className="font-bold">{t.report}</h3></div></button>
           <button onClick={()=>navigate('/citizen/safe-routes')} className="bg-white border rounded-2xl p-5 text-right flex gap-4"><div className="p-3 rounded-xl bg-emerald-50"><Navigation className="text-emerald-600"/></div><div><h3 className="font-bold">{t.find}</h3></div></button>
-          <button onClick={()=>navigate('/citizen/route-map')} className="bg-white border rounded-2xl p-5 text-right flex gap-4"><div className="p-3 rounded-xl bg-indigo-50"><MapPin className="text-indigo-600"/></div><div><h3 className="font-bold">{t.map}</h3></div></button>
+          <button onClick={()=>navigate('/citizen/safe-routes')} className="bg-white border rounded-2xl p-5 text-right flex gap-4"><div className="p-3 rounded-xl bg-indigo-50"><MapPin className="text-indigo-600"/></div><div><h3 className="font-bold">{t.map}</h3></div></button>
         </div>
         <section className="bg-white rounded-3xl border p-5">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div><label className="text-xs font-bold text-slate-500">{t.view}</label><select value={view} onChange={e=>{const next=e.target.value as 'statistics'|'reports'|'map'; if(next==='map') navigate('/citizen/route-map'); else setView(next)}} className="mt-1 w-full border rounded-xl px-3 py-2"><option value="statistics">{t.statistics}</option><option value="reports">{t.reports}</option><option value="map">{t.map}</option></select></div>
+            <div><label className="text-xs font-bold text-slate-500">{t.view}</label><select value={view} onChange={e=>{const next=e.target.value as 'statistics'|'reports'|'map'; if(next==='map') navigate('/citizen/safe-routes'); else setView(next)}} className="mt-1 w-full border rounded-xl px-3 py-2"><option value="statistics">{t.statistics}</option><option value="reports">{t.reports}</option><option value="map">{t.map}</option></select></div>
             <div><label className="text-xs font-bold text-slate-500">{t.governorate}</label><select value={district} onChange={e=>setDistrict(e.target.value)} className="mt-1 w-full border rounded-xl px-3 py-2"><option value="">{t.allGov}</option>{GOVERNORATES.map(([en,ar])=> <option key={en} value={en}>{language==='ar'?ar:en}</option>)}</select></div>
             <div><label className="text-xs font-bold text-slate-500">{t.condition}</label><select value={condition} onChange={e=>setCondition(e.target.value)} className="mt-1 w-full border rounded-xl px-3 py-2"><option value="">{t.all}</option>{CONDITIONS.map(key=><option key={key} value={key}>{label(key)}</option>)}</select></div>
           </div>
@@ -133,8 +133,11 @@ const RouteWatchPage:React.FC=()=>{
           <section className="space-y-3">
             {loading?<p>{language==='ar'?'جارٍ التحميل...':'Loading...'}</p>:reports.length===0?<div className="bg-blue-50 border rounded-2xl p-10 text-center">{t.empty}</div>:reports.map(report=>
               <article key={report._id} className="bg-white border rounded-2xl p-5">
-                <div className="flex justify-between gap-3"><div><h3 className="font-bold">{report.road_name}</h3><p className="text-sm text-slate-500">{report.readable_address?.display||report.location_name}</p></div><span className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full">{t.verified}</span></div>
-                <p className="mt-3 text-sm">{report.description}</p><p className="mt-2 text-xs text-slate-500 flex gap-1"><Clock className="h-3 w-3"/>{t.updated}: {new Date(report.updatedAt||report.createdAt).toLocaleString(language==='ar'?'ar-EG':'en-EG')}</p>
+                <div className="flex justify-between gap-3"><div><h3 className="font-bold">{report.road_name}</h3><p className="text-sm text-slate-500">{report.readable_address?.display||report.location_name}</p></div><span className="text-xs font-bold text-slate-700 bg-slate-100 border border-slate-200 px-3 py-1 rounded-full">{report.verification_status||report.status||'UNVERIFIED'}</span></div>
+                <p className="mt-3 text-sm">{report.description}</p>
+                <p className="mt-2 text-xs text-slate-600">{language==='ar'?'المصدر:':'Source:'} {report.source?.name|| (language==='ar'?'بلاغ مجتمعي من نجدة — غير موثق':'Najda community report — unverified')} ({report.source?.type||'COMMUNITY'})</p>
+                {report.expected_resolution_at&&<p className="mt-1 text-xs text-slate-600">{language==='ar'?'الفتح المتوقع:':'Expected reopening:'} {new Date(report.expected_resolution_at).toLocaleString(language==='ar'?'ar-EG':'en-EG')}</p>}
+                <p className="mt-2 text-xs text-slate-500 flex gap-1"><Clock className="h-3 w-3"/>{t.updated}: {new Date(report.updatedAt||report.createdAt).toLocaleString(language==='ar'?'ar-EG':'en-EG')}</p>
               </article>)}
           </section>
         )}

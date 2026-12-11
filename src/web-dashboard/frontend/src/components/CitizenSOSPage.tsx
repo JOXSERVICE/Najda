@@ -63,6 +63,7 @@ const CitizenSOSPage: React.FC = () => {
   }, []);
 
   const getCurrentLocation = () => {
+    setLocation(null);
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
         (position) => {
@@ -74,8 +75,11 @@ const CitizenSOSPage: React.FC = () => {
         (error) => {
           console.error('Location error:', error);
           setLocation(null);
-          toast.error('Location unavailable. Use the emergency call buttons below.');
-        }
+          toast.error(error.code === error.PERMISSION_DENIED
+            ? 'Location permission was denied. Use the emergency call buttons below.'
+            : 'Location unavailable. Use the emergency call buttons below.');
+        },
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
       );
     } else {
       setLocation(null);

@@ -356,6 +356,21 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
                 </Link>
               )}
 
+              {(user?.role === 'admin' || user?.role === 'responder') && (
+                <Link
+                  to="/admin/road-reports"
+                  onClick={handleLinkClick}
+                  className={`flex items-center px-4 py-3 text-sm font-medium rounded-lg transition-colors ${
+                    location.pathname === '/admin/road-reports'
+                      ? 'bg-blue-100 text-blue-700'
+                      : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
+                  }`}
+                >
+                  <MapPin className="w-5 h-5 mr-3" />
+                  بلاغات الطرق
+                </Link>
+              )}
+
               {/* NDX removed - mock DPI integration not needed for production */}
               {/* {isAdmin() && (
                 <Link onClick={handleLinkClick} to="/ndx" className="..."><Layers className="w-5 h-5 mr-3" />NDX</Link>

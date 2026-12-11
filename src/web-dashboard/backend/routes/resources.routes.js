@@ -41,7 +41,7 @@ class AIAllocationService {
     return resources.map(resource => ({
       resource_id: resource._id,
       deployment_priority: Math.random() * 100,
-      recommended_location: disasters[0]?.location || { lat: 26.8206, lng: 30.8025 },
+      recommended_location: disasters[0]?.location || null,
       estimated_impact: Math.floor(Math.random() * 1000) + 100,
       deployment_window: '2-4 hours'
     })).sort((a, b) => b.deployment_priority - a.deployment_priority);

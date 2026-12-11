@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { MapContainer, Marker, TileLayer, useMap, useMapEvents } from 'react-leaflet';
 import L from 'leaflet';
@@ -48,7 +48,7 @@ const EMERGENCY_CALLS: Partial<Record<HazardType, EmergencyCall>> = {
 };
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000';
-const CAIRO: MapPoint = { lat: 30.0444, lng: 31.2357 };
+const EGYPT_CENTER: MapPoint = { lat: 26.8206, lng: 30.8025 };
 const MAX_PHOTO_LENGTH = 2_000_000;
 
 const isHazardType = (value: string | null): value is HazardType =>
@@ -118,10 +118,13 @@ const CitizenHazardsPage: React.FC = () => {
   const [photo, setPhoto] = useState<string | null>(null);
   const [cameraOpen, setCameraOpen] = useState(false);
   const [geocoding, setGeocoding] = useState(false);
+  const [locating, setLocating] = useState(false);
   const [loading, setLoading] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
   const cameraStreamRef = useRef<MediaStream | null>(null);
   const geocodeRequestRef = useRef(0);
+  const locationRequestRef = useRef(0);
+  const initialLocationRequestedRef = useRef(false);
   const addressEditedRef = useRef(false);
 
   useEffect(() => {
@@ -134,7 +137,7 @@ const CitizenHazardsPage: React.FC = () => {
     const requestId = ++geocodeRequestRef.current;
     setGeocoding(true);
     axios.get(`${API_BASE_URL}/api/geocode/reverse`, {
-      params: { lat: location.lat, lon: location.lng },
+      params: { lat: location.lat, lon: location.lng, fresh: true },
       timeout: 10000,
     }).then((response) => {
       if (requestId !== geocodeRequestRef.current || addressEditedRef.current) return;
@@ -145,8 +148,9 @@ const CitizenHazardsPage: React.FC = () => {
       }
       const parts = [
         data?.address_parts?.road || data?.address?.road,
-        data?.address_parts?.neighbourhood || data?.address_parts?.suburb || data?.address?.neighbourhood || data?.address?.suburb,
-        data?.address_parts?.city || data?.address_parts?.town || data?.address_parts?.village || data?.address?.city || data?.address?.town || data?.address?.village,
+        data?.address_parts?.neighbourhood || data?.address_parts?.suburb || data?.address_parts?.hamlet || data?.address?.neighbourhood || data?.address?.suburb,
+        data?.address_parts?.village || data?.address_parts?.hamlet || data?.address_parts?.suburb || data?.address_parts?.town || data?.address_parts?.city ||
+          data?.address?.village || data?.address?.hamlet || data?.address?.suburb || data?.address?.town || data?.address?.city,
         data?.address_parts?.state_district || data?.address_parts?.county || data?.address?.state_district,
       ].filter((part): part is string => typeof part === 'string' && part.length > 0);
       if (response.data.success && parts.length > 0) setAddress(parts.join('، '));
@@ -173,30 +177,56 @@ const CitizenHazardsPage: React.FC = () => {
     cameraStreamRef.current?.getTracks().forEach((track) => track.stop());
   }, []);
 
-  const selectLocation = (point: MapPoint) => {
+  const selectLocation = useCallback((point: MapPoint) => {
     if (!isEgyptLocation(point)) {
       toast.error('اختار موقعًا داخل مصر');
       return;
     }
+    locationRequestRef.current += 1;
     setLocation(point);
     setAddress('');
     addressEditedRef.current = false;
-  };
+  }, []);
 
-  const useCurrentLocation = () => {
+  const useCurrentLocation = useCallback(() => {
+    const requestId = ++locationRequestRef.current;
+    geocodeRequestRef.current += 1;
+    setLocation(null);
+    setAddress('');
+    setLandmark('');
+    setGeocoding(false);
+    setLocating(true);
+    addressEditedRef.current = false;
     if (!navigator.geolocation) {
+      setLocating(false);
       toast.error('تحديد الموقع غير متاح على هذا الجهاز');
       return;
     }
     navigator.geolocation.getCurrentPosition(
-      ({ coords }) => selectLocation({ lat: coords.latitude, lng: coords.longitude }),
-      (error) => {
-        console.warn('Location permission unavailable:', error.message);
-        toast.error('تعذر تحديد موقعك. حرّك العلامة على الخريطة.');
+      ({ coords }) => {
+        if (requestId !== locationRequestRef.current) return;
+        setLocating(false);
+        selectLocation({ lat: coords.latitude, lng: coords.longitude });
       },
-      { enableHighAccuracy: true, timeout: 10000 }
+      (error) => {
+        if (requestId !== locationRequestRef.current) return;
+        setLocating(false);
+        console.warn('Location permission unavailable:', error.message);
+        toast.error(error.code === error.PERMISSION_DENIED
+          ? 'تم رفض إذن الموقع. فعّل الإذن أو حرّك العلامة على الخريطة.'
+          : error.code === error.TIMEOUT
+            ? 'انتهت مهلة تحديد الموقع. حاول مجددًا أو حرّك العلامة على الخريطة.'
+            : 'تعذر تحديد موقعك. تحقق من GPS أو حرّك العلامة على الخريطة.');
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
     );
-  };
+  }, [selectLocation]);
+
+  useEffect(() => {
+    if (initialLocationRequestedRef.current) return;
+    initialLocationRequestedRef.current = true;
+    useCurrentLocation();
+  }, [useCurrentLocation]);
 
   const stopCamera = () => {
     cameraStreamRef.current?.getTracks().forEach((track) => track.stop());
@@ -379,14 +409,15 @@ const CitizenHazardsPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={useCurrentLocation}
-                  className="shrink-0 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-700"
+                  disabled={locating}
+                  className="shrink-0 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-700 disabled:opacity-50"
                 >
-                  استخدم موقعي
+                  {locating ? 'جارٍ تحديد الموقع...' : 'إعادة تحديد موقعي'}
                 </button>
               </div>
               <div className="h-64 overflow-hidden rounded-2xl border border-slate-200">
                 <MapContainer
-                  center={[CAIRO.lat, CAIRO.lng]}
+                  center={[EGYPT_CENTER.lat, EGYPT_CENTER.lng]}
                   zoom={12}
                   className="h-full w-full"
                   scrollWheelZoom

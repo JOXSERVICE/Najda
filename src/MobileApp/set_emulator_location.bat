@@ -1,10 +1,14 @@
 @echo off
 REM Set Android emulator location to Egyptian cities
-REM Usage: set_emulator_location.bat [city]
+REM Usage: set_emulator_location.bat <city>
 REM Cities: cairo, alexandria, giza, luxor, aswan, portsaid
 
 set CITY=%1
-if "%CITY%"=="" set CITY=cairo
+if "%CITY%"=="" (
+    echo Usage: set_emulator_location.bat ^<city^>
+    echo Available cities: cairo, alexandria, giza, luxor, aswan, portsaid
+    exit /b 1
+)
 
 if "%CITY%"=="cairo" (
     echo 🏙️ Setting location to Cairo, Egypt...

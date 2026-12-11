@@ -50,8 +50,12 @@ const SubmitSOSEmergencyPage: React.FC = () => {
         },
         (error) => {
           console.error('Location error:', error);
-          toast.error('Could not detect location. Please enable location access.');
-        }
+          setFormData(prev => ({ ...prev, latitude: undefined, longitude: undefined }));
+          toast.error(error.code === error.PERMISSION_DENIED
+            ? 'Location permission was denied. Enter coordinates manually or enable location access.'
+            : 'Could not detect your current location. Enter coordinates manually or retry.');
+        },
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
       );
     }
   }, []);
@@ -65,7 +69,7 @@ const SubmitSOSEmergencyPage: React.FC = () => {
       return;
     }
 
-    if (!formData.latitude || !formData.longitude) {
+    if (formData.latitude == null || formData.longitude == null) {
       toast.error('Location is required. Please enable location access or enter manually.');
       return;
     }

@@ -69,18 +69,19 @@ const SosScreen = ({ navigation }: any) => {
         console.log('📍 SOS location found:', latitude, longitude);
         await sendSOSWithLocation(latitude, longitude);
       },
-      async error => {
-        console.warn('📍 GPS failed for SOS, using default Cairo location');
+      error => {
         console.error('Location error:', error);
-        
-        // Use default Cairo location when GPS fails
-        const defaultLat = 30.0444;
-        const defaultLng = 31.2357;
-        
-        console.log('📍 Using default location for SOS:', defaultLat, defaultLng);
-        await sendSOSWithLocation(defaultLat, defaultLng);
+        setSending(false);
+        Alert.alert(
+          'Location unavailable',
+          error.code === 1
+            ? 'Location permission was denied. Enable location access before sending an SOS.'
+            : error.code === 3
+              ? 'Location request timed out. Move to an open area and retry.'
+              : 'Your current location is unavailable. Check GPS and retry.'
+        );
       },
-      { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 }
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
     );
   };
 
@@ -90,7 +91,7 @@ const SosScreen = ({ navigation }: any) => {
       const userId = await AsyncStorage.getItem('userId');
       const defaultMessage = 'Emergency! SOS sent from Najda.';
       console.log('🆘 Sending SOS with location:', latitude, longitude);
-      await axios.post(`${API_BASE_URL}/mobile/sos`, {
+      const response = await axios.post(`${API_BASE_URL}/mobile/sos`, {
         location: { lat: latitude, lng: longitude },
         message: defaultMessage,
         priority
@@ -101,7 +102,7 @@ const SosScreen = ({ navigation }: any) => {
       });
       console.log('✅ SOS sent successfully');
       // Store SOS ID for tracking
-      const sosId = err.response?.data?.data?._id;
+      const sosId = response.data?.data?._id;
       if (sosId) {
         await AsyncStorage.setItem('lastSOSId', sosId);
       }

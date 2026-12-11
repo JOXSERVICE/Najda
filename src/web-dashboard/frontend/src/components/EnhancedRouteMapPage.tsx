@@ -3,7 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { MapContainer, TileLayer, Marker, Popup, Polyline, Circle, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import toast from 'react-hot-toast';
-import { ArrowLeft, MapPin, Navigation, AlertTriangle } from 'lucide-react';
+import { ArrowLeft, MapPin, Navigation, AlertTriangle, Globe2 } from 'lucide-react';
 import 'leaflet/dist/leaflet.css';
 
 // Fix Leaflet default marker icons
@@ -97,6 +97,8 @@ const EnhancedRouteMapPage: React.FC<RouteMapViewProps> = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const mapRef = useRef<L.Map>(null);
+  const [language,setLanguage]=useState<'ar'|'en'>((localStorage.getItem('najda-language') as 'ar'|'en')||'ar');
+  const ar=language==='ar';
   
   // Get route data from navigation state
   const { fromCoords, toCoords, fromLocation, toLocation, route, safetyAnalysis } = location.state || {};
@@ -106,6 +108,12 @@ const EnhancedRouteMapPage: React.FC<RouteMapViewProps> = () => {
   );
   const [showDangerZones, setShowDangerZones] = useState(true);
   const [showRoute, setShowRoute] = useState(true);
+
+  useEffect(()=>{
+    localStorage.setItem('najda-language',language);
+    document.documentElement.lang=language;
+    document.documentElement.dir=ar?'rtl':'ltr';
+  },[language,ar]);
   
   useEffect(() => {
     if (!fromCoords || !toCoords || !route) {
@@ -144,7 +152,7 @@ const EnhancedRouteMapPage: React.FC<RouteMapViewProps> = () => {
   };
 
   return (
-    <div className="h-screen flex flex-col bg-gray-50">
+    <div className="h-screen flex flex-col bg-gray-50" dir={ar?'rtl':'ltr'}>
       {/* Header */}
       <div className="bg-gradient-to-r from-blue-600 to-green-600 text-white shadow-lg z-10">
         <div className="max-w-7xl mx-auto px-4 py-4">
@@ -155,12 +163,12 @@ const EnhancedRouteMapPage: React.FC<RouteMapViewProps> = () => {
                 className="flex items-center text-white hover:text-blue-100 transition-colors"
               >
                 <ArrowLeft className="h-5 w-5 mr-2" />
-                Back
+                {ar?'العودة':'Back'}
               </button>
               <div className="border-l border-white/30 pl-4">
                 <h1 className="text-xl font-bold flex items-center gap-2">
                   <Navigation className="h-6 w-6" />
-                  Interactive Route Map
+                  {ar?'خريطة المسار التفاعلية':'Interactive Route Map'}
                 </h1>
                 <p className="text-blue-100 text-sm">
                   {fromLocation} → {toLocation}
@@ -169,13 +177,16 @@ const EnhancedRouteMapPage: React.FC<RouteMapViewProps> = () => {
             </div>
             
             <div className="flex items-center gap-3">
+              <button type="button" onClick={()=>setLanguage(ar?'en':'ar')} className="flex items-center gap-2 bg-white/15 border border-white/30 rounded-full px-3 py-2 text-sm font-bold">
+                <Globe2 className="h-4 w-4"/>{ar?'English':'العربي'}
+              </button>
               {safetyAnalysis && (
                 <div className={`px-4 py-2 rounded-lg font-bold text-sm ${
                   safetyAnalysis.isSafe 
                     ? 'bg-green-500 text-white' 
                     : 'bg-red-500 text-white'
                 }`}>
-                  {safetyAnalysis.isSafe ? 'No known verified hazards' : `⚠️ ${safetyAnalysis.intersections.length} HAZARDS`}
+                  {safetyAnalysis.isSafe ? (ar?'لا توجد مخاطر مؤكدة معروفة':'No known verified hazards') : `⚠️ ${safetyAnalysis.intersections.length} ${ar?'مخاطر':'HAZARDS'}`}
                 </div>
               )}
             </div>
@@ -245,7 +256,7 @@ const EnhancedRouteMapPage: React.FC<RouteMapViewProps> = () => {
           <Marker position={fromCoords} icon={createStartIcon()}>
             <Popup>
               <div className="p-2">
-                <h3 className="font-bold text-green-700 mb-1">🚗 Starting Point</h3>
+                <h3 className="font-bold text-green-700 mb-1">🚗 {ar?'نقطة البداية':'Starting Point'}</h3>
                 <p className="text-sm text-gray-700">{fromLocation}</p>
                 <p className="text-xs text-gray-500 mt-1">
                   {fromCoords[0].toFixed(5)}, {fromCoords[1].toFixed(5)}
@@ -258,7 +269,7 @@ const EnhancedRouteMapPage: React.FC<RouteMapViewProps> = () => {
           <Marker position={toCoords} icon={createEndIcon()}>
             <Popup>
               <div className="p-2">
-                <h3 className="font-bold text-blue-700 mb-1">🎯 Destination</h3>
+                <h3 className="font-bold text-blue-700 mb-1">🎯 {ar?'الوجهة':'Destination'}</h3>
                 <p className="text-sm text-gray-700">{toLocation}</p>
                 <p className="text-xs text-gray-500 mt-1">
                   {toCoords[0].toFixed(5)}, {toCoords[1].toFixed(5)}
@@ -348,17 +359,17 @@ const EnhancedRouteMapPage: React.FC<RouteMapViewProps> = () => {
         <div className="absolute bottom-6 right-6 bg-white rounded-lg shadow-xl p-4 z-[1000] max-w-xs">
           <h4 className="font-bold text-gray-900 mb-3 flex items-center gap-2">
             <MapPin className="h-4 w-4" />
-            Map Legend
+            {ar?'مفتاح الخريطة':'Map Legend'}
           </h4>
           
           <div className="space-y-2 text-sm">
             <div className="flex items-center gap-2">
               <span className="text-xl">🚗</span>
-              <span className="text-gray-700">Starting Point</span>
+              <span className="text-gray-700">{ar?'نقطة البداية':'Starting Point'}</span>
             </div>
             <div className="flex items-center gap-2">
               <span className="text-xl">🎯</span>
-              <span className="text-gray-700">Destination</span>
+              <span className="text-gray-700">{ar?'الوجهة':'Destination'}</span>
             </div>
             <div className="flex items-center gap-2">
               <div className="w-8 h-1 bg-blue-500" style={{ borderStyle: 'dashed' }}></div>
@@ -401,7 +412,7 @@ const EnhancedRouteMapPage: React.FC<RouteMapViewProps> = () => {
                   <div className="flex items-center gap-2">
                     <div className="w-3 h-3 bg-green-500 rounded-full animate-pulse"></div>
                     <p className="text-green-800 font-semibold">
-                      ✅ Safe route - No hazards detected
+                      {ar?'لا توجد مخاطر مؤكدة معروفة في البيانات المتاحة':'No known verified hazards in available data'}
                     </p>
                   </div>
                 ) : (
@@ -418,7 +429,7 @@ const EnhancedRouteMapPage: React.FC<RouteMapViewProps> = () => {
                 onClick={() => navigate('/citizen/safe-routes')}
                 className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg font-semibold transition-colors"
               >
-                Plan Another Route
+                {ar?'تخطيط مسار آخر':'Plan Another Route'}
               </button>
             </div>
           </div>

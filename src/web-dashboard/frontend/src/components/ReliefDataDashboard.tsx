@@ -16,39 +16,52 @@ export default function ReliefDataDashboard() {
   const [requests, setRequests] = useState<EmergencyRequest[]>([]);
   const [contributions, setContributions] = useState<Contribution[]>([]);
   const [loading, setLoading] = useState(false);
-  const [location, setLocation] = useState({ lat: 30.0444, lng: 31.2357 }); // Cairo default
+  const [location, setLocation] = useState<{ lat?: number; lng?: number } | null>(null);
   const [radius, setRadius] = useState(50);
   const [campType, setCampType] = useState<'emergency' | 'temporary' | 'permanent'>('emergency');
 
   useEffect(() => {
     fetchData();
-  }, [activeTab, radius, campType]);
+  }, [activeTab, radius, campType, location]);
+
+  useEffect(() => {
+    if (!navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => setLocation({ lat: coords.latitude, lng: coords.longitude }),
+      (error) => {
+        console.error('Relief data location unavailable:', error);
+        toast.error(error.code === error.PERMISSION_DENIED
+          ? 'Location permission was denied. Enter a search center manually.'
+          : 'Current location is unavailable. Enter a search center manually.');
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+    );
+  }, []);
 
   const fetchData = async () => {
     setLoading(true);
+    const locationParams = location &&
+      typeof location.lat === 'number' && Number.isFinite(location.lat) &&
+      typeof location.lng === 'number' && Number.isFinite(location.lng)
+      ? { lat: location.lat, lng: location.lng, radius }
+      : {};
     try {
       switch (activeTab) {
         case 'camps':
           const campsResponse = await externalDataService.getReliefCamps(campType, {
-            lat: location.lat,
-            lng: location.lng,
-            radius,
+            ...locationParams,
           });
           setCamps(campsResponse.data || []);
           break;
         case 'requests':
           const requestsResponse = await externalDataService.getEmergencyRequests({
-            lat: location.lat,
-            lng: location.lng,
-            radius,
+            ...locationParams,
           });
           setRequests(requestsResponse.data || []);
           break;
         case 'contributions':
           const contributionsResponse = await externalDataService.getNearbyContributions({
-            lat: location.lat,
-            lng: location.lng,
-            radius,
+            ...locationParams,
           });
           setContributions(contributionsResponse.data || []);
           break;
@@ -100,10 +113,13 @@ export default function ReliefDataDashboard() {
               </label>
               <input
                 type="number"
-                value={location.lat}
-                onChange={(e) => setLocation({ ...location, lat: parseFloat(e.target.value) })}
+                value={location?.lat ?? ''}
+                onChange={(e) => setLocation(prev => ({
+                  ...prev,
+                  lat: e.target.value === '' ? undefined : Number(e.target.value)
+                }))}
                 className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                step="0.0001"
+                step="any"
               />
             </div>
             <div>
@@ -112,10 +128,13 @@ export default function ReliefDataDashboard() {
               </label>
               <input
                 type="number"
-                value={location.lng}
-                onChange={(e) => setLocation({ ...location, lng: parseFloat(e.target.value) })}
+                value={location?.lng ?? ''}
+                onChange={(e) => setLocation(prev => ({
+                  ...prev,
+                  lng: e.target.value === '' ? undefined : Number(e.target.value)
+                }))}
                 className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                step="0.0001"
+                step="any"
               />
             </div>
             <div>

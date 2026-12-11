@@ -92,11 +92,9 @@ const RiskMapScreen: React.FC<RiskMapScreenProps> = ({ navigation }) => {
 
       // NDX service disabled for performance
       const useNDX = false;
-      if (useNDX) {
+      if (useNDX && userLocation) {
         try {
-          const userLocationForNDX = userLocation 
-            ? { lat: userLocation.latitude, lng: userLocation.longitude }
-            : { lat: 30.0444, lng: 31.2357 };
+          const userLocationForNDX = { lat: userLocation.latitude, lng: userLocation.longitude };
           
           const ndxResult = await NDXService.getDisasterInfo(userLocationForNDX);
           if (ndxResult.success && ndxResult.data) {
@@ -278,15 +276,14 @@ const RiskMapScreen: React.FC<RiskMapScreenProps> = ({ navigation }) => {
           },
           (err) => {
             console.warn('Geolocation error:', err?.message || err);
-            // Use default Cairo location when GPS fails
-            const defaultLocation = { latitude: 30.0444, longitude: 31.2357 };
-            setUserLocation(defaultLocation);
+            setUserLocation(null);
+            Alert.alert('Location unavailable', 'Enable location access to show your position on the risk map.');
           },
-          { enableHighAccuracy: false, timeout: 5000, maximumAge: 300000 } // Reduced timeout to 5s, cache for 5 minutes
+          { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
         );
       } else {
-        // If no permission, use default location
-        setUserLocation({ latitude: 30.0444, longitude: 31.2357 });
+        setUserLocation(null);
+        Alert.alert('Location permission required', 'Allow location access to show your position on the risk map.');
       }
     })();
   }, []);

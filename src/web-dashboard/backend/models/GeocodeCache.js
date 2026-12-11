@@ -38,4 +38,6 @@ const GeocodeCacheSchema = new mongoose.Schema({
   collection: 'geocode_cache'
 });
 
+GeocodeCacheSchema.index({ updated_at: 1 }, { expireAfterSeconds: 86400 });
+
 module.exports = mongoose.model('GeocodeCache', GeocodeCacheSchema);

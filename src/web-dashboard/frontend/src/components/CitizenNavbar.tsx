@@ -5,7 +5,6 @@ import {
   X,
   Phone,
   AlertTriangle,
-  Package,
   Map,
   MessageSquare,
   Users,
@@ -18,6 +17,7 @@ import {
   ChevronDown,
   FileWarning,
   ExternalLink,
+  Building2,
 } from 'lucide-react';
 import { citizenAuthService, CitizenUser } from '../services/citizenAuthService';
 import toast from 'react-hot-toast';
@@ -43,7 +43,6 @@ const CitizenNavbar: React.FC = () => {
   const primaryNavItems: NavItem[] = [
     { path: '/citizen', label: 'Home', icon: Home },
     { path: '/citizen/route-watch', label: 'Najda Routes', shortLabel: 'Routes', icon: Navigation },
-    { path: '/citizen/relief-tracker', label: 'Relief', icon: Package },
     { path: '/missing-persons/search', label: 'Missing', icon: Search },
   ];
 
@@ -73,6 +72,12 @@ const CitizenNavbar: React.FC = () => {
       label: 'Volunteer',
       icon: Users,
       description: 'Register to support relief efforts',
+    },
+    {
+      path: '/citizen/road-authority',
+      label: 'Road Authority',
+      icon: Building2,
+      description: 'Register an organization for administrator verification',
     },
   ];
 

@@ -150,8 +150,16 @@ const CivilianResponderDashboardScreen = ({ route, navigation }: any) => {
         }
       },
       (error) => {
-        Alert.alert('Error', 'Failed to get GPS location');
-      }
+        Alert.alert(
+          'Location unavailable',
+          error.code === 1
+            ? 'Location permission was denied. Enable location access and retry.'
+            : error.code === 3
+              ? 'Location request timed out. Move to an open area and retry.'
+              : 'Your current location is unavailable. Check GPS and retry.'
+        );
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
     );
   };
   
@@ -190,7 +198,8 @@ const CivilianResponderDashboardScreen = ({ route, navigation }: any) => {
           
           Alert.alert('Success', `Status updated to ${status}`);
           loadActiveResponse();
-        }
+        },
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
       );
     } catch (error) {
       console.error('Error updating status:', error);

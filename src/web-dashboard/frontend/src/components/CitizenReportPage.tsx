@@ -16,6 +16,7 @@ const CitizenReportPage: React.FC = () => {
   const [reportType, setReportType] = useState<ReportType>('food');
   const [description, setDescription] = useState('');
   const [location, setLocation] = useState<Location | null>(null);
+  const [locationError, setLocationError] = useState('');
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [privacyConsent, setPrivacyConsent] = useState(false);
@@ -25,6 +26,8 @@ const CitizenReportPage: React.FC = () => {
   }, []);
 
   const getCurrentLocation = () => {
+    setLocation(null);
+    setLocationError('');
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
         (position) => {
@@ -35,12 +38,17 @@ const CitizenReportPage: React.FC = () => {
         },
         (error) => {
           console.error('Location error:', error);
-          setLocation({ lat: 30.0444, lng: 31.2357 });
-          toast.error('Using default location. Enable GPS for accuracy.');
-        }
+          setLocationError(error.code === error.PERMISSION_DENIED
+            ? 'Location permission was denied. Enable location access and retry.'
+            : error.code === error.TIMEOUT
+              ? 'Location request timed out. Move to an open area and retry.'
+              : 'Your current location is unavailable. Check GPS and retry.');
+          toast.error('Could not detect your current location.');
+        },
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
       );
     } else {
-      setLocation({ lat: 30.0444, lng: 31.2357 });
+      setLocationError('Geolocation is not supported by this device.');
     }
   };
 
@@ -211,8 +219,9 @@ const CitizenReportPage: React.FC = () => {
                 </div>
               </div>
             ) : (
-              <p className="text-gray-500">Getting location...</p>
+              <p className="text-gray-500">{locationError || 'Getting location...'}</p>
             )}
+            <button type="button" onClick={getCurrentLocation} className="mt-2 text-sm text-blue-600 underline">Re-detect location</button>
           </div>
 
           {/* Description */}

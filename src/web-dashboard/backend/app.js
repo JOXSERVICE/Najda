@@ -185,7 +185,7 @@ app.get('/api/geocode/reverse', async (req, res) => {
   try {
     const { lat, lon } = req.query;
     
-    if (!lat || !lon) {
+    if (lat == null || lon == null) {
       console.log('❌ Geocoding error: Missing lat/lon parameters');
       return res.status(400).json({ 
         success: false, 
@@ -193,11 +193,14 @@ app.get('/api/geocode/reverse', async (req, res) => {
       });
     }
 
-    const data = await lookupAddress(lat, lon);
-    if (!data.address) {
+    const fresh = req.query.fresh === 'true' || req.query.fresh === '1';
+    const language = req.query.lang === 'en' ? 'en' : 'ar';
+    if (fresh) res.set('Cache-Control', 'no-store');
+    const data = await lookupAddress(lat, lon, { fresh, language });
+    if (!data.address && !data.display_name) {
       return res.status(404).json({ 
         success: false, 
-        message: 'العنوان غير متاح',
+        message: language === 'ar' ? 'العنوان غير متاح' : 'Address unavailable',
         data
       });
     }
@@ -211,7 +214,6 @@ app.get('/api/geocode/reverse', async (req, res) => {
     return res.status(500).json({ 
       success: false, 
       error: 'Failed to fetch location data',
-      fallback: true,
       details: error.message
     });
   }

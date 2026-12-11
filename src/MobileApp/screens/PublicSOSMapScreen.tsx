@@ -63,9 +63,10 @@ const PublicSOSMapScreen = ({ navigation }: any) => {
       },
       (error) => {
         console.error('Error getting location:', error);
-        // Default to Cairo
-        setUserLocation({ lat: 30.0444, lng: 31.2357 });
-      }
+        setUserLocation(null);
+        Alert.alert('Location unavailable', 'Enable location access to find nearby SOS signals.');
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
     );
   };
   

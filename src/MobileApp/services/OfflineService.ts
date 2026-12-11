@@ -18,8 +18,8 @@ export class OfflineService {
         _id: 'mock-flood-1',
         type: 'flood',
         severity: 'high',
-        location: { lat: 30.0444, lng: 31.2357 },
-        description: 'Demo alert: heavy rainfall causing urban flooding in Cairo.',
+        location: null,
+        description: 'Demo alert: heavy rainfall causing urban flooding.',
         timestamp: new Date().toISOString(),
         status: 'active'
       },
@@ -27,8 +27,8 @@ export class OfflineService {
         _id: 'mock-landslide-1',
         type: 'landslide',
         severity: 'medium',
-        location: { lat: 31.2001, lng: 29.9187 },
-        description: 'Demo alert: road hazard in Alexandria after heavy rain.',
+        location: null,
+        description: 'Demo alert: road hazard after heavy rain.',
         timestamp: new Date().toISOString(),
         status: 'active'
       },
@@ -36,8 +36,8 @@ export class OfflineService {
         _id: 'mock-weather-1',
         type: 'weather',
         severity: 'low',
-        location: { lat: 25.6872, lng: 32.6396 },
-        description: 'Demo alert: strong winds and rainfall expected in Luxor.',
+        location: null,
+        description: 'Demo alert: strong winds and rainfall expected.',
         timestamp: new Date().toISOString(),
         status: 'warning'
       }
@@ -71,7 +71,7 @@ export class OfflineService {
       {
         id: 'mock-alert-1',
         type: 'Weather Alert',
-        location: 'Cairo, Egypt',
+        location: 'Location unavailable offline',
         severity: 'high',
         timestamp: new Date().toISOString(),
         description: 'Heavy rainfall warning - flooding expected in low-lying areas'
@@ -79,7 +79,7 @@ export class OfflineService {
       {
         id: 'mock-alert-2',
         type: 'Landslide Warning',
-        location: 'Alexandria, Egypt',
+        location: 'Location unavailable offline',
         severity: 'medium',
         timestamp: new Date().toISOString(),
         description: 'Landslide risk in hilly areas due to prolonged rainfall'
@@ -92,10 +92,10 @@ export class OfflineService {
     return [
       {
         id: 'mock-resource-1',
-        name: 'Demo Emergency Shelter - Cairo',
+        name: 'Demo Emergency Shelter',
         type: 'shelter',
-        location: { lat: 30.0444, lng: 31.2357 },
-        address: 'Demo location, Cairo',
+        location: null,
+        address: 'Location unavailable offline',
         capacity: 500,
         available: true
       },
@@ -103,8 +103,8 @@ export class OfflineService {
         id: 'mock-resource-2',
         name: 'Medical Center - National Hospital',
         type: 'medical',
-        location: { lat: 30.0444, lng: 31.2357 },
-        address: 'Demo location, Cairo',
+        location: null,
+        address: 'Location unavailable offline',
         available: true
       }
     ];

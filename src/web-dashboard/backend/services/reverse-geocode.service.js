@@ -2,29 +2,29 @@ const axios = require('axios');
 const GeocodeCache = require('../models/GeocodeCache');
 
 const MIN_REQUEST_INTERVAL_MS = 1100;
+const CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const inFlightLookups = new Map();
 let requestQueue = Promise.resolve();
 let lastRequestAt = 0;
 
-const getAddressParts = (data) => {
+const getAddressParts = (data, language = 'ar') => {
   const address = data?.address || {};
-  const landmark = address.neighbourhood || address.suburb || address.quarter || '';
-  const locality = address.city || address.town || address.village || address.municipality || '';
+  const landmark = address.neighbourhood || address.quarter || address.hamlet || address.suburb || '';
+  const locality = address.village || address.hamlet || address.suburb || address.town ||
+    address.city || address.municipality || '';
   const road = address.road || address.pedestrian || address.residential || '';
-  const parts = [road, landmark, locality, address.state_district || address.county]
+  const parts = [road, landmark, locality, address.state_district || address.county, address.state]
     .filter((part, index, list) => typeof part === 'string' && part.trim() && list.indexOf(part) === index);
 
   return {
-    address: parts.slice(0, 4).join('، ') || '',
+    address: parts.join(language === 'ar' ? '، ' : ', ') || '',
     landmark,
     address_parts: address,
     display_name: data?.display_name || ''
   };
 };
 
-const roundForCache = (coordinate) => Math.round(coordinate * 100000) / 100000;
-
-async function lookupAddress(lat, lng) {
+async function lookupAddress(lat, lng, { fresh = false, language = 'ar' } = {}) {
   const latitude = Number(lat);
   const longitude = Number(lng);
   if (!Number.isFinite(latitude) || !Number.isFinite(longitude) ||
@@ -32,20 +32,25 @@ async function lookupAddress(lat, lng) {
     throw new Error('Valid latitude and longitude are required.');
   }
 
-  const roundedLat = roundForCache(latitude);
-  const roundedLng = roundForCache(longitude);
-  const key = `${roundedLat},${roundedLng}`;
-  const cached = await GeocodeCache.findOne({ key }).lean();
-  if (cached) {
-    return {
-      address: cached.address || '',
-      landmark: cached.landmark || '',
-      address_parts: cached.address_parts || {},
-      display_name: cached.display_name || ''
-    };
+  const preferredLanguage = language === 'en' ? 'en' : 'ar';
+  const key = `${latitude},${longitude}:${preferredLanguage}`;
+  const inFlightKey = `${key}:${fresh ? 'fresh' : 'cached'}`;
+  if (!fresh) {
+    const cached = await GeocodeCache.findOne({
+      key,
+      updated_at: { $gte: new Date(Date.now() - CACHE_MAX_AGE_MS) }
+    }).lean();
+    if (cached) {
+      return {
+        address: cached.address || '',
+        landmark: cached.landmark || '',
+        address_parts: cached.address_parts || {},
+        display_name: cached.display_name || ''
+      };
+    }
   }
 
-  if (inFlightLookups.has(key)) return inFlightLookups.get(key);
+  if (inFlightLookups.has(inFlightKey)) return inFlightLookups.get(inFlightKey);
 
   const lookup = requestQueue.then(async () => {
     const waitMs = Math.max(0, MIN_REQUEST_INTERVAL_MS - (Date.now() - lastRequestAt));
@@ -57,10 +62,10 @@ async function lookupAddress(lat, lng) {
       {
         params: {
           format: 'jsonv2',
-          lat: roundedLat,
-          lon: roundedLng,
+          lat: latitude,
+          lon: longitude,
           addressdetails: 1,
-          'accept-language': 'ar'
+          'accept-language': preferredLanguage
         },
         timeout: 8000,
         headers: {
@@ -69,22 +74,24 @@ async function lookupAddress(lat, lng) {
         }
       }
     );
-    const result = getAddressParts(response.data);
-    await GeocodeCache.findOneAndUpdate(
-      { key },
-      { $set: { key, lat: roundedLat, lng: roundedLng, ...result, updated_at: new Date() } },
-      { upsert: true, new: true, setDefaultsOnInsert: true }
-    );
+    const result = getAddressParts(response.data, preferredLanguage);
+    if (!fresh) {
+      await GeocodeCache.findOneAndUpdate(
+        { key },
+        { $set: { key, lat: latitude, lng: longitude, ...result, updated_at: new Date() } },
+        { upsert: true, new: true, setDefaultsOnInsert: true }
+      );
+    }
     return result;
   });
 
   requestQueue = lookup.catch(() => {});
-  inFlightLookups.set(key, lookup);
+  inFlightLookups.set(inFlightKey, lookup);
   try {
     return await lookup;
   } finally {
-    inFlightLookups.delete(key);
+    inFlightLookups.delete(inFlightKey);
   }
 }
 
-module.exports = { lookupAddress };
+module.exports = { lookupAddress, getAddressParts };

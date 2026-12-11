@@ -34,9 +34,14 @@ const VolunteerFormPage: React.FC = () => {
             lng: position.coords.longitude
           });
         },
-        () => {
-          setUserLocation({ lat: 30.0444, lng: 31.2357 }); // Default to Cairo
-        }
+        (error) => {
+          console.error('Location error:', error);
+          setUserLocation(null);
+          toast.error(error.code === error.PERMISSION_DENIED
+            ? 'Location permission was denied. Enable GPS and retry.'
+            : 'Could not detect your current location. Check GPS and retry.');
+        },
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
       );
     }
   }, []);
@@ -87,7 +92,7 @@ const VolunteerFormPage: React.FC = () => {
 
       if (response.data.success) {
         toast.success('Thank you! Your volunteer registration has been submitted.');
-        setTimeout(() => navigate('/citizen/relief-tracker'), 2000);
+        setTimeout(() => navigate('/citizen'), 2000);
       }
     } catch (error: any) {
       console.error('Volunteer registration error:', error);
@@ -105,7 +110,7 @@ const VolunteerFormPage: React.FC = () => {
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-4">
               <button
-                onClick={() => navigate('/citizen/relief-tracker')}
+                onClick={() => navigate('/citizen')}
                 className="p-2 hover:bg-white/20 rounded-lg transition-colors"
               >
                 <ArrowLeft className="h-6 w-6" />
@@ -368,7 +373,7 @@ const VolunteerFormPage: React.FC = () => {
             <div className="flex items-center justify-between flex-wrap md:flex-nowrap gap-y-4 md:gap-y-0">
               <button
                 type="button"
-                onClick={() => navigate('/citizen/relief-tracker')}
+                onClick={() => navigate('/citizen')}
                 className="px-6 py-3 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors w-full sm:w-auto"
               >
                 Cancel

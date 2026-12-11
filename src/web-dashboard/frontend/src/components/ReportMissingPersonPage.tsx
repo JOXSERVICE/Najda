@@ -6,6 +6,13 @@ import { useAuth } from '../contexts/AuthContext';
 import { submitMissingPerson } from '../services/missingPersonService';
 import { CreateMissingPersonRequest } from '../types/missingPerson';
 
+type ReportFormData = Omit<CreateMissingPersonRequest, 'last_seen_location'> & {
+  last_seen_location: Omit<CreateMissingPersonRequest['last_seen_location'], 'lat' | 'lng'> & {
+    lat?: number;
+    lng?: number;
+  };
+};
+
 const ReportMissingPersonPage: React.FC = () => {
   const navigate = useNavigate();
   const { token, user } = useAuth();
@@ -14,9 +21,11 @@ const ReportMissingPersonPage: React.FC = () => {
   const [step, setStep] = useState<'upload' | 'review' | 'submitted'>('upload');
   const [imagePreview, setImagePreview] = useState<string>('');
   const [submitting, setSubmitting] = useState(false);
+  const [locationError, setLocationError] = useState('');
+  const [locationLoading, setLocationLoading] = useState(false);
   
   // Form Data
-  const [formData, setFormData] = useState<CreateMissingPersonRequest>({
+  const [formData, setFormData] = useState<ReportFormData>({
     full_name: '',
     age: undefined,
     gender: 'male',
@@ -29,8 +38,6 @@ const ReportMissingPersonPage: React.FC = () => {
     identifying_marks: '',
     last_seen_date: new Date(),
     last_seen_location: {
-      lat: 30.0444,
-      lng: 31.2357,
       address: '',
       city: '',
       district: ''
@@ -53,6 +60,20 @@ const ReportMissingPersonPage: React.FC = () => {
 
   // Get user location
   useEffect(() => {
+    getCurrentLocation();
+  }, []);
+
+  const getCurrentLocation = () => {
+    setLocationLoading(true);
+    setLocationError('');
+    setFormData(prev => ({
+      ...prev,
+      last_seen_location: {
+        ...prev.last_seen_location,
+        lat: undefined,
+        lng: undefined
+      }
+    }));
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
         (position) => {
@@ -64,13 +85,24 @@ const ReportMissingPersonPage: React.FC = () => {
               lng: position.coords.longitude
             }
           }));
+          setLocationLoading(false);
         },
         (error) => {
-          console.log('Location access denied:', error);
-        }
+          console.error('Location access failed:', error);
+          setLocationError(error.code === error.PERMISSION_DENIED
+            ? 'Location permission was denied. Enter coordinates manually or enable location access.'
+            : error.code === error.TIMEOUT
+              ? 'Location request timed out. Enter coordinates manually or retry.'
+              : 'Your current location is unavailable. Enter coordinates manually or retry.');
+          setLocationLoading(false);
+        },
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
       );
+    } else {
+      setLocationError('Geolocation is not supported. Enter coordinates manually.');
+      setLocationLoading(false);
     }
-  }, []);
+  };
 
   // Handle image selection
   const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -111,12 +143,24 @@ const ReportMissingPersonPage: React.FC = () => {
       toast.error('Please provide your name');
       return;
     }
+    const latitude = formData.last_seen_location.lat;
+    const longitude = formData.last_seen_location.lng;
+    if (typeof latitude !== 'number' || !Number.isFinite(latitude) ||
+        typeof longitude !== 'number' || !Number.isFinite(longitude)) {
+      toast.error('Enter valid coordinates for the last seen location.');
+      return;
+    }
 
     setSubmitting(true);
 
     try {
       const submitData: CreateMissingPersonRequest = {
         ...formData,
+        last_seen_location: {
+          ...formData.last_seen_location,
+          lat: latitude,
+          lng: longitude
+        },
         data_source: 'manual',
         photo_urls: imagePreview ? [imagePreview] : []
       };
@@ -451,6 +495,50 @@ const ReportMissingPersonPage: React.FC = () => {
                   className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                   placeholder="Enter detailed address"
                 />
+                <p className="mt-2 text-sm text-gray-600">
+                  {locationLoading ? 'Detecting current location...' : locationError || 'Use detected coordinates or enter the last-seen location manually.'}
+                </p>
+                <button type="button" onClick={getCurrentLocation} disabled={locationLoading} className="mt-2 text-sm text-blue-600 underline disabled:opacity-50">
+                  {locationLoading ? 'Detecting location...' : 'Re-detect current location'}
+                </button>
+                <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <label className="block text-sm font-medium text-gray-700">
+                    Latitude *
+                    <input
+                      type="number"
+                      step="any"
+                      required
+                      value={formData.last_seen_location.lat ?? ''}
+                      onChange={(e) => setFormData({
+                        ...formData,
+                        last_seen_location: {
+                          ...formData.last_seen_location,
+                          lat: e.target.value === '' ? undefined : Number(e.target.value)
+                        }
+                      })}
+                      className="mt-1 w-full px-4 py-2 border border-gray-300 rounded-lg"
+                      placeholder="Enter latitude"
+                    />
+                  </label>
+                  <label className="block text-sm font-medium text-gray-700">
+                    Longitude *
+                    <input
+                      type="number"
+                      step="any"
+                      required
+                      value={formData.last_seen_location.lng ?? ''}
+                      onChange={(e) => setFormData({
+                        ...formData,
+                        last_seen_location: {
+                          ...formData.last_seen_location,
+                          lng: e.target.value === '' ? undefined : Number(e.target.value)
+                        }
+                      })}
+                      className="mt-1 w-full px-4 py-2 border border-gray-300 rounded-lg"
+                      placeholder="Enter longitude"
+                    />
+                  </label>
+                </div>
               </div>
 
               <div>

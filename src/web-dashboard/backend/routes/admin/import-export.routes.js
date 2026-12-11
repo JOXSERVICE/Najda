@@ -174,8 +174,8 @@ router.get('/template', authenticateToken, requireAdmin, async (req, res) => {
       type: 'flood', // flood, landslide, cyclone, fire, earthquake, drought, tsunami
       severity: 'high', // low, medium, high, critical
       description: 'Detailed description of the disaster event',
-      'location.lat': 26.8206,
-      'location.lng': 30.8025,
+      'location.lat': '',
+      'location.lng': '',
       status: 'active', // active, monitoring, resolved, archived
       priority_level: 'high', // low, medium, high, critical, emergency
       incident_commander: 'Commander Name',

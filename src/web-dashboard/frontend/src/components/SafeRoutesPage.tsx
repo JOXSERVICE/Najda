@@ -108,7 +108,7 @@ const SafeRoutesPage: React.FC = () => {
 
     try {
       const response = await fetch(
-        `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)},Egypt&countrycodes=eg&limit=5&addressdetails=1`,
+        `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=5&addressdetails=1`,
         { 
           signal: controller.signal,
           headers: { 
@@ -201,8 +201,13 @@ const SafeRoutesPage: React.FC = () => {
       return;
     }
 
-    if (fromLocation === toLocation) {
-      toast.error('Origin and destination must be different');
+    if (calculateDistance(
+      fromCoords[0],
+      fromCoords[1],
+      toCoords[0],
+      toCoords[1]
+    ) < 0.05) {
+      toast.error('Origin and destination must be at least 50 meters apart');
       return;
     }
 

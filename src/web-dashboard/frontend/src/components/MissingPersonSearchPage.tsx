@@ -32,7 +32,11 @@ const MissingPersonSearchPage: React.FC = () => {
         },
         (error) => {
           console.log('Location access denied:', error);
-        }
+          toast.error(error.code === error.PERMISSION_DENIED
+            ? 'Location permission was denied. Search manually or enable location access.'
+            : 'Could not detect your current location. Search manually or retry.');
+        },
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
       );
     }
   }, []);
@@ -97,7 +101,7 @@ const MissingPersonSearchPage: React.FC = () => {
     <div className="min-h-screen bg-gray-50">
       {/* Header */}
       <div className="bg-white shadow-sm border-b">
-        <div className="max-w-7xl mx-auto px-4 py-4">
+        <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-4">
               <button
@@ -121,9 +125,9 @@ const MissingPersonSearchPage: React.FC = () => {
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto px-4 py-6">
+      <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
         {/* Search & Filters */}
-        <div className="bg-white rounded-lg shadow-md p-6 mb-6">
+        <div className="bg-white rounded-lg shadow-md p-6 sm:p-8 mb-6">
           <form onSubmit={handleSearch} className="space-y-4">
             <div className="flex gap-4">
               <div className="flex-1">
@@ -229,7 +233,7 @@ const MissingPersonSearchPage: React.FC = () => {
               </p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-5 gap-6">
               {missingPersons.map((person) => (
                 <div
                   key={person._id}
@@ -323,7 +327,7 @@ const MissingPersonSearchPage: React.FC = () => {
         {/* Detail Modal */}
         {selectedPerson && (
           <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4 overflow-y-auto">
-            <div className="bg-white rounded-lg p-6 max-w-2xl w-full my-8">
+            <div className="bg-white rounded-lg p-6 max-w-4xl w-full my-8">
               <div className="flex items-start justify-between mb-4">
                 <div className="flex-1">
                   <div className="flex items-start gap-3 mb-2">

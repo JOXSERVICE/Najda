@@ -1,6 +1,6 @@
 import React from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { Home, AlertTriangle, Navigation, Package, Map } from 'lucide-react';
+import { Home, AlertTriangle, Navigation, Map } from 'lucide-react';
 
 const MobileBottomNav: React.FC = () => {
   const navigate = useNavigate();
@@ -10,7 +10,6 @@ const MobileBottomNav: React.FC = () => {
     { path: '/citizen', label: 'Home', icon: Home },
     { path: '/citizen/sos', label: 'SOS', icon: AlertTriangle, isDanger: true },
     { path: '/citizen/route-watch', label: 'Routes', icon: Navigation },
-    { path: '/citizen/relief-tracker', label: 'Relief', icon: Package },
     { path: '/citizen/map', label: 'Map', icon: Map },
   ];
 
@@ -21,7 +20,7 @@ const MobileBottomNav: React.FC = () => {
       className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-gradient-to-r from-indigo-600 via-indigo-600 to-violet-600 text-white rounded-t-3xl shadow-[0_-8px_30px_rgba(79,70,229,0.28)] border-t border-white/15"
       aria-label="Mobile Bottom Navigation"
     >
-      <div className="grid grid-cols-5 items-center px-2 py-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
+      <div className="grid grid-cols-4 items-center px-2 py-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
         {items.map((item) => {
           const Icon = item.icon;
           const active = isActive(item.path);

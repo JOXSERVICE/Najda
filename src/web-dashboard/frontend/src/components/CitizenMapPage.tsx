@@ -131,6 +131,7 @@ const CitizenMapPage: React.FC = () => {
   const [userReports, setUserReports] = useState<UserReport[]>([]);
   const [hazards, setHazards] = useState<Hazard[]>([]);
   const [loading, setLoading] = useState(true);
+  const [locationError, setLocationError] = useState('');
   const [showFloods, setShowFloods] = useState(true);
   const [showDisasters, setShowDisasters] = useState(true);
   const [showReliefCamps, setShowReliefCamps] = useState(true);
@@ -151,6 +152,8 @@ const CitizenMapPage: React.FC = () => {
   }, []);
 
   const getCurrentLocation = () => {
+    setUserLocation(null);
+    setLocationError('');
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
         (position) => {
@@ -161,11 +164,16 @@ const CitizenMapPage: React.FC = () => {
         },
         (error) => {
           console.error('Location error:', error);
-          setUserLocation({ lat: 30.0444, lng: 31.2357 }); // Default to Cairo
-        }
+          setLocationError(error.code === error.PERMISSION_DENIED
+            ? 'Location permission was denied. Enable location access to center the map on you.'
+            : error.code === error.TIMEOUT
+              ? 'Location request timed out. Retry in an open area.'
+              : 'Your current location is unavailable. Check GPS and retry.');
+        },
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
       );
     } else {
-      setUserLocation({ lat: 30.0444, lng: 31.2357 });
+      setLocationError('Geolocation is not supported by this device.');
     }
   };
 
@@ -355,6 +363,15 @@ const CitizenMapPage: React.FC = () => {
           </button>
         </div>
       </header>
+
+      {locationError && (
+        <div role="alert" className="bg-amber-50 border-b border-amber-200 px-4 py-2 text-sm text-amber-900">
+          {locationError}
+          <button type="button" onClick={getCurrentLocation} className="ml-3 font-semibold underline">
+            Re-detect location
+          </button>
+        </div>
+      )}
 
       {/* Layer Controls */}
       <div className="bg-white/90 border-b border-slate-200/80">

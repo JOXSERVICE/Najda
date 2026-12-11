@@ -74,7 +74,6 @@ export const ndxService = {
         updatedAt: consent.createdAt,
         expiresAt: consent.expiresAt,
         requester: consent.individualId || 'Unknown',
-        location: { lat: 26.8206, lng: 30.8025 } // Default location
       }));
       return {
         success: true,

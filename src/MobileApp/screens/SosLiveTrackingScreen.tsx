@@ -94,17 +94,9 @@ const SosLiveTrackingScreen = ({ route, navigation }: any) => {
           ]);
         },
         async () => {
-          // Use default location if GPS fails
-          await axios.post(
-            `${API_BASE_URL}/api/sos/${sosId}/mark-safe`,
-            { lat: 30.0444, lng: 31.2357 },
-            { headers: { Authorization: `Bearer ${token}` } }
-          );
-          
-          Alert.alert('Success', 'SOS cancelled. Glad you are safe!', [
-            { text: 'OK', onPress: () => navigation.goBack() }
-          ]);
-        }
+          Alert.alert('Location unavailable', 'Enable location access and retry so your safe status includes your current location.');
+        },
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
       );
     } catch (error: any) {
       console.error('Error marking safe:', error);

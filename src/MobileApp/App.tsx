@@ -80,6 +80,9 @@ const App: React.FC = () => {
   useEffect(() => {
     // Initialize notification service when app starts
     console.log('🚀 Initializing notification service...');
+    AsyncStorage.removeItem('currentLocation').catch(error => {
+      console.error('Failed to clear legacy cached location:', error);
+    });
 
     // Connectivity check: disable offline mode if online
     NetInfo.fetch().then(state => {

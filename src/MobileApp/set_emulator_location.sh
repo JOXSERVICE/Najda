@@ -1,10 +1,15 @@
 #!/bin/bash
 
 # Set Android emulator location to Egyptian cities
-# Usage: ./set_emulator_location.sh [city]
+# Usage: ./set_emulator_location.sh <city>
 # Cities: cairo, alexandria, giza, luxor, aswan, portsaid
 
-CITY=${1:-"cairo"}
+CITY=${1:-}
+if [ -z "$CITY" ]; then
+    echo "Usage: ./set_emulator_location.sh <city>"
+    echo "Available cities: cairo, alexandria, giza, luxor, aswan, portsaid"
+    exit 1
+fi
 
 case $CITY in
     "cairo")

@@ -1,4 +1,5 @@
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { useEffect } from 'react';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider } from './contexts/AuthContext';
 import LoginPage from './components/LoginPage';
@@ -31,7 +32,6 @@ import CitizenChatPage from './components/CitizenChatPage';
 import CitizenMapPage from './components/CitizenMapPage';
 import CitizenHazardsPage from './components/CitizenHazardsPage';
 import AdminHazardsPage from './components/AdminHazardsPage';
-import ReliefTrackerPage from './components/ReliefTrackerPage';
 import SOSEmergencyTrackerPage from './components/SOSEmergencyTrackerPage';
 import SubmitSOSEmergencyPage from './components/SubmitSOSEmergencyPage';
 import EmergencyContactsPage from './components/EmergencyContactsPage';
@@ -39,13 +39,22 @@ import VolunteerFormPage from './components/VolunteerFormPage';
 import RouteWatchPage from './components/RouteWatchPage';
 import ReportRoadIssuePage from './components/ReportRoadIssuePage';
 import EnhancedSafeRoutesPage from './components/EnhancedSafeRoutesPage';
-import EnhancedRouteMapPage from './components/EnhancedRouteMapPage';
+import RoadAuthorityPortalPage from './components/RoadAuthorityPortalPage';
 import ProtectedRoute from './components/ProtectedRoute';
 import ErrorBoundary from './components/ErrorBoundary';
 import MobileBottomNav from './components/MobileBottomNav';
 import AdminRoadReportsPage from './components/AdminRoadReportsPage';
 
 function App() {
+  useEffect(() => {
+    [localStorage, sessionStorage].forEach(storage => {
+      for (let index = storage.length - 1; index >= 0; index -= 1) {
+        const key = storage.key(index);
+        if (key?.startsWith('location_')) storage.removeItem(key);
+      }
+    });
+  }, []);
+
   return (
     <ErrorBoundary>
       <AuthProvider>
@@ -206,7 +215,6 @@ function App() {
                 <Route path="/citizen/chat" element={<CitizenChatPage />} />
                 <Route path="/citizen/map" element={<CitizenMapPage />} />
                 <Route path="/citizen/hazards" element={<CitizenHazardsPage />} />
-                <Route path="/citizen/relief-tracker" element={<ReliefTrackerPage />} />
                 <Route path="/citizen/sos-tracker" element={<SOSEmergencyTrackerPage />} />
                 <Route path="/citizen/submit-sos" element={<SubmitSOSEmergencyPage />} />
                 <Route path="/citizen/emergency-contacts" element={<EmergencyContactsPage />} />
@@ -214,7 +222,8 @@ function App() {
                 <Route path="/citizen/route-watch" element={<RouteWatchPage />} />
                 <Route path="/citizen/report-road" element={<ReportRoadIssuePage />} />
                 <Route path="/citizen/safe-routes" element={<EnhancedSafeRoutesPage />} />
-                <Route path="/citizen/route-map" element={<EnhancedRouteMapPage />} />              {/* Redirect root to citizen dashboard */}
+                <Route path="/citizen/road-authority" element={<RoadAuthorityPortalPage />} />
+                <Route path="/citizen/route-map" element={<Navigate to="/citizen/safe-routes" replace />} />
                 <Route path="/" element={<Navigate to="/citizen" replace />} />
                 <Route path="*" element={<Navigate to="/citizen" replace />} />
               </Routes>

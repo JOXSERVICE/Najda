@@ -40,6 +40,11 @@ const RoadReportSchema = new mongoose.Schema({
     required: true,
     trim: true
   },
+  location_source: {
+    type: String,
+    enum: ['gps', 'map'],
+    default: 'gps'
+  },
   readable_address: {
     governorate: { type: String, trim: true },
     area: { type: String, trim: true },
@@ -66,7 +71,7 @@ const RoadReportSchema = new mongoose.Schema({
   condition: {
     type: String,
     required: true,
-    enum: ['blocked', 'damaged', 'flooded', 'landslide', 'accident', 'hazardous', 'debris', 'closed', 'electric', 'other'],
+    enum: ['blocked', 'damaged', 'flooded', 'landslide', 'accident', 'hazardous', 'debris', 'closed', 'electric', 'construction', 'traffic', 'other'],
     default: 'blocked'
   },
   severity: {
@@ -182,6 +187,57 @@ const RoadReportSchema = new mongoose.Schema({
     enum: ['pending', 'verified', 'in_progress', 'resolved', 'dismissed', 'rejected'],
     default: 'pending'
   },
+  verification_status: {
+    type: String,
+    enum: ['UNVERIFIED', 'UNDER_REVIEW', 'CORROBORATED', 'OFFICIALLY_VERIFIED', 'RESOLVED', 'REJECTED', 'EXPIRED'],
+    default: 'UNVERIFIED'
+  },
+  verification_history: [{
+    status: {
+      type: String,
+      enum: ['UNVERIFIED', 'UNDER_REVIEW', 'CORROBORATED', 'OFFICIALLY_VERIFIED', 'RESOLVED', 'REJECTED', 'EXPIRED']
+    },
+    changed_at: { type: Date, default: Date.now },
+    changed_by: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    changed_by_name: { type: String, trim: true },
+    reason: { type: String, trim: true }
+  }],
+  source: {
+    name: { type: String, trim: true, default: 'Najda community reports' },
+    type: {
+      type: String,
+      enum: ['COMMUNITY', 'ADMINISTRATOR', 'OFFICIAL_AUTHORITY', 'EXTERNAL_PROVIDER'],
+      default: 'COMMUNITY'
+    },
+    external_reference_id: { type: String, trim: true },
+    source_url: { type: String, trim: true },
+    retrieved_at: Date,
+    last_successful_sync: Date,
+    freshness: { type: String, enum: ['CURRENT', 'STALE', 'UNKNOWN'], default: 'UNKNOWN' }
+  },
+  official_authority: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'RoadAuthority'
+  },
+  affected_segment: {
+    road_name: { type: String, trim: true },
+    direction: { type: String, trim: true },
+    affected_section: { type: String, trim: true },
+    affected_extent: {
+      type: String,
+      enum: ['partial', 'complete', 'unknown'],
+      default: 'unknown'
+    }
+  },
+  expected_resolution_at: Date,
+  expires_at: Date,
+  audit_log: [{
+    action: { type: String, required: true, trim: true },
+    actor_id: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    actor_name: { type: String, trim: true },
+    details: { type: String, trim: true },
+    created_at: { type: Date, default: Date.now }
+  }],
   verified_by: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User'

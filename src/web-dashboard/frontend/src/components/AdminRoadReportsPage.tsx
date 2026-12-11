@@ -1,13 +1,16 @@
 import React,{useEffect,useState}from'react';
 import axios from'axios';
 import toast from'react-hot-toast';
-import {CheckCircle,ExternalLink,Trash2,XCircle}from'lucide-react';
+import {CheckCircle,ExternalLink,Trash2,XCircle,Building2,Database}from'lucide-react';
+import MainLayout from './MainLayout';
 
 const API_BASE_URL=import.meta.env.VITE_API_BASE_URL||'http://localhost:5000';
 
 const AdminRoadReportsPage:React.FC=()=>{
   const[reports,setReports]=useState<any[]>([]);
   const[status,setStatus]=useState('pending');
+  const[authorities,setAuthorities]=useState<any[]>([]);
+  const[externalSources,setExternalSources]=useState<any[]>([]);
   const[loading,setLoading]=useState(true);
   const token=localStorage.getItem('token');
   const config={headers:{Authorization:`Bearer ${token}`}};
@@ -17,44 +20,160 @@ const AdminRoadReportsPage:React.FC=()=>{
     try{
       const res=await axios.get(`${API_BASE_URL}/api/public/staff/road-reports`,{...config,params:{status}});
       setReports(res.data?.data||[]);
-    }catch(error:any){toast.error(error.response?.data?.message||'Failed to load reports');}
+    }catch(error:any){toast.error(error.response?.data?.message||'Failed to load road reports');}
     finally{setLoading(false);}
   };
-  useEffect(()=>{load();},[status]);
+  const loadAuthorities=async()=>{
+    try{
+      const [authorityRes,sourceRes]=await Promise.all([
+        axios.get(`${API_BASE_URL}/api/public/staff/road-authorities`,config),
+        axios.get(`${API_BASE_URL}/api/public/external-sources`)
+      ]);
+      setAuthorities(authorityRes.data?.data||[]);
+      setExternalSources(sourceRes.data?.data||[]);
+    }catch(error:any){
+      toast.error(error.response?.data?.message||'Failed to load authority and source data');
+    }
+  };
+  useEffect(()=>{load();loadAuthorities();},[status]);
 
   const action=async(id:string,type:'verify'|'reject'|'resolve',reason='')=>{
     try{
-      await axios.patch(`${API_BASE_URL}/api/public/staff/road-reports/${id}/${type}`,type==='reject'?{reason}:type==='resolve'?{notes:reason}:{},config);
+      await axios.patch(`${API_BASE_URL}/api/public/staff/road-reports/${id}/${type}`,type==='reject'?{reason}:type==='resolve'?{notes:reason}:{reason},config);
       toast.success(type==='verify'?'Report verified':type==='reject'?'Report rejected':'Report resolved');
       await load();
     }catch(error:any){toast.error(error.response?.data?.message||'Action failed');}
   };
 
+  const verifyAuthority=async(id:string,verificationStatus:'VERIFIED'|'REJECTED'|'SUSPENDED')=>{
+    const reason=window.prompt(`${verificationStatus} road authority reason`);
+    if(!reason?.trim()) return;
+    try{
+      await axios.patch(`${API_BASE_URL}/api/public/staff/road-authorities/${id}/verification`,{status:verificationStatus,reason:reason.trim()},config);
+      toast.success('Authority verification updated');
+      await loadAuthorities();
+    }catch(error:any){toast.error(error.response?.data?.message||'Authority action failed');}
+  };
+
+  const updateVerificationStatus=async(id:string,status:string)=>{
+    const reason=window.prompt(`${status} reason`);
+    if(!reason?.trim()) return;
+    try{
+      await axios.patch(`${API_BASE_URL}/api/public/staff/road-reports/${id}/status`,{status,reason:reason.trim()},config);
+      toast.success('Verification status updated');
+      await load();
+    }catch(error:any){toast.error(error.response?.data?.message||'Status update failed');}
+  };
+
+  const publishAuthorityUpdate=async(id:string)=>{
+    const road_name=window.prompt('Official road name');
+    const latitude=Number(window.prompt('Latitude'));
+    const longitude=Number(window.prompt('Longitude'));
+    const description=window.prompt('Official update description');
+    if(!road_name?.trim()||!description?.trim()||!Number.isFinite(latitude)||!Number.isFinite(longitude)) return;
+    const condition=window.prompt('Condition (closed, blocked, construction, damaged, flooded, accident, traffic, hazardous, debris, other)','closed')||'closed';
+    const reason=window.prompt('Official publication reason','Authorized maintenance or closure update')||'Authorized maintenance or closure update';
+    const expectedResolution=window.prompt('Expected reopening time (ISO 8601, optional)')||undefined;
+    try{
+      await axios.post(`${API_BASE_URL}/api/public/staff/road-authorities/${id}/incidents`,{
+        latitude,longitude,road_name,description,condition,reason,
+        affected_extent:'complete',
+        traffic_status:'completely_blocked',
+        severity:'high',
+        expected_resolution_at:expectedResolution
+      },config);
+      toast.success('Official road update published');
+      await load();
+    }catch(error:any){toast.error(error.response?.data?.message||'Official update failed');}
+  };
+
   return(
-    <div className="min-h-screen bg-slate-50 p-6">
-      <div className="max-w-6xl mx-auto">
-        <div className="flex items-center justify-between mb-5"><h1 className="text-2xl font-bold">Road Report Review</h1><select value={status} onChange={e=>setStatus(e.target.value)} className="border rounded-xl px-3 py-2"><option value="pending">Pending</option><option value="verified">Verified</option><option value="resolved">Resolved</option><option value="rejected">Rejected</option><option value="all">All</option></select></div>
-        {loading?<p>Loading...</p>:reports.length===0?<div className="bg-white border rounded-2xl p-10 text-center">No reports in this queue.</div>:<div className="space-y-4">{reports.map(report=>{
-          const coords=report.location?.coordinates;
-          const lat=coords?.[1]; const lng=coords?.[0];
-          return <article key={report._id} className="bg-white border rounded-2xl p-5">
-            <div className="flex flex-wrap justify-between gap-3"><div><h2 className="font-bold">{report.road_name||report.location_name}</h2><p className="text-sm text-slate-600">{report.readable_address?.display||report.location_name}, {report.district}</p><p className="text-xs mt-1">Status: <b>{report.status}</b> • Trust: <b>{report.trust_level}</b> • GPS accuracy: {report.gps_accuracy_m??'unknown'} m</p></div>
-            {lat&&lng&&<a target="_blank" rel="noreferrer" href={`https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`} className="h-fit flex gap-2 border rounded-xl px-3 py-2 text-sm"><ExternalLink className="h-4 w-4"/>وديني هناك / Navigate</a>}
+    <MainLayout>
+      <div className="min-h-screen bg-slate-50 p-6">
+        <div className="max-w-6xl mx-auto">
+          <div className="flex items-center justify-between mb-5">
+            <h1 className="text-2xl font-bold">مراجعة بلاغات الطرق</h1>
+            <select value={status} onChange={e=>setStatus(e.target.value)} className="border rounded-xl px-3 py-2">
+              <option value="pending">Pending / بانتظار المراجعة</option>
+              <option value="verified">Verified / مؤكد</option>
+              <option value="resolved">Resolved / محلول</option>
+              <option value="rejected">Rejected / مرفوض</option>
+              <option value="all">All / الكل</option>
+            </select>
+          </div>
+          <div className="grid lg:grid-cols-2 gap-4 mb-5">
+            <section className="bg-white border rounded-2xl p-5">
+              <h2 className="flex items-center gap-2 font-bold"><Building2 className="h-5 w-5 text-indigo-600"/>Verified Road Authorities</h2>
+              {authorities.length===0?<p className="mt-3 text-sm text-slate-500">No organization registrations.</p>:<div className="mt-3 space-y-3">
+                {authorities.map(authority=>(
+                  <article key={authority._id} className="border rounded-xl p-3">
+                    <div className="flex justify-between gap-3">
+                      <div><b>{authority.name}</b><p className="text-xs text-slate-500">{authority.organization_type} • {authority.verification_status}</p></div>
+                    </div>
+                    {authority.verification_status==='PENDING'&&<div className="mt-3 flex gap-2">
+                      <button onClick={()=>verifyAuthority(authority._id,'VERIFIED')} className="bg-emerald-600 text-white rounded-lg px-3 py-2 text-xs">Verify</button>
+                      <button onClick={()=>verifyAuthority(authority._id,'REJECTED')} className="bg-red-600 text-white rounded-lg px-3 py-2 text-xs">Reject</button>
+                    </div>}
+                    {authority.verification_status==='VERIFIED'&&<button onClick={()=>publishAuthorityUpdate(authority._id)} className="mt-3 bg-indigo-600 text-white rounded-lg px-3 py-2 text-xs">Publish official update</button>}
+                  </article>
+                ))}
+              </div>}
+            </section>
+            <section className="bg-white border rounded-2xl p-5">
+              <h2 className="flex items-center gap-2 font-bold"><Database className="h-5 w-5 text-blue-600"/>External Data Sources</h2>
+              {externalSources.length===0?<p className="mt-3 text-sm text-slate-500">No external integrations configured. Community and manual administrator sources remain available.</p>:<div className="mt-3 space-y-2">
+                {externalSources.map(source=>(
+                  <article key={source._id} className="border rounded-xl p-3">
+                    <b>{source.name}</b><p className="text-xs text-slate-500">{source.source_type} • {source.status} • {source.freshness||'UNKNOWN'}</p>
+                    {source.last_successful_sync&&<p className="text-xs text-slate-500">Last sync: {new Date(source.last_successful_sync).toLocaleString()}</p>}
+                  </article>
+                ))}
+              </div>}
+            </section>
+          </div>
+          {loading?<p>Loading...</p>:reports.length===0?
+            <div className="bg-white border rounded-2xl p-10 text-center">لا توجد بلاغات في هذه الحالة.</div>:
+            <div className="space-y-4">
+              {reports.map(report=>{
+                const coords=report.location?.coordinates;
+                const lat=coords?.[1];
+                const lng=coords?.[0];
+                return(
+                  <article key={report._id} className="bg-white border rounded-2xl p-5">
+                    <div className="flex flex-wrap justify-between gap-3">
+                      <div>
+                        <h2 className="font-bold">{report.road_name||report.location_name}</h2>
+                        <p className="text-sm text-slate-600">{report.readable_address?.display||report.location_name}, {report.district}</p>
+                        <p className="text-xs mt-1">Status: <b>{report.status}</b> • Trust: <b>{report.trust_level}</b> • GPS accuracy: {report.gps_accuracy_m??'unknown'} m</p>
+                        <p className="text-xs mt-1 text-slate-500">Report ID: {report._id}</p>
+                      </div>
+                      {lat&&lng&&<a target="_blank" rel="noreferrer" href={`https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`} className="h-fit flex gap-2 border rounded-xl px-3 py-2 text-sm"><ExternalLink className="h-4 w-4"/>وديني هناك / Navigate</a>}
+                    </div>
+                    <p className="mt-3">{report.description}</p>
+                    {(report.trust_reasons||[]).length>0&&(
+                      <ul className="mt-3 text-xs bg-slate-50 rounded-xl p-3 list-disc px-7">
+                        {report.trust_reasons.map((reason:string)=><li key={reason}>{reason}</li>)}
+                      </ul>
+                    )}
+                    {report.photos?.[0]?.url&&<img src={report.photos[0].url} alt="Report evidence" className="mt-3 max-h-72 w-full object-contain bg-slate-100 rounded-xl"/>}
+                    {typeof report.gps_accuracy_m==='number'&&<p className="mt-2 text-xs text-slate-500">Captured: {report.captured_at?new Date(report.captured_at).toLocaleString(): 'unknown'} • Server: {report.server_received_at?new Date(report.server_received_at).toLocaleString(): 'unknown'}</p>}
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      {report.status==='pending'&&<button onClick={()=>updateVerificationStatus(report._id,'UNDER_REVIEW')} className="border border-amber-300 bg-amber-50 text-amber-800 rounded-xl px-3 py-2 text-sm">Under Review</button>}
+                      {report.status==='pending'&&<button onClick={()=>updateVerificationStatus(report._id,'CORROBORATED')} className="border border-blue-300 bg-blue-50 text-blue-800 rounded-xl px-3 py-2 text-sm">Corroborated</button>}
+                      {report.status==='pending'&&<button onClick={()=>{const reason=window.prompt('Official or administrator verification reason');if(reason?.trim())action(report._id,'verify',reason)}} className="flex gap-2 bg-emerald-600 text-white rounded-xl px-3 py-2 text-sm"><CheckCircle className="h-4 w-4"/>Verify / تأكيد رسمي</button>}
+                      {report.status==='pending'&&<button onClick={()=>{const reason=window.prompt('Rejection reason');if(reason!==null)action(report._id,'reject',reason)}} className="flex gap-2 bg-red-600 text-white rounded-xl px-3 py-2 text-sm"><XCircle className="h-4 w-4"/>Reject / رفض</button>}
+                      {report.status==='verified'&&<button onClick={()=>{const notes=window.prompt('Resolution notes')||'';action(report._id,'resolve',notes)}} className="flex gap-2 bg-blue-600 text-white rounded-xl px-3 py-2 text-sm"><Trash2 className="h-4 w-4"/>Resolve / حل</button>}
+                      <button onClick={async()=>{const sourceId=window.prompt('Source report ID to merge into this report');if(!sourceId) return;try{await axios.patch(`${API_BASE_URL}/api/public/staff/road-reports/${report._id}/merge`,{source_report_id:sourceId},config);toast.success('Reports merged');await load();}catch(error:any){toast.error(error.response?.data?.message||'Merge failed');}}} className="border border-slate-300 text-slate-700 rounded-xl px-3 py-2 text-sm">Merge duplicate</button>
+                    </div>
+                  </article>
+                );
+              })}
             </div>
-            <p className="mt-3">{report.description}</p>
-            {(report.trust_reasons||[]).length>0&&<ul className="mt-3 text-xs bg-slate-50 rounded-xl p-3 list-disc px-7">{report.trust_reasons.map((reason:string)=><li key={reason}>{reason}</li>)}</ul>}
-            {report.photos?.[0]?.url&&<img src={report.photos[0].url} alt="Report evidence" className="mt-3 max-h-72 w-full object-contain bg-slate-100 rounded-xl"/>}
-            {typeof report.gps_accuracy_m==='number'&&<p className="mt-2 text-xs text-slate-500">Captured: {report.captured_at?new Date(report.captured_at).toLocaleString(): 'unknown'} • Server: {report.server_received_at?new Date(report.server_received_at).toLocaleString(): 'unknown'}</p>}
-            <div className="mt-4 flex flex-wrap gap-2">
-              {report.status==='pending'&&<button onClick={()=>action(report._id,'verify')} className="flex gap-2 bg-emerald-600 text-white rounded-xl px-3 py-2 text-sm"><CheckCircle className="h-4 w-4"/>Verify</button>}
-              {report.status==='pending'&&<button onClick={()=>{const reason=window.prompt('Rejection reason');if(reason!==null)action(report._id,'reject',reason)}} className="flex gap-2 bg-red-600 text-white rounded-xl px-3 py-2 text-sm"><XCircle className="h-4 w-4"/>Reject</button>}
-              {report.status==='verified'&&<button onClick={()=>{const notes=window.prompt('Resolution notes')||'';action(report._id,'resolve',notes)}} className="flex gap-2 bg-blue-600 text-white rounded-xl px-3 py-2 text-sm"><Trash2 className="h-4 w-4"/>Resolve</button>}
-              {['pending','verified'].includes(report.status)&&<button onClick={async()=>{const source=window.prompt('Source report ID to merge into this report');if(!source)return;try{await axios.patch(`${API_BASE_URL}/api/public/staff/road-reports/${report._id}/merge`,{source_report_id:source},config);toast.success('Reports merged');await load();}catch(error:any){toast.error(error.response?.data?.message||'Merge failed')}}} className="border rounded-xl px-3 py-2 text-sm">Merge duplicate</button>}
-            </div>
-          </article>;
-        })}</div>}
+          }
+        </div>
       </div>
-    </div>
+    </MainLayout>
   );
 };
+
 export default AdminRoadReportsPage;
