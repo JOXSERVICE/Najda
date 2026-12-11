@@ -7,6 +7,17 @@ const inFlightLookups = new Map();
 let requestQueue = Promise.resolve();
 let lastRequestAt = 0;
 
+const queueRequest = (request) => {
+  const queued = requestQueue.then(async () => {
+    const waitMs = Math.max(0, MIN_REQUEST_INTERVAL_MS - (Date.now() - lastRequestAt));
+    if (waitMs > 0) await new Promise((resolve) => setTimeout(resolve, waitMs));
+    lastRequestAt = Date.now();
+    return request();
+  });
+  requestQueue = queued.catch(() => {});
+  return queued;
+};
+
 const getAddressParts = (data, language = 'ar') => {
   const address = data?.address || {};
   const landmark = address.neighbourhood || address.quarter || address.hamlet || address.suburb || '';
@@ -52,11 +63,7 @@ async function lookupAddress(lat, lng, { fresh = false, language = 'ar' } = {}) 
 
   if (inFlightLookups.has(inFlightKey)) return inFlightLookups.get(inFlightKey);
 
-  const lookup = requestQueue.then(async () => {
-    const waitMs = Math.max(0, MIN_REQUEST_INTERVAL_MS - (Date.now() - lastRequestAt));
-    if (waitMs > 0) await new Promise((resolve) => setTimeout(resolve, waitMs));
-    lastRequestAt = Date.now();
-
+  const lookup = queueRequest(async () => {
     const response = await axios.get(
       'https://nominatim.openstreetmap.org/reverse',
       {
@@ -85,7 +92,6 @@ async function lookupAddress(lat, lng, { fresh = false, language = 'ar' } = {}) 
     return result;
   });
 
-  requestQueue = lookup.catch(() => {});
   inFlightLookups.set(inFlightKey, lookup);
   try {
     return await lookup;
@@ -94,4 +100,31 @@ async function lookupAddress(lat, lng, { fresh = false, language = 'ar' } = {}) 
   }
 }
 
-module.exports = { lookupAddress, getAddressParts };
+async function searchPlaces(query, language = 'ar') {
+  const normalizedQuery = String(query || '').trim();
+  if (normalizedQuery.length < 3 || normalizedQuery.length > 200) {
+    throw new Error('Search query must be between 3 and 200 characters.');
+  }
+
+  const preferredLanguage = language === 'en' ? 'en' : 'ar';
+  return queueRequest(async () => {
+    const response = await axios.get('https://nominatim.openstreetmap.org/search', {
+      params: {
+        q: normalizedQuery,
+        format: 'jsonv2',
+        addressdetails: 1,
+        countrycodes: 'eg',
+        limit: 8,
+        'accept-language': preferredLanguage
+      },
+      timeout: 8000,
+      headers: {
+        Accept: 'application/json',
+        'User-Agent': 'Najda-Emergency-Platform/1.0'
+      }
+    });
+    return response.data;
+  });
+}
+
+module.exports = { lookupAddress, getAddressParts, searchPlaces };

@@ -2,17 +2,19 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import toast from 'react-hot-toast';
-import { ArrowLeft, AlertTriangle, MapPin, X, Locate, Globe2, RefreshCw, Navigation } from 'lucide-react';
+import { ArrowLeft, AlertTriangle, MapPin, X, Globe2, RefreshCw, Navigation, Search } from 'lucide-react';
 import * as turf from '@turf/turf';
 import { MapContainer, TileLayer, Marker, Polyline, Circle, Popup, useMapEvents, useMap } from 'react-leaflet';
 import L from 'leaflet';
-import { formatReverseGeocodeName, reverseGeocodeCoordinates } from '../services/geocodingService';
+import { formatReverseGeocodeName, reverseGeocodeCoordinates, searchPlaces } from '../services/geocodingService';
+import SharedLocationPicker, { SelectedLocation } from './SharedLocationPicker';
+import CitizenNavbar from './CitizenNavbar';
 import 'leaflet/dist/leaflet.css';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000';
 
 interface LocationSuggestion {
-  place_id: string;
+  place_id: string | number;
   display_name: string;
   lat: string;
   lon: string;
@@ -111,40 +113,29 @@ const MapPointSelector: React.FC<{
 
 const EnhancedSafeRoutesPage: React.FC = () => {
   const navigate = useNavigate();
-  const [fromLocation, setFromLocation] = useState('');
+  const [origin, setOrigin] = useState<SelectedLocation | null>(null);
   const [toLocation, setToLocation] = useState('');
-  const [fromCoords, setFromCoords] = useState<[number, number] | null>(null);
   const [toCoords, setToCoords] = useState<[number, number] | null>(null);
-  const [fromSuggestions, setFromSuggestions] = useState<LocationSuggestion[]>([]);
   const [toSuggestions, setToSuggestions] = useState<LocationSuggestion[]>([]);
-  const [showFromSuggestions, setShowFromSuggestions] = useState(false);
   const [showToSuggestions, setShowToSuggestions] = useState(false);
-  const [searchingFrom, setSearchingFrom] = useState(false);
   const [searchingTo, setSearchingTo] = useState(false);
   const [route, setRoute] = useState<RouteSegment | null>(null);
   const [safetyAnalysis, setSafetyAnalysis] = useState<SafetyAnalysis | null>(null);
   const [loading, setLoading] = useState(false);
   const [loadingLocation, setLoadingLocation] = useState(false);
   const [language,setLanguage]=useState<'ar'|'en'>((localStorage.getItem('najda-language') as 'ar'|'en')||'ar');
-  const [fromSource,setFromSource]=useState<'gps'|'manual'|'suggestion'|null>(null);
-  const [toSource,setToSource]=useState<'gps'|'manual'|'suggestion'|null>(null);
-  const [fromGpsAccuracy,setFromGpsAccuracy]=useState<number|null>(null);
-  const [toGpsAccuracy,setToGpsAccuracy]=useState<number|null>(null);
   const [locationError,setLocationError]=useState('');
   const [hazardLastUpdated,setHazardLastUpdated]=useState<string|null>(null);
   const [hazardDataAvailable,setHazardDataAvailable]=useState<boolean|null>(null);
   const [lastRefreshed,setLastRefreshed]=useState<string|null>(null);
   const [dangerZones,setDangerZones]=useState<DangerZone[]>([]);
-  const [selectionMode,setSelectionMode]=useState<'origin'|'destination'|null>(null);
+  const [selectionMode,setSelectionMode]=useState<'destination'|null>(null);
   const ar=language==='ar';
+  const fromLocation=origin?.address.display||'';
+  const fromCoords: [number,number]|null=origin?[origin.latitude,origin.longitude]:null;
   
-  const fromInputRef = useRef<HTMLInputElement>(null);
   const toInputRef = useRef<HTMLInputElement>(null);
-  const searchTimeoutRef = useRef<NodeJS.Timeout>();
   const locationRequestRef = useRef(0);
-  const skipFromSearchRef = useRef(false);
-  const skipToSearchRef = useRef(false);
-  const initialLocationRequestedRef = useRef(false);
 
   useEffect(()=>{
     localStorage.setItem('najda-language',language);
@@ -152,211 +143,49 @@ const EnhancedSafeRoutesPage: React.FC = () => {
     document.documentElement.dir=language==='ar'?'rtl':'ltr';
   },[language]);
 
-  // Debounced location search with Nominatim
-  useEffect(() => {
-    if (skipFromSearchRef.current) {
-      skipFromSearchRef.current = false;
-      setFromSuggestions([]);
-      setShowFromSuggestions(false);
-      return;
-    }
-    if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
-    
-    if (fromLocation.length > 2) {
-      searchTimeoutRef.current = setTimeout(() => {
-        searchLocation(fromLocation, 'from');
-      }, 300); // 300ms debounce
-    } else {
-      setFromSuggestions([]);
-    }
-    
-    return () => {
-      if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
-    };
-  }, [fromLocation]);
-
-  useEffect(() => {
-    if (skipToSearchRef.current) {
-      skipToSearchRef.current = false;
-      setToSuggestions([]);
-      setShowToSuggestions(false);
-      return;
-    }
-    if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
-    
-    if (toLocation.length > 2) {
-      searchTimeoutRef.current = setTimeout(() => {
-        searchLocation(toLocation, 'to');
-      }, 300);
-    } else {
-      setToSuggestions([]);
-    }
-    
-    return () => {
-      if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
-    };
-  }, [toLocation]);
-
-  // Search location using Nominatim (OpenStreetMap)
-  const searchLocation = async (query: string, type: 'from' | 'to') => {
+  const searchLocation = async (query: string) => {
     if (query.length < 3) return;
-    
-    if (type === 'from') setSearchingFrom(true);
-    else setSearchingTo(true);
-
+    setSearchingTo(true);
+    setLocationError('');
     try {
-      const response = await fetch(
-        `https://nominatim.openstreetmap.org/search?` +
-        `format=json` +
-        `&q=${encodeURIComponent(query)}` +
-        `&limit=8` +
-        `&addressdetails=1` +
-        `&accept-language=${language}`,
-        { 
-          headers: { 
-            'Accept': 'application/json',
-            'User-Agent': 'Najda-Emergency-Platform/2.0'
-          } 
-        }
-      );
-      
-      if (response.ok) {
-        const data = await response.json();
-        if (type === 'from') {
-          setFromSuggestions(data);
-          setShowFromSuggestions(true);
-        } else {
-          setToSuggestions(data);
-          setShowToSuggestions(true);
-        }
-      }
+      const results = await searchPlaces(query, language);
+      setToSuggestions(results.map((result) => ({
+        place_id: result.place_id,
+        display_name: result.display_name || '',
+        lat: result.lat,
+        lon: result.lon,
+        type: '',
+        address: result.address_parts,
+      })));
+      setShowToSuggestions(true);
     } catch (error) {
       console.error('Location search error:', error);
+      setLocationError(ar ? 'تعذر البحث عن الوجهة. تحقق من الاتصال بالإنترنت.' : 'Destination search failed. Check your internet connection.');
     } finally {
-      if (type === 'from') setSearchingFrom(false);
-      else setSearchingTo(false);
+      setSearchingTo(false);
     }
   };
 
-  // Select location from suggestions
-  const selectLocation = (suggestion: LocationSuggestion, type: 'from' | 'to') => {
-    locationRequestRef.current += 1;
+  const selectLocation = (suggestion: LocationSuggestion) => {
     const coords: [number, number] = [parseFloat(suggestion.lat), parseFloat(suggestion.lon)];
     if (!coords.every(Number.isFinite)) {
-      setLocationError(ar ? 'تعذر قراءة إحداثيات المكان المختار.' : 'The selected place has invalid coordinates.');
+      setLocationError(ar ? 'تعذر التعرف على المكان المختار.' : 'The selected place could not be identified.');
       return;
     }
-    const displayName = suggestion.display_name.trim();
-    
-    if (type === 'from') {
-      skipFromSearchRef.current = true;
-      setFromLocation(displayName);
-      setFromCoords(coords);
-      setShowFromSuggestions(false);
-      setFromSource('suggestion');
-      setFromGpsAccuracy(null);
-    } else {
-      skipToSearchRef.current = true;
-      setToLocation(displayName);
-      setToCoords(coords);
-      setShowToSuggestions(false);
-      setToSource('suggestion');
-      setToGpsAccuracy(null);
-    }
+    setToLocation(suggestion.display_name.trim());
+    setToCoords(coords);
+    setShowToSuggestions(false);
+    setToSuggestions([]);
     setLocationError('');
-    setLoadingLocation(false);
     setRoute(null);
     setSafetyAnalysis(null);
   };
 
-  // Get current location
-  const getCurrentLocation = () => {
+  const setMapPoint = async (coords: [number, number]) => {
     const requestId = ++locationRequestRef.current;
-    setLoadingLocation(true);
-    setLocationError('');
-    setFromGpsAccuracy(null);
-    setRoute(null);
-    setSafetyAnalysis(null);
-    setFromLocation('');
-    setFromCoords(null);
-    setFromSource(null);
-    if (!navigator.geolocation) {
-      setLocationError(ar?'الموقع الجغرافي غير مدعوم على هذا الجهاز.':'Geolocation is not supported on this device.');
-      setLoadingLocation(false);
-      return;
-    }
-    
-    navigator.geolocation.getCurrentPosition(
-      async (position) => {
-        if (requestId !== locationRequestRef.current) return;
-        const coords: [number, number] = [position.coords.latitude, position.coords.longitude];
-        setFromGpsAccuracy(position.coords.accuracy);
-        if (!Number.isFinite(position.coords.accuracy) || position.coords.accuracy > 100) {
-          setLocationError(ar?'دقة GPS ضعيفة. يمكنك البحث يدويًا أو الانتقال لمكان مفتوح والمحاولة مجددًا.':'GPS accuracy is poor. Search manually or move outdoors and retry.');
-          setLoadingLocation(false);
-          return;
-        }
-        
-        // Reverse geocode to get address
-        try {
-          const data = await reverseGeocodeCoordinates(coords[0], coords[1], language);
-          if (requestId !== locationRequestRef.current) return;
-          const displayName = formatReverseGeocodeName(data, language);
-          if (!displayName) throw new Error('Reverse geocoding returned no readable name.');
-            
-            skipFromSearchRef.current = true;
-            setFromLocation(displayName);
-            setFromCoords(coords);
-            setFromSource('gps');
-            
-            toast.success(ar?'تم تحديد الموقع الحالي':'Current location detected');
-        } catch (error) {
-          if (requestId !== locationRequestRef.current) return;
-          console.error('Reverse geocode error:', error);
-          skipFromSearchRef.current = true;
-          setFromLocation(`${coords[0].toFixed(5)}, ${coords[1].toFixed(5)}`);
-          setFromCoords(coords);
-          setFromSource('gps');
-          setLocationError(ar?'تم تحديد الإحداثيات لكن تعذر تحويلها إلى عنوان مقروء.':'Coordinates were detected but could not be converted to a readable address.');
-        } finally {
-          if (requestId === locationRequestRef.current) setLoadingLocation(false);
-        }
-      },
-      (error) => {
-        if (requestId !== locationRequestRef.current) return;
-        console.error('Geolocation error:', error);
-        setLocationError(error.code===1
-          ?(ar?'تم رفض إذن الموقع. فعّل GPS أو ابحث يدويًا.':'Location permission was denied. Enable GPS or search manually.')
-          :error.code===3
-            ?(ar?'انتهت مهلة الحصول على الموقع. حاول مجددًا في مكان مفتوح.':'Location request timed out. Try again outdoors.')
-            :(ar?'الموقع غير متاح حاليًا. تحقق من GPS أو ابحث يدويًا.':'Location is unavailable. Check GPS or search manually.'));
-        setLoadingLocation(false);
-      },
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
-    );
-  };
-
-  useEffect(() => {
-    if (initialLocationRequestedRef.current) return;
-    initialLocationRequestedRef.current = true;
-    getCurrentLocation();
-  }, []);
-
-  const setMapPoint = async (type: 'origin' | 'destination', coords: [number, number]) => {
-    const requestId = ++locationRequestRef.current;
-    if (type === 'origin') {
-      setFromCoords(coords);
-      setFromSource('manual');
-      setFromLocation('');
-      setFromGpsAccuracy(null);
-      setSelectionMode(null);
-    } else {
-      setToCoords(coords);
-      setToSource('manual');
-      setToLocation('');
-      setToGpsAccuracy(null);
-      setSelectionMode(null);
-    }
+    setToCoords(coords);
+    setToLocation(ar ? 'الموقع المحدد على الخريطة' : 'Location selected on the map');
+    setSelectionMode(null);
 
     setRoute(null);
     setSafetyAnalysis(null);
@@ -367,28 +196,15 @@ const EnhancedSafeRoutesPage: React.FC = () => {
       const data = await reverseGeocodeCoordinates(lat, lng, language);
       if (requestId !== locationRequestRef.current) return;
       const displayName = formatReverseGeocodeName(data, language) ||
-        `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
-      if (type === 'origin') {
-        skipFromSearchRef.current = true;
-        setFromLocation(displayName);
-      } else {
-        skipToSearchRef.current = true;
-        setToLocation(displayName);
-      }
+        (ar ? 'الموقع المحدد على الخريطة' : 'Location selected on the map');
+      setToLocation(displayName);
       if (requestId === locationRequestRef.current) setLoadingLocation(false);
     } catch {
       if (requestId !== locationRequestRef.current) return;
-      const fallback = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
-      if (type === 'origin') {
-        skipFromSearchRef.current = true;
-        setFromLocation(fallback);
-      } else {
-        skipToSearchRef.current = true;
-        setToLocation(fallback);
-      }
+      setToLocation(ar ? 'الموقع المحدد على الخريطة' : 'Location selected on the map');
       setLocationError(ar
-        ? 'تم تحديد الإحداثيات، لكن تعذر تحويلها إلى عنوان مقروء.'
-        : 'Coordinates were selected, but they could not be converted to a readable address.');
+        ? 'تم اختيار النقطة، لكن تعذر تحميل عنوانها. تحقق من الاتصال أو ابحث عن المكان.'
+        : 'The point was selected, but its address could not be loaded. Check your connection or search for the place.');
       if (requestId === locationRequestRef.current) setLoadingLocation(false);
     }
   };
@@ -650,56 +466,44 @@ const EnhancedSafeRoutesPage: React.FC = () => {
     }
   },[dangerZones]);
 
-  // Clear location
-  const clearLocation = (type: 'from' | 'to') => {
+  const clearLocation = () => {
     locationRequestRef.current += 1;
     setLoadingLocation(false);
     setLocationError('');
-    if (type === 'from') {
-      setFromLocation('');
-      setFromCoords(null);
-      setFromSource(null);
-      setFromGpsAccuracy(null);
-      setFromSuggestions([]);
-      setSelectionMode(selectionMode === 'origin' ? null : selectionMode);
-      setRoute(null);
-      setSafetyAnalysis(null);
-      fromInputRef.current?.focus();
-    } else {
-      setToLocation('');
-      setToCoords(null);
-      setToSource(null);
-      setToGpsAccuracy(null);
-      setToSuggestions([]);
-      setSelectionMode(selectionMode === 'destination' ? null : selectionMode);
-      setRoute(null);
-      setSafetyAnalysis(null);
-      toInputRef.current?.focus();
-    }
+    setToLocation('');
+    setToCoords(null);
+    setToSuggestions([]);
+    setSelectionMode(null);
+    setRoute(null);
+    setSafetyAnalysis(null);
+    toInputRef.current?.focus();
   };
 
-  // Swap locations
   const swapLocations = () => {
     locationRequestRef.current += 1;
-    const tempLocation = fromLocation;
-    const tempCoords = fromCoords;
-    const tempSource = fromSource;
-    const tempFromGpsAccuracy = fromGpsAccuracy;
-    
-    setFromLocation(toLocation);
-    setFromCoords(toCoords);
-    setFromSource(toSource);
-    setFromGpsAccuracy(toGpsAccuracy);
-    setToLocation(tempLocation);
-    setToCoords(tempCoords);
-    setToSource(tempSource);
-    setToGpsAccuracy(tempFromGpsAccuracy);
+    const previousOrigin = origin;
+    setOrigin(toCoords ? {
+      latitude: toCoords[0],
+      longitude: toCoords[1],
+      accuracy: null,
+      source: 'map',
+      address: {
+        governorate: '',
+        area: '',
+        street: '',
+        landmark: '',
+        display: toLocation,
+      },
+    } : null);
+    setToLocation(previousOrigin?.address.display || '');
+    setToCoords(previousOrigin ? [previousOrigin.latitude, previousOrigin.longitude] : null);
     setRoute(null);
     setSafetyAnalysis(null);
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-green-50">
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-green-50" dir={ar?'rtl':'ltr'}>
+      <CitizenNavbar/>
       {/* Header */}
       <div className="bg-gradient-to-r from-blue-600 to-green-600 text-white shadow-lg">
         <div className="max-w-7xl mx-auto px-4 py-6">
@@ -710,14 +514,14 @@ const EnhancedSafeRoutesPage: React.FC = () => {
             <ArrowLeft className="h-5 w-5 mr-2" />
             {ar?'العودة إلى نجدة للطرق':'Back to Najda Routes'}
           </button>
-          <div className="flex items-center justify-between">
-            <div className="flex items-center">
-              <MapPin className="h-8 w-8 mr-3" />
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex min-w-0 flex-wrap items-center gap-3">
+                <MapPin className="h-8 w-8 shrink-0" />
               <div>
-                <h1 className="text-3xl font-bold">{ar?'مخطط الطرق الذكي':'Smart Route Planner'}</h1>
+                  <h1 className="text-2xl font-bold sm:text-3xl">{ar?'مخطط الطرق الذكي':'Smart Route Planner'}</h1>
                 <p className="text-blue-100 mt-1">{ar?'بحث ذكي • تحذيرات الطرق • OSRM وTurf.js':'Smart search • Road hazard warnings • OSRM + Turf.js'}</p>
               </div>
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm bg-white/10 border border-white/20 rounded-xl px-4 py-3">
+                <div className="flex flex-wrap items-center justify-between gap-3 text-sm bg-white/10 border border-white/20 rounded-xl px-4 py-3">
                 <span>{ar?'آخر تحديث لبلاغات الطرق:':'Last road-condition update:'} {hazardLastUpdated?new Date(hazardLastUpdated).toLocaleString(language==='ar'?'ar-EG':'en-EG'): (ar?'لا توجد بيانات نشطة':'No active report data')}</span>
                 <span>{ar?'آخر تحديث للنظام:':'Data refreshed:'} {lastRefreshed?new Date(lastRefreshed).toLocaleString(language==='ar'?'ar-EG':'en-EG'):(ar?'غير متاح':'Unavailable')}</span>
               </div>
@@ -737,88 +541,24 @@ const EnhancedSafeRoutesPage: React.FC = () => {
         <div className="bg-white rounded-2xl shadow-xl p-6 mb-8">
           <h2 className="text-2xl font-bold text-gray-900 mb-6">{ar?'🗺️ تخطيط المسار':'🗺️ Plan Your Route'}</h2>
           <p className="mb-5 rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-sm text-blue-900">
-            {ar
-              ? 'قد يتكرر اسم البلدة للبداية والوجهة؛ يتم التمييز بينهما حسب الإحداثيات، وليس اسم المكان.'
-              : 'The origin and destination can share a place name; they are distinguished by coordinates, not by name.'}
+            {ar ? 'حدّد البداية تلقائيًا أو اخترها يدويًا، ثم ابحث عن الوجهة عند الضغط على زر البحث.' : 'Set your start automatically or choose it manually, then search for a destination when you press Search.'}
           </p>
           
           <div className="space-y-4">
-            {/* From Location */}
-            <div className="relative">
-              <label className="block text-sm font-semibold text-gray-700 mb-2">
-                <span className="mr-1 inline-flex h-6 w-6 items-center justify-center rounded-full bg-blue-600 text-xs font-bold text-white">A</span>
+            <div>
+              <h3 className="mb-2 text-sm font-semibold text-gray-700">
+                <span className="me-1 inline-flex h-6 w-6 items-center justify-center rounded-full bg-blue-600 text-xs font-bold text-white">A</span>
                 {ar?'نقطة البداية':'Starting Point'}
-              </label>
-              <div className="flex gap-2">
-                <div className="relative flex-1">
-                  <input
-                    ref={fromInputRef}
-                    type="text"
-                    value={fromLocation}
-                    onChange={(e) => {locationRequestRef.current += 1;skipFromSearchRef.current=false;setLoadingLocation(false);setFromLocation(e.target.value);setFromCoords(null);setFromSource('manual');setFromGpsAccuracy(null);setLocationError('');}}
-                    onFocus={() => fromSuggestions.length > 0 && setShowFromSuggestions(true)}
-                    placeholder={ar?'اكتب موقعًا في مصر...':'Search a location in Egypt...'}
-                    className="w-full px-4 py-3 pr-24 border-2 border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent text-base"
-                  />
-                  <div className="absolute right-2 top-1/2 transform -translate-y-1/2 flex items-center gap-1">
-                    {searchingFrom && (
-                      <div className="animate-spin h-5 w-5 border-2 border-blue-500 border-t-transparent rounded-full"></div>
-                    )}
-                    {fromLocation && (
-                      <button
-                        onClick={() => clearLocation('from')}
-                        className="p-1.5 hover:bg-gray-100 rounded-full transition-colors"
-                        type="button"
-                      >
-                        <X className="h-4 w-4 text-gray-500" />
-                      </button>
-                    )}
-                  </div>
-                  
-                  {/* From Suggestions Dropdown */}
-                  {showFromSuggestions && fromSuggestions.length > 0 && (
-                    <div className="absolute z-50 mt-2 w-full bg-white border-2 border-blue-200 rounded-xl shadow-2xl max-h-80 overflow-y-auto">
-                      {fromSuggestions.map((suggestion) => (
-                        <button
-                          key={suggestion.place_id}
-                          onClick={() => selectLocation(suggestion, 'from')}
-                          className="w-full text-left px-4 py-3 hover:bg-blue-50 border-b last:border-b-0 transition-colors"
-                          type="button"
-                        >
-                          <div className="flex items-start">
-                            <MapPin className="h-5 w-5 text-blue-600 mr-3 mt-0.5 flex-shrink-0" />
-                            <div className="flex-1 min-w-0">
-                              <p className="text-sm font-semibold text-gray-900 truncate">
-                                {suggestion.address?.road || suggestion.address?.neighbourhood || suggestion.address?.village || suggestion.address?.hamlet || suggestion.address?.suburb || suggestion.address?.town || suggestion.address?.city || suggestion.display_name.split(',')[0]}
-                              </p>
-                              <p className="text-xs text-gray-500 truncate mt-0.5">
-                                {suggestion.display_name}
-                              </p>
-                            </div>
-                          </div>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-                
-                <button
-                  onClick={getCurrentLocation}
-                  disabled={loadingLocation}
-                  className="px-4 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl transition-colors disabled:bg-gray-300 flex items-center gap-2"
-                  title={ar?'استخدام موقعي الحالي':'Use my current location'}
-                >
-                  <Locate className="h-5 w-5" />
-                  <span>{ar?'موقعي الحالي':'My location'}</span>
-                </button>
-              </div>
-              
-              {locationError && <p className="text-xs text-red-700 mt-2">{locationError}</p>}
-              {fromCoords && (
-                <p className="text-xs text-green-600 mt-2 font-medium">
-                  ✓ {fromSource==='gps'?(ar?'موقع GPS فعلي':'From GPS'):(fromSource==='suggestion'? (ar?'مختار من البحث':'From search'):(ar?'مُدخل يدويًا':'Manual location'))} • {fromCoords[0].toFixed(5)}, {fromCoords[1].toFixed(5)}{fromGpsAccuracy?` • ${Math.round(fromGpsAccuracy)} m`:''}
-                </p>
-              )}
+              </h3>
+              <SharedLocationPicker
+                language={language}
+                value={origin}
+                onChange={(selected) => {
+                  setOrigin(selected);
+                  setRoute(null);
+                  setSafetyAnalysis(null);
+                }}
+              />
             </div>
 
             {/* Swap Button */}
@@ -827,7 +567,7 @@ const EnhancedSafeRoutesPage: React.FC = () => {
                 onClick={swapLocations}
                 disabled={!fromLocation || !toLocation}
                 className="p-2 hover:bg-gray-100 rounded-full transition-colors disabled:opacity-30"
-                title="Swap locations"
+                title={ar?'تبديل البداية والوجهة':'Swap origin and destination'}
               >
                 <svg className="h-6 w-6 text-gray-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4" />
@@ -841,13 +581,27 @@ const EnhancedSafeRoutesPage: React.FC = () => {
                 <span className="mr-1 inline-flex h-6 w-6 items-center justify-center rounded-full bg-green-600 text-xs font-bold text-white">B</span>
                 {ar?'الوجهة':'Destination'}
               </label>
-              <div className="flex gap-2">
+              <div className="flex flex-col gap-2 sm:flex-row">
                 <div className="relative flex-1">
                   <input
                     ref={toInputRef}
                     type="text"
                     value={toLocation}
-                    onChange={(e) => {locationRequestRef.current += 1;skipToSearchRef.current=false;setLoadingLocation(false);setToLocation(e.target.value);setToCoords(null);setToSource('manual');setToGpsAccuracy(null);setLocationError('');}}
+                    onChange={(e) => {
+                      locationRequestRef.current += 1;
+                      setLoadingLocation(false);
+                      setToLocation(e.target.value);
+                      setToCoords(null);
+                      setToSuggestions([]);
+                      setShowToSuggestions(false);
+                      setLocationError('');
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') {
+                        event.preventDefault();
+                        void searchLocation(toLocation);
+                      }
+                    }}
                     onFocus={() => toSuggestions.length > 0 && setShowToSuggestions(true)}
                     placeholder={ar?'ابحث عن وجهة في مصر...':'Search a destination in Egypt...'}
                     className="w-full px-4 py-3 pr-24 border-2 border-gray-300 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-transparent text-base"
@@ -858,7 +612,7 @@ const EnhancedSafeRoutesPage: React.FC = () => {
                     )}
                     {toLocation && (
                       <button
-                        onClick={() => clearLocation('to')}
+                                onClick={clearLocation}
                         className="p-1.5 hover:bg-gray-100 rounded-full transition-colors"
                         type="button"
                       >
@@ -873,8 +627,8 @@ const EnhancedSafeRoutesPage: React.FC = () => {
                       {toSuggestions.map((suggestion) => (
                         <button
                           key={suggestion.place_id}
-                          onClick={() => selectLocation(suggestion, 'to')}
-                          className="w-full text-left px-4 py-3 hover:bg-green-50 border-b last:border-b-0 transition-colors"
+                          onClick={() => selectLocation(suggestion)}
+                          className="w-full text-start px-4 py-3 hover:bg-green-50 border-b last:border-b-0 transition-colors"
                           type="button"
                         >
                           <div className="flex items-start">
@@ -893,17 +647,21 @@ const EnhancedSafeRoutesPage: React.FC = () => {
                     </div>
                   )}
                 </div>
-                
+                <button
+                  type="button"
+                  onClick={() => void searchLocation(toLocation)}
+                  disabled={searchingTo}
+                  className="flex shrink-0 items-center justify-center gap-2 rounded-xl bg-green-600 px-4 py-3 font-bold text-white disabled:opacity-60"
+                >
+                  <Search className="h-5 w-5" />
+                  {searchingTo ? (ar ? 'جارٍ البحث...' : 'Searching...') : (ar ? 'بحث' : 'Search')}
+                </button>
               </div>
               
+              {loadingLocation && <p className="mt-2 text-sm text-slate-600">{ar?'جارٍ تحديد عنوان الوجهة...':'Resolving destination address...'}</p>}
+              {locationError && <p className="mt-2 text-sm text-red-700">{locationError}</p>}
               {toCoords && (
-                <p className="text-xs text-green-600 mt-2 font-medium">
-                  ✓ {toSource === 'gps'
-                    ? (ar ? 'موقع GPS فعلي' : 'From GPS')
-                    : toSource === 'suggestion'
-                      ? (ar ? 'مختار من البحث' : 'From search')
-                      : (ar ? 'مُدخل يدويًا' : 'Manual location')} · {toCoords[0].toFixed(5)}, {toCoords[1].toFixed(5)}{toGpsAccuracy?` · ${Math.round(toGpsAccuracy)} m`:''}
-                </p>
+                <p className="mt-2 text-sm font-medium text-green-700">{ar ? 'تم اختيار الوجهة' : 'Destination selected'}</p>
               )}
             </div>
 
@@ -930,18 +688,14 @@ const EnhancedSafeRoutesPage: React.FC = () => {
             <div>
               <h2 className="text-xl font-bold text-slate-900">{ar?'الخريطة التفاعلية':'Interactive Map'}</h2>
               <p className="text-sm text-slate-600 mt-1">
-                {selectionMode === 'origin'
-                  ? (ar?'اضغط على الخريطة لتحديد نقطة البداية، أو اسحب علامة A.':'Tap the map to set the origin, or drag marker A.')
-                  : selectionMode === 'destination'
+                {selectionMode === 'destination'
                     ? (ar?'اضغط على الخريطة لتحديد نقطة النهاية، أو اسحب علامة B.':'Tap the map to set the destination, or drag marker B.')
-                    : (ar?'اختر وضع تحديد البداية أو النهاية، ثم اضغط على الخريطة. يمكنك أيضًا سحب العلامات.':'Choose an origin or destination mode, then click the map. You can also drag either marker.')}
+                    : (ar?'اختر الوجهة من البحث أو فعّل تحديد الوجهة واضغط على الخريطة. نقطة البداية تُدار من منتقي الموقع أعلاه.':'Search for the destination or enable map selection and tap the map. Set the origin using the location picker above.')}
               </p>
             </div>
             <div className="flex items-center gap-2">
-              <button type="button" onClick={() => setSelectionMode(selectionMode === 'origin' ? null : 'origin')} className={`px-3 py-2 rounded-lg border text-sm font-bold ${selectionMode === 'origin' ? 'border-blue-600 bg-blue-100 text-blue-800' : 'border-blue-300 bg-blue-50 text-blue-700'}`}>{ar?'تحديد نقطة البداية':'Set origin'} · A</button>
               <button type="button" onClick={() => setSelectionMode(selectionMode === 'destination' ? null : 'destination')} className={`px-3 py-2 rounded-lg border text-sm font-bold ${selectionMode === 'destination' ? 'border-green-600 bg-green-100 text-green-800' : 'border-green-300 bg-green-50 text-green-700'}`}>{ar?'تحديد نقطة النهاية':'Set destination'} · B</button>
-              {fromCoords && <button type="button" onClick={() => clearLocation('from')} className="px-3 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 text-sm">{ar?'مسح البداية':'Clear origin'}</button>}
-              {toCoords && <button type="button" onClick={() => clearLocation('to')} className="px-3 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 text-sm">{ar?'مسح الوجهة':'Clear destination'}</button>}
+                {toCoords && <button type="button" onClick={clearLocation} className="px-3 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 text-sm">{ar?'مسح الوجهة':'Clear destination'}</button>}
             </div>
           </div>
           <div className="h-[420px] sm:h-[520px] rounded-2xl overflow-hidden border-2 border-slate-200">
@@ -955,9 +709,8 @@ const EnhancedSafeRoutesPage: React.FC = () => {
                 attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
                 url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
               />
-              <MapPointSelector enabled={selectionMode !== null} onPick={(coords) => {
-                if (selectionMode === 'origin') void setMapPoint('origin', coords);
-                if (selectionMode === 'destination') void setMapPoint('destination', coords);
+              <MapPointSelector enabled={selectionMode === 'destination'} onPick={(coords) => {
+                if (selectionMode === 'destination') void setMapPoint(coords);
               }} />
               {fromCoords && toCoords && route
                 ? <FitRouteBounds points={[fromCoords, toCoords, ...route.geometry]} />
@@ -967,14 +720,6 @@ const EnhancedSafeRoutesPage: React.FC = () => {
                 <Marker
                   position={fromCoords}
                   icon={createPointIcon('origin')}
-                  draggable
-                  eventHandlers={{
-                    dragend: (event) => {
-                      const marker = event.target as L.Marker;
-                      const position = marker.getLatLng();
-                      void setMapPoint('origin', [position.lat, position.lng]);
-                    }
-                  }}
                 />
               )}
               {toCoords && (
@@ -986,7 +731,7 @@ const EnhancedSafeRoutesPage: React.FC = () => {
                     dragend: (event) => {
                       const marker = event.target as L.Marker;
                       const position = marker.getLatLng();
-                      void setMapPoint('destination', [position.lat, position.lng]);
+                      void setMapPoint([position.lat, position.lng]);
                     }
                   }}
                 />

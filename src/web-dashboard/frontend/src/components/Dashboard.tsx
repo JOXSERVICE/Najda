@@ -154,11 +154,6 @@ const Dashboard: React.FC = () => {
       if (sosResponse.status === 'fulfilled' && sosResponse.value.ok) {
         try {
           sosData = await sosResponse.value.json();
-          console.log('SOS stats received:', sosData);
-          console.log('SOS data structure:', sosData.data);
-          console.log('SOS stats object:', sosData.data?.stats);
-          console.log('SOS stats properties:', Object.keys(sosData.data?.stats || {}));
-          console.log('SOS stats values:', JSON.stringify(sosData.data?.stats, null, 2));
           if (sosData.success && sosData.data?.stats) {
             newStats.sos = {
               total: sosData.data.stats.total || sosData.data.stats.Total || 0,
@@ -167,14 +162,6 @@ const Dashboard: React.FC = () => {
               responding: sosData.data.stats.responding || sosData.data.stats.Responding || sosData.data.stats.RESPONDING || 0,
               resolved: sosData.data.stats.resolved || sosData.data.stats.Resolved || sosData.data.stats.RESOLVED || 0
             };
-            console.log('Mapped SOS stats:', newStats.sos);
-            console.log('SOS stats breakdown:', {
-              total: newStats.sos.total,
-              pending: newStats.sos.pending,
-              acknowledged: newStats.sos.acknowledged,
-              responding: newStats.sos.responding,
-              resolved: newStats.sos.resolved
-            });
           } else {
             console.warn('SOS data structure issue:', { success: sosData.success, hasData: !!sosData.data, hasStats: !!sosData.data?.stats });
           }
@@ -189,7 +176,6 @@ const Dashboard: React.FC = () => {
       if (disasterResponse.status === 'fulfilled' && disasterResponse.value.ok) {
         try {
           disasterData = await disasterResponse.value.json();
-          console.log('Disaster stats received:', disasterData);
           if (disasterData.success) {
             newStats.disasters = {
               total: disasterData.data?.overview?.total_disasters || 0,
@@ -209,16 +195,12 @@ const Dashboard: React.FC = () => {
       if (resourceResponse.status === 'fulfilled' && resourceResponse.value.ok) {
         try {
           resourceData = await resourceResponse.value.json();
-          console.log('Resource stats received:', resourceData);
-          console.log('Resource data:', resourceData.data);
-          console.log('Resource overview:', resourceData.data?.overview);
           if (resourceData.success) {
             newStats.resources = {
               total: resourceData.data?.overview?.total_resources || resourceData.data?.total || 0,
               allocated: resourceData.data?.overview?.allocated_resources || resourceData.data?.allocated || 0,
               available: resourceData.data?.overview?.available_resources || resourceData.data?.available || 0
             };
-            console.log('Mapped resource stats:', newStats.resources);
           } else {
             console.warn('Resource API response not successful:', resourceData);
           }
@@ -230,7 +212,6 @@ const Dashboard: React.FC = () => {
       }
 
       setStats(newStats);
-      console.log('Final dashboard stats:', newStats);
 
       // Generate recent activity from API data
       const activities: RecentActivity[] = [];

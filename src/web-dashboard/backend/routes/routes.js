@@ -115,11 +115,11 @@ router.post('/road-reports', roadReportSubmitLimiter, authenticateToken, async (
       return res.status(400).json({ success: false, message: 'Location source must be GPS or map.' });
     }
     if (locationSource === 'gps' &&
-        (!Number.isFinite(gpsAccuracy) || gpsAccuracy <= 0 || gpsAccuracy > 100)) {
+        (!Number.isFinite(gpsAccuracy) || gpsAccuracy <= 0)) {
       return res.status(400).json({
         success: false,
-        message: 'GPS accuracy is missing or too poor. Move to an open area and try again.',
-        code: 'GPS_ACCURACY'
+        message: 'A valid GPS accuracy value is required.',
+        code: 'GPS_ACCURACY_INVALID'
       });
     }
     if (locationSource === 'gps' &&
@@ -761,6 +761,24 @@ router.get('/route-status', async (req, res) => {
       closed: routes.filter(r => r.status === 'closed').length
     };
 
+    console.log(`🛣️ Retrieved ${routes.length} route statuses`);
+
+    res.json({
+      success: true,
+      count: routes.length,
+      data: routes.map(toPublicRoute),
+      stats
+    });
+  } catch (error) {
+    console.error('Error fetching route status:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to fetch route status',
+      error: error.message
+    });
+  }
+});
+
     // Explicit review-state transitions for transparent verification
     router.patch('/staff/road-reports/:id/status', authenticateToken, requireResponder, async (req, res) => {
       try {
@@ -929,7 +947,7 @@ router.get('/route-status', async (req, res) => {
       }
     });
 
-    router.get('/external-sources', async (_req, res) => {
+    router.get('/external-sources', authenticateToken, requireResponder, async (_req, res) => {
       try {
         const sources = await ExternalDataSource.find({}).sort({ updatedAt: -1 }).limit(500);
         res.json({ success: true, count: sources.length, data: sources });
@@ -954,25 +972,6 @@ router.get('/route-status', async (req, res) => {
         res.status(400).json({ success: false, message: 'Failed to register external data source.' });
       }
     });
-
-    console.log(`🛣️ Retrieved ${routes.length} route statuses`);
-
-    res.json({
-      success: true,
-      count: routes.length,
-      data: routes.map(toPublicRoute),
-      stats
-    });
-
-  } catch (error) {
-    console.error('Error fetching route status:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Failed to fetch route status',
-      error: error.message
-    });
-  }
-});
 
 /**
  * @route   GET /api/public/route-status/:route_id

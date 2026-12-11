@@ -6,34 +6,68 @@ import MainLayout from './MainLayout';
 
 const API_BASE_URL=import.meta.env.VITE_API_BASE_URL||'http://localhost:5000';
 
+const getErrorMessage=(error:unknown,fallback:string)=>{
+  if(axios.isAxiosError(error)){
+    const message=error.response?.data?.message;
+    return typeof message==='string'?message:error.message||fallback;
+  }
+  return error instanceof Error?error.message:fallback;
+};
+
 const AdminRoadReportsPage:React.FC=()=>{
   const[reports,setReports]=useState<any[]>([]);
   const[status,setStatus]=useState('pending');
   const[authorities,setAuthorities]=useState<any[]>([]);
   const[externalSources,setExternalSources]=useState<any[]>([]);
   const[loading,setLoading]=useState(true);
+  const[reportsError,setReportsError]=useState<string|null>(null);
+  const[authorityError,setAuthorityError]=useState<string|null>(null);
+  const[externalSourcesError,setExternalSourcesError]=useState<string|null>(null);
+  const[authorityLoading,setAuthorityLoading]=useState(true);
+  const[externalSourcesLoading,setExternalSourcesLoading]=useState(true);
   const token=localStorage.getItem('token');
   const config={headers:{Authorization:`Bearer ${token}`}};
 
   const load=async()=>{
     setLoading(true);
+    setReportsError(null);
     try{
       const res=await axios.get(`${API_BASE_URL}/api/public/staff/road-reports`,{...config,params:{status}});
       setReports(res.data?.data||[]);
-    }catch(error:any){toast.error(error.response?.data?.message||'Failed to load road reports');}
+    }catch(error:unknown){
+      const message=getErrorMessage(error,'Failed to load road reports');
+      setReportsError(message);
+      toast.error(message);
+    }
     finally{setLoading(false);}
   };
   const loadAuthorities=async()=>{
-    try{
-      const [authorityRes,sourceRes]=await Promise.all([
-        axios.get(`${API_BASE_URL}/api/public/staff/road-authorities`,config),
-        axios.get(`${API_BASE_URL}/api/public/external-sources`)
-      ]);
-      setAuthorities(authorityRes.data?.data||[]);
-      setExternalSources(sourceRes.data?.data||[]);
-    }catch(error:any){
-      toast.error(error.response?.data?.message||'Failed to load authority and source data');
+    setAuthorityLoading(true);
+    setExternalSourcesLoading(true);
+    const [authorityResult,sourceResult]=await Promise.allSettled([
+      axios.get(`${API_BASE_URL}/api/public/staff/road-authorities`,config),
+      axios.get(`${API_BASE_URL}/api/public/external-sources`,config)
+    ]);
+    if(authorityResult.status==='fulfilled'){
+      setAuthorities(authorityResult.value.data?.data||[]);
+      setAuthorityError(null);
+    }else{
+      const message=getErrorMessage(authorityResult.reason,'Failed to load road authorities');
+      setAuthorities([]);
+      setAuthorityError(message);
+      toast.error(message);
     }
+    if(sourceResult.status==='fulfilled'){
+      setExternalSources(sourceResult.value.data?.data||[]);
+      setExternalSourcesError(null);
+    }else{
+      const message=getErrorMessage(sourceResult.reason,'Failed to load external data sources');
+      setExternalSources([]);
+      setExternalSourcesError(message);
+      toast.error(message);
+    }
+    setAuthorityLoading(false);
+    setExternalSourcesLoading(false);
   };
   useEffect(()=>{load();loadAuthorities();},[status]);
 
@@ -104,7 +138,7 @@ const AdminRoadReportsPage:React.FC=()=>{
           <div className="grid lg:grid-cols-2 gap-4 mb-5">
             <section className="bg-white border rounded-2xl p-5">
               <h2 className="flex items-center gap-2 font-bold"><Building2 className="h-5 w-5 text-indigo-600"/>Verified Road Authorities</h2>
-              {authorities.length===0?<p className="mt-3 text-sm text-slate-500">No organization registrations.</p>:<div className="mt-3 space-y-3">
+              {authorityLoading?<p className="mt-3 text-sm text-slate-500">Loading road authorities...</p>:authorityError?<p role="alert" className="mt-3 text-sm text-red-700">{authorityError}</p>:authorities.length===0?<p className="mt-3 text-sm text-slate-500">No organization registrations.</p>:<div className="mt-3 space-y-3">
                 {authorities.map(authority=>(
                   <article key={authority._id} className="border rounded-xl p-3">
                     <div className="flex justify-between gap-3">
@@ -121,7 +155,7 @@ const AdminRoadReportsPage:React.FC=()=>{
             </section>
             <section className="bg-white border rounded-2xl p-5">
               <h2 className="flex items-center gap-2 font-bold"><Database className="h-5 w-5 text-blue-600"/>External Data Sources</h2>
-              {externalSources.length===0?<p className="mt-3 text-sm text-slate-500">No external integrations configured. Community and manual administrator sources remain available.</p>:<div className="mt-3 space-y-2">
+              {externalSourcesLoading?<p className="mt-3 text-sm text-slate-500">Loading external data sources...</p>:externalSourcesError?<p role="alert" className="mt-3 text-sm text-red-700">{externalSourcesError}</p>:externalSources.length===0?<p className="mt-3 text-sm text-slate-500">No external integrations configured. Community and manual administrator sources remain available.</p>:<div className="mt-3 space-y-2">
                 {externalSources.map(source=>(
                   <article key={source._id} className="border rounded-xl p-3">
                     <b>{source.name}</b><p className="text-xs text-slate-500">{source.source_type} • {source.status} • {source.freshness||'UNKNOWN'}</p>
@@ -131,7 +165,7 @@ const AdminRoadReportsPage:React.FC=()=>{
               </div>}
             </section>
           </div>
-          {loading?<p>Loading...</p>:reports.length===0?
+          {loading?<p>Loading...</p>:reportsError?<p role="alert" className="bg-white border border-red-200 text-red-700 rounded-2xl p-6">{reportsError}</p>:reports.length===0?
             <div className="bg-white border rounded-2xl p-10 text-center">لا توجد بلاغات في هذه الحالة.</div>:
             <div className="space-y-4">
               {reports.map(report=>{

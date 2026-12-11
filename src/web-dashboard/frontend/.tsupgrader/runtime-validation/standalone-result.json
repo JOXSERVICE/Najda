@@ -1,0 +1,255 @@
+{
+  "planHash": "5fa50460e58cb8d9f56d3611cc6f20c483e068a244c335b554c9a7831e461750",
+  "phase": "standalone",
+  "recordedAtUtc": "2026-12-11T08:29:28.5612470Z",
+  "retryCount": 0,
+  "resetBaseline": false,
+  "complete": true,
+  "result": {
+    "setupSucceeded": true,
+    "setupDurationMs": 0,
+    "setupFailureOutput": null,
+    "assertions": [
+      {
+        "name": "frontend-build",
+        "kind": "process",
+        "verificationMethod": "exit-code",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": 0,
+        "outputSample": "\n\u003E frontend@0.0.0 build\n\u003E tsc -b \u0026\u0026 vite build\n\nvite v7.3.8 building client environment for production...\ntransforming...\n\u2713 2754 modules transformed.\nrendering chunks...\ncomputing gzip size...\ndist/index.html                              0.68 kB \u2502 gzip:   0.41 kB\ndist/assets/index-BlbExpQy.css              90.65 kB \u2502 gzip:  19.31 kB\ndist/assets/purify.es-CvZeefXj.js           31.67 kB \u2502 gzip:  12.21 kB\ndist/assets/index.es-DMcg6WEa.js           158.54 kB \u2502 gzip:  52.87 kB\ndist/assets/html2canvas.esm-DXEQVQnt.js    201.04 kB \u2502 gzip:  47.43 kB\ndist/assets/index-DHv8G64P.js            1,806.07 kB \u2502 gzip: 503.35 kB\n\n(!) Some chunks are larger than 500 kB after minification. Consider:\n- Using dynamic import() to code-split the application\n- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks\n\u2713 built in 16.90s\n- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.\n",
+        "durationMs": 18624
+      },
+      {
+        "name": "frontend-lint",
+        "kind": "process",
+        "verificationMethod": "exit-code",
+        "passed": false,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": 1,
+        "outputSample": "\n\u003E frontend@0.0.0 lint\n\u003E eslint .\n\n\n/Users/abdou/Downloads/resq-main 2/src/web-dashboard/frontend/src/components/AdminIncidentReportsPage.tsx\n  112:21  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any\n  136:21  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any\n\n/Users/abdou/Downloads/resq-main 2/src/web-dashboard/frontend/src/components/AdminReviewDashboard.tsx\n   66:6   warning  React Hook useEffect has a missing dependency: \u0027fetchReports\u0027. Either include it or remove the dependency array  react-hooks/exhaustive-deps\n   74:21  error    Unexpected any. Specify a different type                                                                         @typescript-eslint/no-explicit-any\n  125:21  error    Unexpected any. Specify a different type                                                                         @typescript-eslint/no-explicit-any\n  158:21  error    Unexpected any. Specify a different type                                                                         @typescript-eslint/no-explicit-any\n  182:16  error    \u0027error\u0027 is defined but never used                                                                                @typescript-eslint/no-unused-vars\n  219:16  error    \u0027error\u0027 is defined but never used                                                                                @typescript-eslint/no-unused-vars\n  288:93  error    Unexpected any. Specify a different type                                                                         @typescript-eslint/no-explicit-any\n\n/Users/abdou/Downloads/resq-main 2/src/web-dashboard/frontend/src/components/AdminRoadReportsPage.tsx\n   10:38   error    Unexpected any. Specify a different type                                                                                         @typescript-eslint/no-explicit-any\n   12:46   error    Unexpected any. Specify a different type                                                                                         @typescript-eslint/no-explicit-any\n   13:54   error    Unexpected any. Specify a different type                                                                                         @typescript-eslint/no-explicit-any\n   23:18   error    Unexpected any. Specify a different type                                                                                         @typescript-eslint/no-explicit-any\n   34:18   error    Unexpected any. Specify a different type                                                                                         @typescript-eslint/no-explicit-any\n   38:45   warning  React Hook useEffect has missing dependencies: \u0027load\u0027 and \u0027loadAuthorities\u0027. Either include them or remove the dependency array  react-hooks/exhaustive-deps\n   45:18   error    Unexpected any. Specify a different type                                                                                         @typescript-eslint/no-explicit-any\n   55:18   error    Unexpected any. Specify a different type                                                                                         @typescript-eslint/no-explicit-any\n   65:18   error    Unexpected any. Specify a different type                                                                                         @typescript-eslint/no-explicit-any\n   87:18   error    Unexpected any. Specify a different type                                                                                         @typescript-eslint/no-explicit-any\n  166:330  error    Unexpected any. Specify a different type                                                                                         @typescript-eslint/no-explicit-any\n\n/Users/abdou/Downloads/resq-main 2/src/web-dashboard/frontend/src/components/CitizenHazardsPage.tsx\n  228:5  error  React Hook \u0022useCurrentLocation\u0022 cannot be called inside a callback. React Hooks must be called in a React function component or a custom React Hook function  react-hooks/rules-of-hooks\n\n/Users/abdou/Downloads/resq-main 2/src/web-dashboard/frontend/src/components/Cit\n\u2026[truncated]",
+        "durationMs": 6891
+      },
+      {
+        "name": "tests-pass",
+        "kind": "process",
+        "verificationMethod": "test-results",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": 0,
+        "outputSample": "\n\u003E backend@1.0.0 test\n\u003E node --test\n\nTAP version 13\n# Subtest: local API health endpoint responds successfully\nok 1 - local API health endpoint responds successfully\n  ---\n  duration_ms: 62.46632\n  type: \u0027test\u0027\n  ...\n# Subtest: reverse geocoding keeps the village and governorate in Arabic addresses\nok 2 - reverse geocoding keeps the village and governorate in Arabic addresses\n  ---\n  duration_ms: 1.187151\n  type: \u0027test\u0027\n  ...\n# Subtest: reverse geocoding formats English addresses with the same locality detail\nok 3 - reverse geocoding formats English addresses with the same locality detail\n  ---\n  duration_ms: 0.256611\n  type: \u0027test\u0027\n  ...\n# Subtest: reverse geocoding does not invent a street when the provider has none\nok 4 - reverse geocoding does not invent a street when the provider has none\n  ---\n  duration_ms: 0.274616\n  type: \u0027test\u0027\n  ...\n# Subtest: place search rejects undersized queries before calling the provider\nok 5 - place search rejects undersized queries before calling the provider\n  ---\n  duration_ms: 0.792025\n  type: \u0027test\u0027\n  ...\n# Subtest: map-selected road reports do not require GPS accuracy or claim GPS verification\nok 6 - map-selected road reports do not require GPS accuracy or claim GPS verification\n  ---\n  duration_ms: 10.406653\n  type: \u0027test\u0027\n  ...\n# Subtest: a report can retain a readable approximate GPS location for review\nok 7 - a report can retain a readable approximate GPS location for review\n  ---\n  duration_ms: 2.377355\n  type: \u0027test\u0027\n  ...\n1..7\n# tests 7\n# suites 0\n# pass 7\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 839.235824\n",
+        "durationMs": 1272,
+        "testResults": {
+          "testFramework": "unknown",
+          "runnerDetectedFrom": "none",
+          "testsTotal": 0,
+          "testsPassed": 0,
+          "testsFailed": 0,
+          "testsSkipped": 0,
+          "parseFailed": true
+        }
+      },
+      {
+        "name": "report-road-page-serves",
+        "kind": "http-probe",
+        "verificationMethod": "http-status",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": null,
+        "outputSample": "HTTP 200\n\u003C!doctype html\u003E\n\u003Chtml lang=\u0022en\u0022\u003E\n  \u003Chead\u003E\n    \u003Cscript type=\u0022module\u0022\u003Eimport { injectIntoGlobalHook } from \u0022/@react-refresh\u0022;\ninjectIntoGlobalHook(window);\nwindow.$RefreshReg$ = () =\u003E {};\nwindow.$RefreshSig$ = () =\u003E (type) =\u003E type;\u003C/script\u003E\n\n    \u003Cscript type=\u0022module\u0022 src=\u0022/@vite/client\u0022\u003E\u003C/script\u003E\n\n    \u003Cmeta charset=\u0022UTF-8\u0022 /\u003E\n    \u003Clink rel=\u0022icon\u0022 type=\u0022image/svg\u002Bxml\u0022 href=\u0022/najda.svg\u0022 /\u003E\n    \u003Clink rel=\u0022apple-touch-icon\u0022 href=\u0022/logo.png\u0022 /\u003E\n    \u003Cmeta name=\u0022viewport\u0022 content=\u0022width=device-width, initial-scale=1.0\u0022 /\u003E\n    \u003Cmeta name=\u0022description\u0022 content=\u0022Najda is an emergency response platform for Egypt, connecting people with emergency services and safety information.\u0022 /\u003E\n    \u003Ctitle\u003E\u0646\u062C\u062F\u0629 | Najda\u003C/title\u003E\n  \u003C/head\u003E\n  \u003Cbody\u003E\n    \u003Cdiv id=\u0022root\u0022\u003E\u003C/div\u003E\n    \u003Cscript type=\u0022module\u0022 src=\u0022/src/main.tsx\u0022\u003E\u003C/script\u003E\n  \u003C/body\u003E\n\u003C/html\u003E\n\n--- server output ---\n\n\u003E frontend@0.0.0 dev\n\u003E vite --host 127.0.0.1 --port 5175 --strictPort\n\n\n  VITE v7.3.8  ready in 266 ms\n\n  \u279C  Local:   http://127.0.0.1:5175/\n",
+        "durationMs": 1417
+      },
+      {
+        "name": "safe-routes-page-serves",
+        "kind": "http-probe",
+        "verificationMethod": "http-status",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": null,
+        "outputSample": "HTTP 200\n\u003C!doctype html\u003E\n\u003Chtml lang=\u0022en\u0022\u003E\n  \u003Chead\u003E\n    \u003Cscript type=\u0022module\u0022\u003Eimport { injectIntoGlobalHook } from \u0022/@react-refresh\u0022;\ninjectIntoGlobalHook(window);\nwindow.$RefreshReg$ = () =\u003E {};\nwindow.$RefreshSig$ = () =\u003E (type) =\u003E type;\u003C/script\u003E\n\n    \u003Cscript type=\u0022module\u0022 src=\u0022/@vite/client\u0022\u003E\u003C/script\u003E\n\n    \u003Cmeta charset=\u0022UTF-8\u0022 /\u003E\n    \u003Clink rel=\u0022icon\u0022 type=\u0022image/svg\u002Bxml\u0022 href=\u0022/najda.svg\u0022 /\u003E\n    \u003Clink rel=\u0022apple-touch-icon\u0022 href=\u0022/logo.png\u0022 /\u003E\n    \u003Cmeta name=\u0022viewport\u0022 content=\u0022width=device-width, initial-scale=1.0\u0022 /\u003E\n    \u003Cmeta name=\u0022description\u0022 content=\u0022Najda is an emergency response platform for Egypt, connecting people with emergency services and safety information.\u0022 /\u003E\n    \u003Ctitle\u003E\u0646\u062C\u062F\u0629 | Najda\u003C/title\u003E\n  \u003C/head\u003E\n  \u003Cbody\u003E\n    \u003Cdiv id=\u0022root\u0022\u003E\u003C/div\u003E\n    \u003Cscript type=\u0022module\u0022 src=\u0022/src/main.tsx\u0022\u003E\u003C/script\u003E\n  \u003C/body\u003E\n\u003C/html\u003E\n\n--- server output ---\n\n\u003E frontend@0.0.0 dev\n\u003E vite --host 127.0.0.1 --port 5175 --strictPort\n\n\n  VITE v7.3.8  ready in 338 ms\n\n  \u279C  Local:   http://127.0.0.1:5175/\n",
+        "durationMs": 1147
+      },
+      {
+        "name": "geocode-search-validates-query",
+        "kind": "http-probe",
+        "verificationMethod": "http-status",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": null,
+        "outputSample": "HTTP 400\n{\u0022success\u0022:false,\u0022message\u0022:\u0022Search query must be between 3 and 200 characters.\u0022}\n--- server output ---\n\n\u003E backend@1.0.0 start\n\u003E node app.js\n\n[dotenv@17.2.1] injecting env (1) from .env -- tip: \u2699\uFE0F  load multiple .env files with { path: [\u0027.env.local\u0027, \u0027.env\u0027] }\nValidationError: Custom keyGenerator appears to use request IP without calling the ipKeyGenerator helper function for IPv6 addresses. This could allow IPv6 users to bypass limits. See https://express-rate-limit.github.io/ERR_ERL_KEY_GEN_IPV6/ for more information.\n    at Object.keyGeneratorIpFallback (/Users/abdou/Downloads/resq-main 2/src/web-dashboard/backend/node_modules/express-rate-limit/dist/index.cjs:637:13)\n    at wrappedValidations.\u003Ccomputed\u003E [as keyGeneratorIpFallback] (/Users/abdou/Downloads/resq-main 2/src/web-dashboard/backend/node_modules/express-rate-limit/dist/index.cjs:680:22)\n    at parseOptions (/Users/abdou/Downloads/resq-main 2/src/web-dashboard/backend/node_modules/express-rate-limit/dist/index.cjs:750:16)\n    at rateLimit (/Users/abdou/Downloads/resq-main 2/src/web-dashboard/backend/node_modules/express-rate-limit/dist/index.cjs:831:18)\n    at Object.\u003Canonymous\u003E (/Users/abdou/Downloads/resq-main 2/src/web-dashboard/backend/middleware/security.js:116:35)\n    at Module._compile (node:internal/modules/cjs/loader:1781:14)\n    at Object..js (node:internal/modules/cjs/loader:1913:10)\n    at Module.load (node:internal/modules/cjs/loader:1505:32)\n    at Function._load (node:internal/modules/cjs/loader:1309:12)\n    at wrapModuleLoad (node:internal/modules/cjs/loader:254:19) {\n  code: \u0027ERR_ERL_KEY_GEN_IPV6\u0027,\n  help: \u0027https://express-rate-limit.github.io/ERR_ERL_KEY_GEN_IPV6/\u0027\n}\n\u26A0\uFE0F FloodSupport OAuth2 credentials not configured. Set FLOODSUPPORT_CONSUMER_KEY and FLOODSUPPORT_CONSUMER_SECRET in .env\n\n\uD83D\uDD0D Environment Check:\n  MONGO_URI: \u2705 Set\n  JWT_SECRET: \u2705 Set\n  GEMINI_API_KEY: \u26A0\uFE0F Not set\n  NODE_ENV: development\n\nAttempting to connect to MongoDB: mongodb://127.0.0.1:27017/najda-location-test\n[SOCKET] Socket.io initialized\n(node:99637) [MONGOOSE] Warning: Duplicate schema index on {\u0022case_number\u0022:1} found. This is often due to declaring an index using both \u0022index: true\u0022 and \u0022schema.index()\u0022. Please remove the duplicate index definition.\n(Use \u0060node --trace-warnings ...\u0060 to show where the warning was created)\n(node:99637) [MONGOOSE] Warning: Duplicate schema index on {\u0022orderId\u0022:1} found. This is often due to declaring an index using both \u0022index: true\u0022 and \u0022schema.index()\u0022. Please remove the duplicate index definition.\n(node:99637) [MONGOOSE] Warning: Duplicate schema index on {\u0022route_id\u0022:1} found. This is often due to declaring an index using both \u0022index: true\u0022 and \u0022schema.index()\u0022. Please remove the duplicate index definition.\n(node:99637) [MONGOOSE] Warning: Duplicate schema index on {\u0022phone\u0022:1} found. This is often due to declaring an index using both \u0022index: true\u0022 and \u0022schema.index()\u0022. Please remove the duplicate index definition.\n(node:99637) [MONGOOSE] Warning: Duplicate schema index on {\u0022user_id\u0022:1} found. This is often due to declaring an index using both \u0022index: true\u0022 and \u0022schema.index()\u0022. Please remove the duplicate index definition.\nServer is running on port 5006\nServer accessible at: http://localhost:5006\nServer accessible at: http://127.0.0.1:5006\nSocket.io ready for real-time notifications\n",
+        "durationMs": 2223
+      }
+    ],
+    "executions": [
+      {
+        "source": "frontend-build",
+        "resolvedExecutable": "/usr/local/bin/npm",
+        "args": [
+          "run",
+          "build"
+        ],
+        "cwd": "/Users/abdou/Downloads/resq-main 2/src/web-dashboard/frontend",
+        "env": {},
+        "prependPath": [],
+        "platform": "darwin",
+        "nodeExecutable": "/usr/local/bin/node",
+        "nodeVersion": "v22.23.5",
+        "packageManager": "npm",
+        "packageManagerExecutable": "/usr/local/bin/npm",
+        "packageManagerVersion": "10.9.9",
+        "cleanup": {
+          "RootProcessId": 99271,
+          "Completed": true,
+          "ProcessesObserved": 1,
+          "ProcessesTerminated": 0,
+          "Failure": null
+        }
+      },
+      {
+        "source": "frontend-lint",
+        "resolvedExecutable": "/usr/local/bin/npm",
+        "args": [
+          "run",
+          "lint"
+        ],
+        "cwd": "/Users/abdou/Downloads/resq-main 2/src/web-dashboard/frontend",
+        "env": {},
+        "prependPath": [],
+        "platform": "darwin",
+        "nodeExecutable": "/usr/local/bin/node",
+        "nodeVersion": "v22.23.5",
+        "packageManager": "npm",
+        "packageManagerExecutable": "/usr/local/bin/npm",
+        "packageManagerVersion": "10.9.9",
+        "cleanup": {
+          "RootProcessId": 99476,
+          "Completed": true,
+          "ProcessesObserved": 1,
+          "ProcessesTerminated": 0,
+          "Failure": null
+        }
+      },
+      {
+        "source": "tests-pass",
+        "resolvedExecutable": "/usr/local/bin/npm",
+        "args": [
+          "test"
+        ],
+        "cwd": "/Users/abdou/Downloads/resq-main 2/src/web-dashboard/backend",
+        "env": {},
+        "prependPath": [],
+        "platform": "darwin",
+        "nodeExecutable": "/usr/local/bin/node",
+        "nodeVersion": "v22.23.5",
+        "packageManager": "npm",
+        "packageManagerExecutable": "/usr/local/bin/npm",
+        "packageManagerVersion": "10.9.9",
+        "cleanup": {
+          "RootProcessId": 99537,
+          "Completed": true,
+          "ProcessesObserved": 1,
+          "ProcessesTerminated": 0,
+          "Failure": null
+        }
+      },
+      {
+        "source": "report-road-page-serves",
+        "resolvedExecutable": "/usr/local/bin/npm",
+        "args": [
+          "run",
+          "dev",
+          "--",
+          "--host",
+          "127.0.0.1",
+          "--port",
+          "5175",
+          "--strictPort"
+        ],
+        "cwd": "/Users/abdou/Downloads/resq-main 2/src/web-dashboard/frontend",
+        "env": {},
+        "prependPath": [],
+        "platform": "darwin",
+        "nodeExecutable": "/usr/local/bin/node",
+        "nodeVersion": "v22.23.5",
+        "packageManager": "npm",
+        "packageManagerExecutable": "/usr/local/bin/npm",
+        "packageManagerVersion": "10.9.9",
+        "cleanup": {
+          "RootProcessId": 99563,
+          "Completed": true,
+          "ProcessesObserved": 1,
+          "ProcessesTerminated": 1,
+          "Failure": null
+        }
+      },
+      {
+        "source": "safe-routes-page-serves",
+        "resolvedExecutable": "/usr/local/bin/npm",
+        "args": [
+          "run",
+          "dev",
+          "--",
+          "--host",
+          "127.0.0.1",
+          "--port",
+          "5175",
+          "--strictPort"
+        ],
+        "cwd": "/Users/abdou/Downloads/resq-main 2/src/web-dashboard/frontend",
+        "env": {},
+        "prependPath": [],
+        "platform": "darwin",
+        "nodeExecutable": "/usr/local/bin/node",
+        "nodeVersion": "v22.23.5",
+        "packageManager": "npm",
+        "packageManagerExecutable": "/usr/local/bin/npm",
+        "packageManagerVersion": "10.9.9",
+        "cleanup": {
+          "RootProcessId": 99589,
+          "Completed": true,
+          "ProcessesObserved": 1,
+          "ProcessesTerminated": 1,
+          "Failure": null
+        }
+      },
+      {
+        "source": "geocode-search-validates-query",
+        "resolvedExecutable": "/usr/local/bin/npm",
+        "args": [
+          "start"
+        ],
+        "cwd": "/Users/abdou/Downloads/resq-main 2/src/web-dashboard/backend",
+        "env": {
+          "PORT": "5006",
+          "MONGO_URI": "mongodb://127.0.0.1:27017/najda-location-test"
+        },
+        "prependPath": [],
+        "platform": "darwin",
+        "nodeExecutable": "/usr/local/bin/node",
+        "nodeVersion": "v22.23.5",
+        "packageManager": "npm",
+        "packageManagerExecutable": "/usr/local/bin/npm",
+        "packageManagerVersion": "10.9.9",
+        "cleanup": {
+          "RootProcessId": 99614,
+          "Completed": true,
+          "ProcessesObserved": 1,
+          "ProcessesTerminated": 1,
+          "Failure": null
+        }
+      }
+    ]
+  }
+}

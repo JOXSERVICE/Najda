@@ -5,7 +5,7 @@ const path = require('path');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const fileUpload = require('express-fileupload');
-const { lookupAddress } = require('./services/reverse-geocode.service');
+const { lookupAddress, searchPlaces } = require('./services/reverse-geocode.service');
 
 require('dotenv').config({ path: path.join(__dirname, '.env') });
 
@@ -181,6 +181,29 @@ app.use('/api/sos', sosEnhancedRoutes); // Enhanced SOS routes
 app.use('/api/civilian-responder', civilianResponderRoutes); // Civilian responder routes
 
 // Geocoding proxy to avoid CORS issues with Nominatim
+app.get('/api/geocode/search', async (req, res) => {
+  const query = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+  if (query.length < 3 || query.length > 200) {
+    return res.status(400).json({
+      success: false,
+      message: 'Search query must be between 3 and 200 characters.'
+    });
+  }
+
+  const language = req.query.lang === 'en' ? 'en' : 'ar';
+  try {
+    res.set('Cache-Control', 'no-store');
+    const results = await searchPlaces(query, language);
+    return res.json({ success: true, data: results });
+  } catch (error) {
+    console.error('❌ Place search proxy error:', error.message);
+    return res.status(502).json({
+      success: false,
+      message: language === 'ar' ? 'تعذر البحث عن المكان حاليًا.' : 'Place search is currently unavailable.'
+    });
+  }
+});
+
 app.get('/api/geocode/reverse', async (req, res) => {
   try {
     const { lat, lon } = req.query;

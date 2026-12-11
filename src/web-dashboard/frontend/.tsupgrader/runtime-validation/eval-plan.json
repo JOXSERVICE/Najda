@@ -1,0 +1,70 @@
+{
+  "generatedAt": "2026-12-11T08:20:00Z",
+  "generatedOnPlatform": "darwin",
+  "projectType": "webapp",
+  "assertions": [
+    {
+      "name": "frontend-build",
+      "kind": "process",
+      "command": "npm",
+      "args": ["run", "build"],
+      "verificationMethod": "exit-code",
+      "expected": "0",
+      "timeoutSeconds": 300
+    },
+    {
+      "name": "frontend-lint",
+      "kind": "process",
+      "command": "npm",
+      "args": ["run", "lint"],
+      "verificationMethod": "exit-code",
+      "expected": "0",
+      "timeoutSeconds": 300
+    },
+    {
+      "name": "tests-pass",
+      "kind": "process",
+      "command": "npm",
+      "args": ["test"],
+      "cwd": "/Users/abdou/Downloads/resq-main 2/src/web-dashboard/backend",
+      "verificationMethod": "test-results",
+      "expected": "0",
+      "timeoutSeconds": 300
+    },
+    {
+      "name": "report-road-page-serves",
+      "kind": "http-probe",
+      "startCommand": "npm",
+      "startArgs": ["run", "dev", "--", "--host", "127.0.0.1", "--port", "5175", "--strictPort"],
+      "url": "http://127.0.0.1:5175/citizen/report-road",
+      "verificationMethod": "http-status",
+      "expected": "200",
+      "timeoutSeconds": 120
+    },
+    {
+      "name": "safe-routes-page-serves",
+      "kind": "http-probe",
+      "startCommand": "npm",
+      "startArgs": ["run", "dev", "--", "--host", "127.0.0.1", "--port", "5175", "--strictPort"],
+      "url": "http://127.0.0.1:5175/citizen/safe-routes",
+      "verificationMethod": "http-status",
+      "expected": "200",
+      "timeoutSeconds": 120
+    },
+    {
+      "name": "geocode-search-validates-query",
+      "kind": "http-probe",
+      "startCommand": "npm",
+      "startArgs": ["start"],
+      "cwd": "/Users/abdou/Downloads/resq-main 2/src/web-dashboard/backend",
+      "env": {
+        "PORT": "5006",
+        "MONGO_URI": "mongodb://127.0.0.1:27017/najda-location-test"
+      },
+      "url": "http://127.0.0.1:5006/api/geocode/search?q=ab&lang=en",
+      "verificationMethod": "http-status",
+      "expected": "400",
+      "timeoutSeconds": 120
+    }
+  ]
+}

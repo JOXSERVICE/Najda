@@ -26,10 +26,42 @@ export interface ReverseGeocodeResult {
   landmark?: string;
 }
 
+export interface PlaceSearchResult extends ReverseGeocodeResult {
+  place_id: string | number;
+  lat: string;
+  lon: string;
+}
+
 interface ReverseGeocodeResponse {
   success: boolean;
   data?: ReverseGeocodeResult;
 }
+
+interface PlaceSearchResponse {
+  success: boolean;
+  data?: PlaceSearchResult[];
+}
+
+export const searchPlaces = async (
+  query: string,
+  language: 'ar' | 'en'
+): Promise<PlaceSearchResult[]> => {
+  const normalizedQuery = query.trim();
+  if (normalizedQuery.length < 3) return [];
+
+  const { data } = await axios.get<PlaceSearchResponse>(
+    `${API_BASE_URL}/api/geocode/search`,
+    {
+      params: { q: normalizedQuery, lang: language },
+      timeout: 15000,
+    }
+  );
+
+  if (!data.success || !data.data) {
+    throw new Error('Place search did not return results.');
+  }
+  return data.data;
+};
 
 export const reverseGeocodeCoordinates = async (
   latitude: number,
