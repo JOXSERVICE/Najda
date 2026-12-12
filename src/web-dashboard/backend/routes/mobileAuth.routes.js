@@ -15,6 +15,7 @@ const { GoogleGenerativeAI } = require('@google/generative-ai');
 
 // Initialize Gemini AI
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
+const geminiModelName = process.env.GEMINI_MODEL || 'gemini-1.5-flash';
 
 // Safety system prompt for AI responses
 const SAFETY_SYSTEM_PROMPT = `You are an AI Safety Assistant for emergency preparedness and crisis response. 
@@ -395,8 +396,7 @@ router.post('/chat/gemini', authenticateToken, async (req, res) => {
 
     console.log('Gemini chat request:', { query, userId });
 
-    // Initialize Gemini model - using flash for better rate limits
-    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+    const model = genAI.getGenerativeModel({ model: geminiModelName });
 
     // Use simple generateContent instead of chat session to reduce token usage
     const prompt = `${SAFETY_SYSTEM_PROMPT}
@@ -526,7 +526,7 @@ router.get('/test-gemini', async (req, res) => {
     }
 
     // Initialize Gemini model
-    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+    const model = genAI.getGenerativeModel({ model: geminiModelName });
 
     // Test prompt
     const prompt = "Respond with exactly: 'Gemini AI is working correctly for disaster response assistance.'";
@@ -544,7 +544,7 @@ router.get('/test-gemini', async (req, res) => {
       data: {
         response: text,
         timestamp: new Date().toISOString(),
-        model: "gemini-1.5-flash"
+        model: geminiModelName
       }
     });
   } catch (error) {
