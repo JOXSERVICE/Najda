@@ -4,6 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { authService } from '../services/authService';
 import toast from 'react-hot-toast';
 import LocationPreview from './LocationPreview';
+import { useTranslation } from 'react-i18next';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
 
@@ -12,6 +13,8 @@ interface Notification {
   type: string;
   title: string;
   message: string;
+  titleCode?: string;
+  messageCode?: string;
   priority: 'low' | 'medium' | 'high' | 'critical';
   sosId: string;
   timestamp: string;
@@ -38,6 +41,8 @@ interface NotificationPanelProps {
 
 const ResponderNotifications: React.FC<NotificationPanelProps> = ({ isOpen, onClose }) => {
   const { user } = useAuth();
+  const { t, i18n } = useTranslation();
+  const language = i18n.resolvedLanguage === 'en' ? 'en' : 'ar';
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -60,7 +65,7 @@ const ResponderNotifications: React.FC<NotificationPanelProps> = ({ isOpen, onCl
       });
 
       if (!response.ok) {
-        throw new Error('Failed to fetch notifications');
+        throw new Error();
       }
 
       const result = await response.json();
@@ -68,11 +73,11 @@ const ResponderNotifications: React.FC<NotificationPanelProps> = ({ isOpen, onCl
         setNotifications(result.data);
         setUnreadCount(result.unreadCount);
       } else {
-        throw new Error(result.message || 'Failed to fetch notifications');
+        throw new Error();
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error fetching notifications:', error);
-      setError(error.message);
+      setError(t('responder.notifications.fetchError'));
     } finally {
       setLoading(false);
     }
@@ -116,11 +121,13 @@ const ResponderNotifications: React.FC<NotificationPanelProps> = ({ isOpen, onCl
       if (response.ok) {
         setNotifications(prev => prev.map(n => ({ ...n, read: true })));
         setUnreadCount(0);
-        toast.success('All notifications marked as read');
+        toast.success(t('responder.notifications.markAllSuccess'));
+      } else {
+        toast.error(t('responder.notifications.markAllError'));
       }
     } catch (error) {
       console.error('Error marking all notifications as read:', error);
-      toast.error('Failed to mark notifications as read');
+      toast.error(t('responder.notifications.markAllError'));
     }
   };
 
@@ -142,11 +149,13 @@ const ResponderNotifications: React.FC<NotificationPanelProps> = ({ isOpen, onCl
         if (notification && !notification.read) {
           setUnreadCount(prev => Math.max(0, prev - 1));
         }
-        toast.success('Notification deleted');
+        toast.success(t('responder.notifications.deleteSuccess'));
+      } else {
+        toast.error(t('responder.notifications.deleteError'));
       }
     } catch (error) {
       console.error('Error deleting notification:', error);
-      toast.error('Failed to delete notification');
+      toast.error(t('responder.notifications.deleteError'));
     }
   };
 
@@ -166,6 +175,23 @@ const ResponderNotifications: React.FC<NotificationPanelProps> = ({ isOpen, onCl
       case 'low': return 'bg-green-100 text-green-800 border-green-300';
       default: return 'bg-gray-100 text-gray-800 border-gray-300';
     }
+  };
+  const getPriorityLabel = (priority: string) =>
+    t(`responder.notifications.priority.${priority}`, { defaultValue: t('responder.notifications.unknown') });
+  const getNotificationTitle = (notification: Notification) =>
+    notification.titleCode === 'SOS_ASSIGNMENT'
+      ? t('responder.notifications.assignmentTitle')
+      : t('responder.notifications.unknown');
+  const getNotificationMessage = (notification: Notification) =>
+    notification.messageCode === 'SOS_ASSIGNMENT'
+      ? t('responder.notifications.assignmentMessage', { sosId: notification.sosId })
+      : t('responder.notifications.unknown');
+  const getAssignedBy = (assignedBy: string) => {
+    const [role, ...identifier] = assignedBy.split(' ');
+    const roleLabel = role === 'admin' || role === 'responder'
+      ? t(`staff.role.${role}`)
+      : '';
+    return roleLabel ? `${roleLabel} ${identifier.join(' ')}`.trim() : assignedBy;
   };
 
   // Get priority icon
@@ -188,7 +214,7 @@ const ResponderNotifications: React.FC<NotificationPanelProps> = ({ isOpen, onCl
         <div className="bg-blue-600 text-white p-4 flex justify-between items-center">
           <div className="flex items-center gap-2">
             <BellRing className="w-5 h-5" />
-            <h2 className="text-lg font-semibold">Notifications</h2>
+            <h2 className="text-lg font-semibold">{t('responder.notifications.title')}</h2>
             {unreadCount > 0 && (
               <span className="bg-red-500 text-white text-xs rounded-full px-2 py-1 min-w-[20px] text-center">
                 {unreadCount}
@@ -198,6 +224,7 @@ const ResponderNotifications: React.FC<NotificationPanelProps> = ({ isOpen, onCl
           <button
             onClick={onClose}
             className="p-1 hover:bg-blue-700 rounded-lg transition-colors"
+            aria-label={t('common.close')}
           >
             <X className="w-5 h-5" />
           </button>
@@ -210,7 +237,7 @@ const ResponderNotifications: React.FC<NotificationPanelProps> = ({ isOpen, onCl
               onClick={markAllAsRead}
               className="text-sm text-blue-600 hover:text-blue-800 transition-colors"
             >
-              Mark all as read
+              {t('responder.notifications.markAllRead')}
             </button>
           </div>
         )}
@@ -219,18 +246,18 @@ const ResponderNotifications: React.FC<NotificationPanelProps> = ({ isOpen, onCl
         <div className="flex-1 overflow-y-auto">
           {loading && (
             <div className="p-4 text-center text-gray-500">
-              Loading notifications...
+              {t('responder.notifications.loading')}
             </div>
           )}
 
           {error && (
             <div className="p-4 text-center text-red-600">
-              Error: {error}
+              {error}
               <button
                 onClick={fetchNotifications}
                 className="block mx-auto mt-2 text-blue-600 hover:text-blue-800"
               >
-                Try again
+                {t('responder.notifications.tryAgain')}
               </button>
             </div>
           )}
@@ -238,8 +265,8 @@ const ResponderNotifications: React.FC<NotificationPanelProps> = ({ isOpen, onCl
           {!loading && !error && notifications.length === 0 && (
             <div className="p-8 text-center text-gray-500">
               <Bell className="w-12 h-12 mx-auto mb-3 text-gray-400" />
-              <p>No notifications yet</p>
-              <p className="text-sm">You'll see emergency assignments here</p>
+              <p>{t('responder.notifications.empty')}</p>
+              <p className="text-sm">{t('responder.notifications.emptyDescription')}</p>
             </div>
           )}
 
@@ -259,7 +286,7 @@ const ResponderNotifications: React.FC<NotificationPanelProps> = ({ isOpen, onCl
                     <div className="flex items-center gap-2">
                       {getPriorityIcon(notification.priority)}
                       <span className={`text-xs px-2 py-1 rounded-full border ${getPriorityColor(notification.priority)}`}>
-                        {notification.priority.toUpperCase()}
+                        {getPriorityLabel(notification.priority)}
                       </span>
                       {!notification.read && (
                         <span className="w-2 h-2 bg-blue-500 rounded-full"></span>
@@ -270,7 +297,8 @@ const ResponderNotifications: React.FC<NotificationPanelProps> = ({ isOpen, onCl
                         <button
                           onClick={() => markAsRead(notification.id)}
                           className="text-blue-600 hover:text-blue-800 text-xs"
-                          title="Mark as read"
+                          title={t('responder.notifications.markRead')}
+                          aria-label={t('responder.notifications.markRead')}
                         >
                           <CheckCircle className="w-4 h-4" />
                         </button>
@@ -278,7 +306,8 @@ const ResponderNotifications: React.FC<NotificationPanelProps> = ({ isOpen, onCl
                       <button
                         onClick={() => deleteNotification(notification.id)}
                         className="text-red-600 hover:text-red-800 text-xs"
-                        title="Delete"
+                        title={t('responder.notifications.delete')}
+                        aria-label={t('responder.notifications.delete')}
                       >
                         <X className="w-4 h-4" />
                       </button>
@@ -287,31 +316,33 @@ const ResponderNotifications: React.FC<NotificationPanelProps> = ({ isOpen, onCl
 
                   {/* Notification Content */}
                   <div className="space-y-2">
-                    <h3 className="font-semibold text-gray-900">{notification.title}</h3>
-                    <p className="text-sm text-gray-700">{notification.message}</p>
+                    <h3 className="font-semibold text-gray-900">{getNotificationTitle(notification)}</h3>
+                    <p className="text-sm text-gray-700">{getNotificationMessage(notification)}</p>
                     
                     {/* Emergency Details */}
                     <div className="bg-gray-50 rounded-lg p-3 text-sm space-y-2">
                       <LocationPreview location={notification.data.location} />
                       <div className="text-gray-600">
-                        <strong>Type:</strong> {notification.data.emergencyType || 'Unknown'}
+                        <strong>{t('responder.notifications.type')}:</strong> {notification.data.emergencyType
+                          ? t(`citizen.map.tokens.${notification.data.emergencyType.toLowerCase().replace(/[\s/-]+/g,'_')}`, { defaultValue: t('citizen.map.unknownType') })
+                          : t('citizen.map.unknownType')}
                       </div>
                       <div className="text-gray-600">
-                        <strong>Message:</strong> {notification.data.citizenMessage}
+                        <strong>{t('responder.notifications.message')}:</strong> {notification.data.citizenMessage}
                       </div>
                       <div className="text-gray-600">
-                        <strong>Assigned by:</strong> {notification.data.assignedBy}
+                        <strong>{t('responder.notifications.assignedBy')}:</strong> {getAssignedBy(notification.data.assignedBy)}
                       </div>
                       {notification.data.notes && (
                         <div className="text-gray-600">
-                          <strong>Notes:</strong> {notification.data.notes}
+                          <strong>{t('responder.notifications.notes')}:</strong> {notification.data.notes}
                         </div>
                       )}
                     </div>
 
                     {/* Timestamp */}
                     <div className="text-xs text-gray-500">
-                      {new Date(notification.timestamp).toLocaleString()}
+                      {new Date(notification.timestamp).toLocaleString(language === 'ar' ? 'ar-EG' : 'en-US')}
                     </div>
                   </div>
                 </div>

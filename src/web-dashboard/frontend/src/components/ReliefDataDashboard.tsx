@@ -7,10 +7,15 @@ import {
 } from '../services/externalDataService';
 import toast from 'react-hot-toast';
 import MainLayout from './MainLayout';
+import axios from 'axios';
+import { useTranslation } from 'react-i18next';
 
 type TabType = 'camps' | 'requests' | 'contributions';
 
 export default function ReliefDataDashboard() {
+  const { t, i18n } = useTranslation();
+  const locale = i18n.resolvedLanguage === 'en' ? 'en-US' : 'ar-EG';
+  const formatNumber = (value: number) => new Intl.NumberFormat(locale).format(value);
   const [activeTab, setActiveTab] = useState<TabType>('camps');
   const [camps, setCamps] = useState<ReliefCamp[]>([]);
   const [requests, setRequests] = useState<EmergencyRequest[]>([]);
@@ -31,8 +36,8 @@ export default function ReliefDataDashboard() {
       (error) => {
         console.error('Relief data location unavailable:', error);
         toast.error(error.code === error.PERMISSION_DENIED
-          ? 'Location permission was denied. Enter a search center manually.'
-          : 'Current location is unavailable. Enter a search center manually.');
+          ? t('admin.relief.locationDenied')
+          : t('admin.relief.locationUnavailable'));
       },
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
     );
@@ -66,8 +71,11 @@ export default function ReliefDataDashboard() {
           setContributions(contributionsResponse.data || []);
           break;
       }
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || 'Failed to fetch relief data');
+    } catch (error: unknown) {
+      const code = axios.isAxiosError(error) ? error.response?.data?.messageCode || error.response?.data?.code : undefined;
+      toast.error(typeof code === 'string'
+        ? t(`server.${code}`, { defaultValue: t('admin.relief.loadError') })
+        : t('admin.relief.loadError'));
     } finally {
       setLoading(false);
     }
@@ -84,7 +92,7 @@ export default function ReliefDataDashboard() {
   };
 
   const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('en-US', {
+    return new Date(dateString).toLocaleDateString(locale, {
       month: 'short',
       day: 'numeric',
       hour: '2-digit',
@@ -98,9 +106,9 @@ export default function ReliefDataDashboard() {
         <div className="max-w-7xl mx-auto">
           {/* Header - Mobile Responsive */}
           <div className="mb-4 sm:mb-6">
-            <h1 className="text-xl sm:text-2xl md:text-3xl font-bold text-gray-900">Relief Operations Dashboard</h1>
+            <h1 className="text-xl sm:text-2xl md:text-3xl font-bold text-gray-900">{t('admin.relief.title')}</h1>
             <p className="text-xs sm:text-sm md:text-base text-gray-600 mt-1">
-              Access public relief data, camps, and volunteer contributions
+              {t('admin.relief.subtitle')}
             </p>
           </div>
 
@@ -109,7 +117,7 @@ export default function ReliefDataDashboard() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                Latitude (Center)
+                {t('admin.relief.latitude')}
               </label>
               <input
                 type="number"
@@ -124,7 +132,7 @@ export default function ReliefDataDashboard() {
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                Longitude (Center)
+                {t('admin.relief.longitude')}
               </label>
               <input
                 type="number"
@@ -139,7 +147,7 @@ export default function ReliefDataDashboard() {
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                Radius (km)
+                {t('admin.relief.radius')}
               </label>
               <input
                 type="number"
@@ -155,7 +163,7 @@ export default function ReliefDataDashboard() {
             onClick={fetchData}
             className="mt-4 bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg font-semibold transition-colors"
           >
-            Refresh Data
+            {t('common.refresh')}
           </button>
         </div>
 
@@ -171,7 +179,7 @@ export default function ReliefDataDashboard() {
                     : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
                 }`}
               >
-                Relief Camps
+                {t('admin.relief.camps')}
               </button>
               <button
                 onClick={() => setActiveTab('requests')}
@@ -181,7 +189,7 @@ export default function ReliefDataDashboard() {
                     : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
                 }`}
               >
-                Emergency Requests
+                {t('admin.relief.requests')}
               </button>
               <button
                 onClick={() => setActiveTab('contributions')}
@@ -191,7 +199,7 @@ export default function ReliefDataDashboard() {
                     : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
                 }`}
               >
-                Volunteer Contributions
+                {t('admin.relief.contributions')}
               </button>
             </nav>
           </div>
@@ -201,7 +209,7 @@ export default function ReliefDataDashboard() {
             {loading ? (
               <div className="text-center py-12">
                 <div className="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
-                <p className="mt-4 text-gray-600">Loading data...</p>
+                <p className="mt-4 text-gray-600">{t('admin.relief.loading')}</p>
               </div>
             ) : (
               <>
@@ -210,7 +218,7 @@ export default function ReliefDataDashboard() {
                   <>
                     <div className="mb-4">
                       <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Camp Type
+                        {t('admin.relief.campType')}
                       </label>
                       <select
                         value={campType}
@@ -219,13 +227,13 @@ export default function ReliefDataDashboard() {
                         }
                         className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
                       >
-                        <option value="emergency">Emergency</option>
-                        <option value="temporary">Temporary</option>
-                        <option value="permanent">Permanent</option>
+                        <option value="emergency">{t('admin.relief.campType.emergency')}</option>
+                        <option value="temporary">{t('admin.relief.campType.temporary')}</option>
+                        <option value="permanent">{t('admin.relief.campType.permanent')}</option>
                       </select>
                     </div>
                     {camps.length === 0 ? (
-                      <p className="text-gray-500 text-center py-8">No data available yet</p>
+                      <p className="text-gray-500 text-center py-8">{t('admin.relief.empty')}</p>
                     ) : (
                       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                         {camps.map((camp) => (
@@ -234,11 +242,11 @@ export default function ReliefDataDashboard() {
                             <p className="text-sm text-gray-600 mb-2">{camp.location.address}</p>
                             <div className="flex justify-between text-sm">
                               <span className="text-gray-500">
-                                Type: <span className="font-medium">{camp.type}</span>
+                                {t('admin.relief.type')}: <span className="font-medium">{t(`admin.relief.campType.${camp.type}`, { defaultValue: t('admin.relief.unknown') })}</span>
                               </span>
                               {camp.capacity && (
                                 <span className="text-gray-500">
-                                  Capacity: {camp.current_occupancy || 0}/{camp.capacity}
+                                  {t('admin.relief.capacity')}: {formatNumber(camp.current_occupancy || 0)}/{formatNumber(camp.capacity)}
                                 </span>
                               )}
                             </div>
@@ -256,7 +264,7 @@ export default function ReliefDataDashboard() {
                 {activeTab === 'requests' && (
                   <>
                     {requests.length === 0 ? (
-                      <p className="text-gray-500 text-center py-8">No data available yet</p>
+                      <p className="text-gray-500 text-center py-8">{t('admin.relief.empty')}</p>
                     ) : (
                       <div className="space-y-4">
                         {requests.map((request) => (
@@ -265,13 +273,13 @@ export default function ReliefDataDashboard() {
                             className="border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow"
                           >
                             <div className="flex justify-between items-start mb-2">
-                              <h3 className="font-semibold text-gray-900">{request.type}</h3>
+                              <h3 className="font-semibold text-gray-900">{t(`admin.relief.requestType.${request.type}`, { defaultValue: t('admin.relief.unknown') })}</h3>
                               <span
                                 className={`px-2 py-1 text-xs font-semibold rounded-full ${getUrgencyBadge(
                                   request.urgency
                                 )}`}
                               >
-                                {request.urgency}
+                                {t(`admin.relief.urgency.${request.urgency}`, { defaultValue: t('admin.relief.unknown') })}
                               </span>
                             </div>
                             <p className="text-sm text-gray-600 mb-2">{request.description}</p>
@@ -279,7 +287,7 @@ export default function ReliefDataDashboard() {
                               <div>
                                 <p className="text-gray-500">{request.location.address}</p>
                                 <p className="text-gray-500">
-                                  Contact: {request.requester_name} - {request.requester_phone}
+                                  {t('admin.relief.contact')}: {request.requester_name} - {request.requester_phone}
                                 </p>
                               </div>
                               <span className="text-gray-400">{formatDate(request.created_at)}</span>
@@ -296,7 +304,7 @@ export default function ReliefDataDashboard() {
                   <>
                     {contributions.length === 0 ? (
                       <p className="text-gray-500 text-center py-8">
-                        No data available yet
+                        {t('admin.relief.empty')}
                       </p>
                     ) : (
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -306,16 +314,16 @@ export default function ReliefDataDashboard() {
                             className="border border-gray-200 rounded-lg p-4"
                           >
                             <h3 className="font-semibold text-gray-900 mb-2">
-                              {contribution.type}
+                              {t(`admin.relief.contributionType.${contribution.type}`, { defaultValue: t('admin.relief.unknown') })}
                             </h3>
                             <p className="text-sm text-gray-600 mb-2">{contribution.description}</p>
                             {contribution.quantity && (
                               <p className="text-sm font-medium text-blue-600 mb-2">
-                                Quantity: {contribution.quantity} {contribution.unit}
+                                {t('admin.relief.quantity')}: {formatNumber(contribution.quantity)} {contribution.unit}
                               </p>
                             )}
                             <div className="text-sm text-gray-500">
-                              <p>By: {contribution.contributor_name}</p>
+                              <p>{t('admin.relief.contributor')}: {contribution.contributor_name}</p>
                               <p>{contribution.location.address}</p>
                               <p className="text-gray-400">{formatDate(contribution.created_at)}</p>
                             </div>

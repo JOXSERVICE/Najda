@@ -3,9 +3,12 @@ import { useNavigate, Link } from 'react-router-dom';
 import { LogIn, Phone, Lock, ArrowLeft } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { citizenAuthService } from '../services/citizenAuthService';
+import CitizenNavbar from './CitizenNavbar';
+import { useTranslation } from 'react-i18next';
 
 const CitizenLoginPage: React.FC = () => {
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const [loading, setLoading] = useState(false);
   const [formData, setFormData] = useState({
     identifier: '', // Can be phone or email
@@ -23,7 +26,7 @@ const CitizenLoginPage: React.FC = () => {
     e.preventDefault();
     
     if (!formData.identifier || !formData.password) {
-      toast.error('Please fill in all fields');
+      toast.error(t('auth.fillFields'));
       return;
     }
 
@@ -36,21 +39,26 @@ const CitizenLoginPage: React.FC = () => {
       );
 
       if (response.success) {
-        toast.success('Login successful!');
+        toast.success(t('auth.loginSuccess'));
         navigate('/citizen');
       } else {
-        toast.error(response.message || 'Login failed');
+        const code = response.messageCode || response.code;
+        toast.error(typeof code === 'string'
+          ? t(`server.${code}`, { defaultValue: t('auth.loginFailed') })
+          : t('auth.loginFailed'));
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Login error:', error);
-      toast.error(error.message || 'An error occurred during login');
+      toast.error(t('auth.loginError'));
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-green-50 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-green-50">
+      <CitizenNavbar />
+      <div className="relative min-h-[calc(100vh-5rem)] flex items-center justify-center p-4 pb-24 lg:pb-4">
       {/* Background Pattern */}
       <div className="absolute inset-0 bg-grid-pattern opacity-5"></div>
 
@@ -61,8 +69,8 @@ const CitizenLoginPage: React.FC = () => {
           onClick={() => navigate('/citizen')}
           className="mb-4 flex items-center text-gray-600 hover:text-gray-900 transition-colors"
         >
-          <ArrowLeft className="h-5 w-5 mr-2" />
-          Back to Dashboard
+          <ArrowLeft className="h-5 w-5 mr-2 rtl:rotate-180 rtl:mr-0 rtl:ml-2" />
+          {t('auth.backToDashboard')}
         </button>
 
         {/* Login Card */}
@@ -73,10 +81,10 @@ const CitizenLoginPage: React.FC = () => {
               <LogIn className="h-8 w-8 text-blue-600" />
             </div>
             <h1 className="text-3xl font-bold text-gray-900 mb-2">
-              Citizen Login
+              {t('auth.citizenLoginTitle')}
             </h1>
             <p className="text-gray-600">
-              Sign in to access your emergency reports
+              {t('auth.citizenLoginSubtitle')}
             </p>
           </div>
 
@@ -85,17 +93,17 @@ const CitizenLoginPage: React.FC = () => {
             {/* Phone/Email */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                Phone Number or Email
+                {t('auth.phoneOrEmail')}
               </label>
               <div className="relative">
-                <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
+                <Phone className="absolute left-3 rtl:left-auto rtl:right-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
                 <input
                   type="text"
                   name="identifier"
                   value={formData.identifier}
                   onChange={handleChange}
-                  className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                  placeholder="Phone or email"
+                  className="w-full pl-10 pr-4 rtl:pl-4 rtl:pr-10 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  placeholder={t('auth.identifierPlaceholder')}
                   required
                 />
               </div>
@@ -104,17 +112,17 @@ const CitizenLoginPage: React.FC = () => {
             {/* Password */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                Password
+                {t('auth.password')}
               </label>
               <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
+                <Lock className="absolute left-3 rtl:left-auto rtl:right-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
                 <input
                   type="password"
                   name="password"
                   value={formData.password}
                   onChange={handleChange}
-                  className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                  placeholder="Enter your password"
+                  className="w-full pl-10 pr-4 rtl:pl-4 rtl:pr-10 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  placeholder={t('auth.passwordPlaceholder')}
                   required
                 />
               </div>
@@ -129,12 +137,12 @@ const CitizenLoginPage: React.FC = () => {
               {loading ? (
                 <>
                   <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white mr-2"></div>
-                  Logging in...
+                  {t('auth.loggingIn')}
                 </>
               ) : (
                 <>
-                  <LogIn className="h-5 w-5 mr-2" />
-                  Login
+                  <LogIn className="h-5 w-5 mr-2 rtl:mr-0 rtl:ml-2" />
+                  {t('auth.login')}
                 </>
               )}
             </button>
@@ -143,12 +151,12 @@ const CitizenLoginPage: React.FC = () => {
           {/* Signup Link */}
           <div className="mt-6 text-center">
             <p className="text-gray-600">
-              Don't have an account?{' '}
+              {t('auth.noAccount')}{' '}
               <Link
                 to="/citizen/signup"
                 className="text-blue-600 hover:text-blue-700 font-semibold"
               >
-                Sign up here
+                {t('auth.signUpHere')}
               </Link>
             </p>
           </div>
@@ -156,8 +164,7 @@ const CitizenLoginPage: React.FC = () => {
           {/* Quick Access Note */}
           <div className="mt-6 p-4 bg-blue-50 rounded-lg">
             <p className="text-sm text-blue-800">
-              <strong>Quick Access:</strong> For SOS emergencies, you can submit without logging in. 
-              An account will be created automatically.
+              <strong>{t('auth.quickAccessHeading')}:</strong> {t('auth.sosAccess')}
             </p>
           </div>
 
@@ -167,8 +174,9 @@ const CitizenLoginPage: React.FC = () => {
               to="/login"
               className="text-sm text-gray-500 hover:text-gray-700"
             >
-              Admin/Responder? Login here
+              {t('auth.staffLoginLink')}
             </Link>
+            </div>
           </div>
         </div>
       </div>

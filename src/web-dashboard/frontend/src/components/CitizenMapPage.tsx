@@ -9,6 +9,7 @@ import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
 import { EnhancedMapCard } from './EnhancedMapCard';
 import CitizenNavbar from './CitizenNavbar';
+import { useTranslation } from 'react-i18next';
 
 // Fix for default markers
 delete (L.Icon.Default.prototype as any)._getIconUrl;
@@ -95,15 +96,6 @@ interface Hazard {
   created_at: string;
 }
 
-const HAZARD_MAP_LABELS: Record<Hazard['type'], string> = {
-  flood: 'سيول وأمطار',
-  'building-collapse': 'انهيار عقار',
-  fire: 'حريق',
-  'gas-leak': 'تسرب غاز',
-  electric: 'عمود أو سلك كهربا',
-  'road-accident': 'حادث طريق',
-};
-
 const HAZARD_MAP_ICONS: Record<Hazard['type'], string> = {
   flood: '🌊',
   'building-collapse': '🏚️',
@@ -122,6 +114,20 @@ const ChangeView: React.FC<{ center: [number, number]; zoom: number }> = ({ cent
 
 const CitizenMapPage: React.FC = () => {
   const navigate = useNavigate();
+  const { t, i18n } = useTranslation();
+  const language = i18n.resolvedLanguage === 'en' ? 'en' : 'ar';
+  const formatNumber = (value: number, maximumFractionDigits = 2) =>
+    new Intl.NumberFormat(language, { maximumFractionDigits }).format(value);
+  const formatDate = (value: string) =>
+    new Intl.DateTimeFormat(language === 'ar' ? 'ar-EG' : 'en-US', {
+      year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+    }).format(new Date(value));
+  const localizedStatus = (value?: string) => {
+    if (!value) return t('citizen.map.status.unknown');
+    const status = value.toLowerCase().replace(/[\s-]+/g, '_');
+    const knownStatuses = ['pending', 'investigating', 'verified', 'resolved', 'active', 'closed', 'rejected', 'approved', 'completed', 'in_progress'];
+    return knownStatuses.includes(status) ? t(`citizen.map.status.${status}`) : t('citizen.map.status.unknown');
+  };
   const [userLocation, setUserLocation] = useState<Location | null>(null);
   const [disasters, setDisasters] = useState<Disaster[]>([]);
   const [floodData, setFloodData] = useState<FloodData[]>([]);
@@ -165,15 +171,15 @@ const CitizenMapPage: React.FC = () => {
         (error) => {
           console.error('Location error:', error);
           setLocationError(error.code === error.PERMISSION_DENIED
-            ? 'Location permission was denied. Enable location access to center the map on you.'
+            ? t('citizen.map.locationPermissionDenied')
             : error.code === error.TIMEOUT
-              ? 'Location request timed out. Retry in an open area.'
-              : 'Your current location is unavailable. Check GPS and retry.');
+              ? t('citizen.map.locationTimeout')
+              : t('citizen.map.locationUnavailable'));
         },
         { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
       );
     } else {
-      setLocationError('Geolocation is not supported by this device.');
+      setLocationError(t('citizen.map.locationUnsupported'));
     }
   };
 
@@ -333,16 +339,16 @@ const CitizenMapPage: React.FC = () => {
               type="button"
               onClick={() => navigate('/citizen')}
               className="p-2 hover:bg-slate-100 text-slate-600 rounded-xl transition-colors"
-              aria-label="Back to home"
+              aria-label={t('citizen.map.backHome')}
             >
-              <ArrowLeft className="h-5 w-5" />
+              <ArrowLeft className="h-5 w-5 rtl:rotate-180" />
             </button>
             <div className="p-2 rounded-2xl bg-sky-50 shrink-0">
-              <img src="/icons/flood.png" alt="Risk Map" className="h-7 w-7 object-contain" />
+              <img src="/icons/flood.png" alt={t('citizen.map.alt')} className="h-7 w-7 object-contain" />
             </div>
             <div>
-              <h1 className="text-lg sm:text-xl font-extrabold text-slate-900">Risk Map</h1>
-              <p className="text-slate-500 text-xs">Local reports only. External flood and relief data is not available yet.</p>
+              <h1 className="text-lg sm:text-xl font-extrabold text-slate-900">{t('citizen.map.title')}</h1>
+              <p className="text-slate-500 text-xs">{t('citizen.map.subtitle')}</p>
             </div>
           </div>
           <button
@@ -355,11 +361,11 @@ const CitizenMapPage: React.FC = () => {
               fetchExternalSOSSignals();
               fetchUserReports();
               fetchHazards();
-              toast.success('Map data refreshed');
+              toast.success(t('citizen.map.refreshSuccess'));
             }}
             className="bg-indigo-600 hover:bg-indigo-700 text-white px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors shadow-sm shrink-0"
           >
-            Refresh Data
+            {t('citizen.map.refresh')}
           </button>
         </div>
       </header>
@@ -368,7 +374,7 @@ const CitizenMapPage: React.FC = () => {
         <div role="alert" className="bg-amber-50 border-b border-amber-200 px-4 py-2 text-sm text-amber-900">
           {locationError}
           <button type="button" onClick={getCurrentLocation} className="ml-3 font-semibold underline">
-            Re-detect location
+            {t('citizen.map.redetectLocation')}
           </button>
         </div>
       )}
@@ -384,7 +390,7 @@ const CitizenMapPage: React.FC = () => {
                 onChange={(e) => setShowDisasters(e.target.checked)}
                 className="w-3.5 h-3.5 text-indigo-600 rounded"
               />
-              <span>Disasters</span>
+              <span>{t('citizen.map.disasters')}</span>
             </label>
             <label className="inline-flex items-center gap-1.5 cursor-pointer bg-slate-50 hover:bg-slate-100 border border-slate-200/80 px-3 py-1.5 rounded-xl text-xs font-medium text-slate-700">
               <input
@@ -393,7 +399,7 @@ const CitizenMapPage: React.FC = () => {
                 onChange={(e) => setShowFloods(e.target.checked)}
                 className="w-3.5 h-3.5 text-indigo-600 rounded"
               />
-              <span>Floods</span>
+              <span>{t('citizen.map.floods')}</span>
             </label>
             <label className="inline-flex items-center gap-1.5 cursor-pointer bg-slate-50 hover:bg-slate-100 border border-slate-200/80 px-3 py-1.5 rounded-xl text-xs font-medium text-slate-700">
               <input
@@ -402,7 +408,7 @@ const CitizenMapPage: React.FC = () => {
                 onChange={(e) => setShowSOSSignals(e.target.checked)}
                 className="w-3.5 h-3.5 text-indigo-600 rounded"
               />
-              <span>SOS Signals (Local)</span>
+              <span>{t('citizen.map.localSos')}</span>
             </label>
             <label className="inline-flex items-center gap-1.5 cursor-pointer bg-slate-50 hover:bg-slate-100 border border-slate-200/80 px-3 py-1.5 rounded-xl text-xs font-medium text-slate-700">
               <input
@@ -411,7 +417,7 @@ const CitizenMapPage: React.FC = () => {
                 onChange={(e) => setShowExternalSOS(e.target.checked)}
                 className="w-3.5 h-3.5 text-red-600 rounded"
               />
-              <span>SOS Emergency (External)</span>
+              <span>{t('citizen.map.externalSos')}</span>
             </label>
             <label className="inline-flex items-center gap-1.5 cursor-pointer bg-slate-50 hover:bg-slate-100 border border-slate-200/80 px-3 py-1.5 rounded-xl text-xs font-medium text-slate-700">
               <input
@@ -420,7 +426,7 @@ const CitizenMapPage: React.FC = () => {
                 onChange={(e) => setShowUserReports(e.target.checked)}
                 className="w-3.5 h-3.5 text-indigo-600 rounded"
               />
-              <span>User Reports</span>
+              <span>{t('citizen.map.userReports')}</span>
             </label>
             <label className="inline-flex items-center gap-1.5 cursor-pointer bg-slate-50 hover:bg-slate-100 border border-slate-200/80 px-3 py-1.5 rounded-xl text-xs font-medium text-slate-700">
               <input
@@ -429,7 +435,7 @@ const CitizenMapPage: React.FC = () => {
                 onChange={(e) => setShowHazards(e.target.checked)}
                 className="w-3.5 h-3.5 text-indigo-600 rounded"
               />
-              <span>Verified Hazards</span>
+              <span>{t('citizen.map.verifiedHazards')}</span>
             </label>
             <label className="inline-flex items-center gap-1.5 cursor-pointer bg-slate-50 hover:bg-slate-100 border border-slate-200/80 px-3 py-1.5 rounded-xl text-xs font-medium text-slate-700">
               <input
@@ -438,7 +444,7 @@ const CitizenMapPage: React.FC = () => {
                 onChange={(e) => setShowReliefCamps(e.target.checked)}
                 className="w-3.5 h-3.5 text-indigo-600 rounded"
               />
-              <span>Relief Camps</span>
+              <span>{t('citizen.map.reliefCamps')}</span>
             </label>
           </div>
         </div>
@@ -450,7 +456,7 @@ const CitizenMapPage: React.FC = () => {
           <div className="absolute inset-0 flex items-center justify-center bg-gray-100">
             <div className="text-center">
               <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-              <p className="text-gray-600">Loading map data...</p>
+              <p className="text-gray-600">{t('citizen.map.loading')}</p>
             </div>
           </div>
         ) : (
@@ -461,7 +467,7 @@ const CitizenMapPage: React.FC = () => {
           >
             <ChangeView center={defaultCenter} zoom={6} />
             <TileLayer
-              attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+              attribution={t('citizen.map.attribution')}
               url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
             />
 
@@ -470,9 +476,9 @@ const CitizenMapPage: React.FC = () => {
               <Marker position={[userLocation.lat, userLocation.lng]} icon={userIcon}>
                 <Popup>
                   <div className="text-center">
-                    <p className="font-bold text-blue-600">Your Location</p>
+                    <p className="font-bold text-blue-600">{t('citizen.map.yourLocation')}</p>
                     <p className="text-xs text-gray-600">
-                      {userLocation.lat.toFixed(4)}, {userLocation.lng.toFixed(4)}
+                      {formatNumber(userLocation.lat,4)}, {formatNumber(userLocation.lng,4)}
                     </p>
                   </div>
                 </Popup>
@@ -505,7 +511,7 @@ const CitizenMapPage: React.FC = () => {
                         location={{
                           lat: disaster.location.lat,
                           lng: disaster.location.lng,
-                          address: `Affected radius: ${((disaster.affected_radius || 1000) / 1000).toFixed(1)} km`,
+                          address: t('citizen.map.affectedRadius', { distance: formatNumber(((disaster.affected_radius || 1000) / 1000),1) }),
                         }}
                         data={{
                           type: disaster.type,
@@ -531,7 +537,7 @@ const CitizenMapPage: React.FC = () => {
                     <EnhancedMapCard
                       type="flood"
                       priority={flood.severity?.toUpperCase() as any}
-                      title={flood.location || 'Flood Alert'}
+                      title={flood.location || t('citizen.map.floodAlert')}
                       reference={flood.id}
                       location={{
                         lat: flood.lat,
@@ -539,7 +545,10 @@ const CitizenMapPage: React.FC = () => {
                         address: flood.location,
                       }}
                       data={{
-                        waterLevel: `${flood.water_level}m ${flood.rising_or_falling ? `(${flood.rising_or_falling})` : ''}`,
+                        waterLevel: t('citizen.map.waterLevel', {
+                          level: formatNumber(flood.water_level),
+                          trend: flood.rising_or_falling === 'rising' ? t('citizen.map.rising') : flood.rising_or_falling === 'falling' ? t('citizen.map.falling') : flood.rising_or_falling ? t('citizen.map.stable') : ''
+                        }),
                         alert_status: flood.alert_status || flood.severity,
                         severity: flood.severity,
                         remarks: flood.remarks,
@@ -579,12 +588,12 @@ const CitizenMapPage: React.FC = () => {
                     <EnhancedMapCard
                       type="sos"
                       priority={(sos.priority?.toUpperCase() as any) || 'HIGH'}
-                      title="SOS Signal"
+                      title={t('citizen.map.sosSignal')}
                       reference={sos.id}
                       location={{
                         lat: sos.location.lat,
                         lng: sos.location.lng,
-                        address: 'User location',
+                        address: t('citizen.map.userLocation'),
                       }}
                       data={{
                         status: sos.status,
@@ -611,12 +620,12 @@ const CitizenMapPage: React.FC = () => {
                       <EnhancedMapCard
                         type="sos"
                         priority={req.priority as any}
-                        title={req.fullName || 'Emergency'}
+                        title={req.fullName || t('citizen.map.emergency')}
                         reference={req.referenceNumber}
                         location={{
                           lat: req.latitude,
                           lng: req.longitude,
-                          address: req.address || req.district || 'Location unavailable',
+                          address: req.address || req.district || t('citizen.map.locationUnavailableShort'),
                         }}
                         data={req}
                       />
@@ -635,17 +644,17 @@ const CitizenMapPage: React.FC = () => {
                   <Popup>
                     <div className="min-w-[200px]">
                       <h3 className="font-bold text-amber-600 mb-2 flex items-center">
-                        📝 User Report
+                        📝 {t('citizen.map.userReport')}
                       </h3>
                       <div className="space-y-1 text-sm">
                         <p>
-                          <span className="font-semibold">Type:</span>{' '}
+                          <span className="font-semibold">{t('citizen.map.type')}:</span>{' '}
                           <span className="px-2 py-0.5 rounded text-xs font-bold bg-purple-100 text-purple-800">
-                            {report.type}
+                            {t(`citizen.map.reportTypes.${(report.type || '').toLowerCase().replace(/[\s-]+/g,'_')}`, { defaultValue: t('citizen.map.unknownType') })}
                           </span>
                         </p>
                         <p>
-                          <span className="font-semibold">Status:</span>{' '}
+                          <span className="font-semibold">{t('citizen.map.status')}:</span>{' '}
                           <span
                             className={`px-2 py-0.5 rounded text-xs font-bold ${
                               report.status === 'pending'
@@ -655,22 +664,16 @@ const CitizenMapPage: React.FC = () => {
                                 : 'bg-green-100 text-green-800'
                             }`}
                           >
-                            {report.status}
+                            {localizedStatus(report.status)}
                           </span>
                         </p>
                         {report.timestamp && (
                           <p className="text-xs text-gray-500 mt-2">
-                            {new Date(report.timestamp).toLocaleString('en-US', {
-                              year: 'numeric',
-                              month: 'short',
-                              day: 'numeric',
-                              hour: '2-digit',
-                              minute: '2-digit'
-                            })}
+                            {formatDate(report.timestamp)}
                           </p>
                         )}
                         <div className="mt-2 pt-2 border-t border-gray-200">
-                          <span className="text-xs text-blue-600 font-medium">📡 User Submitted</span>
+                          <span className="text-xs text-blue-600 font-medium">📡 {t('citizen.map.userSubmitted')}</span>
                         </div>
                       </div>
                     </div>
@@ -692,10 +695,10 @@ const CitizenMapPage: React.FC = () => {
                   <Popup>
                     <div className="min-w-[180px]">
                       <h3 className="font-bold text-slate-900">
-                        بلاغ مؤكد: {HAZARD_MAP_LABELS[hazard.type]}
+                        {t('citizen.map.hazardVerified', { type: t(`citizen.map.hazards.${hazard.type}`) })}
                       </h3>
                       <p className="text-xs text-slate-500 mt-1">
-                        {new Date(hazard.created_at).toLocaleString('ar-EG')}
+                        {formatDate(hazard.created_at)}
                       </p>
                     </div>
                   </Popup>
@@ -714,7 +717,7 @@ const CitizenMapPage: React.FC = () => {
                     <EnhancedMapCard
                       type="relief"
                       priority={camp.urgency?.toUpperCase() as any}
-                      title={camp.full_name || 'Relief Camp'}
+                      title={camp.full_name || t('citizen.map.reliefCamp')}
                       reference={camp.id}
                       location={{
                         lat: camp.latitude,
@@ -744,31 +747,31 @@ const CitizenMapPage: React.FC = () => {
       <div className="bg-white border-t border-slate-200/80">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-            <h3 className="text-sm font-bold text-slate-900">Map Legend</h3>
+            <h3 className="text-sm font-bold text-slate-900">{t('citizen.map.legend')}</h3>
             <div className="text-xs text-slate-500">
-              <span className="font-semibold text-slate-700">Data Sources:</span> No data available yet
+              <span className="font-semibold text-slate-700">{t('citizen.map.dataSources')}</span> {t('citizen.map.noData')}
             </div>
           </div>
           <div className="grid grid-cols-2 md:grid-cols-5 gap-3 text-xs sm:text-sm text-slate-700">
             <div className="flex items-center space-x-2">
               <div className="w-3.5 h-3.5 rounded-full bg-blue-600 shrink-0"></div>
-              <span>Your Location</span>
+              <span>{t('citizen.map.yourLocation')}</span>
             </div>
             <div className="flex items-center space-x-2">
               <div className="w-3.5 h-3.5 rounded-full bg-red-600 shrink-0"></div>
-              <span>Critical Flood</span>
+              <span>{t('citizen.map.criticalFlood')}</span>
             </div>
             <div className="flex items-center space-x-2">
               <div className="w-3.5 h-3.5 rounded-full bg-amber-500 shrink-0"></div>
-              <span>Medium Risk</span>
+              <span>{t('citizen.map.mediumRisk')}</span>
             </div>
             <div className="flex items-center space-x-2">
               <div className="w-3.5 h-3.5 rounded-full bg-emerald-600 shrink-0"></div>
-              <span>Relief Camp</span>
+              <span>{t('citizen.map.reliefCamp')}</span>
             </div>
             <div className="flex items-center">
               <span className="text-xs bg-slate-100 text-slate-600 font-medium px-2.5 py-1 rounded-full">
-                Live Layer Controls
+                {t('citizen.map.liveControls')}
               </span>
             </div>
           </div>

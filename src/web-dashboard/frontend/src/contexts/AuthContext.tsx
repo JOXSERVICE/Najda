@@ -1,6 +1,8 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { authService, type User } from '../services/authService';
 import toast from 'react-hot-toast';
+import axios from 'axios';
+import { useTranslation } from 'react-i18next';
 
 // Permission definitions
 export const PERMISSIONS = {
@@ -44,6 +46,7 @@ export const useAuth = () => {
 };
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { t } = useTranslation();
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -114,18 +117,24 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         } else {
           authService.logout();
           setToken(null);
-          toast.error('Failed to fetch user profile');
+          toast.error(t('auth.profileFetchFailed'));
           return false;
         }
       } else {
-        const errorMessage = response.message || 'Authentication failed';
-        toast.error(errorMessage);
+        const code = response.messageCode || response.code || response.errors?.[0]?.errorCode;
+        toast.error(typeof code === 'string'
+          ? t(`server.${code}`, { defaultValue: t('auth.invalidCredentials') })
+          : t('auth.invalidCredentials'));
         return false;
       }
     } catch (error) {
       console.error('Login failed:', error);
-      const errorMessage = (error as { response?: { data?: { message?: string } } })?.response?.data?.message || 'Login failed. Please try again.';
-      toast.error(errorMessage);
+      const code = axios.isAxiosError(error)
+        ? error.response?.data?.messageCode || error.response?.data?.code
+        : undefined;
+      toast.error(typeof code === 'string'
+        ? t(`server.${code}`, { defaultValue: t('auth.loginError') })
+        : t('auth.loginError'));
       return false;
     } finally {
       setIsLoading(false);
@@ -137,7 +146,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setIsLoading(true);
       await authService.logout();
       setUser(null);
-      toast.success('Logged out successfully');
+      toast.success(t('auth.logoutSuccess'));
     } catch (error) {
       console.error('Logout failed:', error);
       // Still clear local state even if API call fails

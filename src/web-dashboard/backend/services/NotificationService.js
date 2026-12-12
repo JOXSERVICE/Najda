@@ -233,6 +233,8 @@ Check NDX dashboard immediately: ${process.env.FRONTEND_URL || 'http://localhost
       
       const notification = {
         type: 'SOS_ASSIGNMENT',
+        titleCode: 'SOS_ASSIGNMENT',
+        messageCode: 'SOS_ASSIGNMENT',
         title: '🚨 New Emergency Assignment',
         message: `You have been assigned to emergency SOS #${sosSignal._id}`,
         priority: sosSignal.priority,

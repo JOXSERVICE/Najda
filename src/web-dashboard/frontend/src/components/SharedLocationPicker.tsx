@@ -10,6 +10,7 @@ import {
   searchPlaces,
 } from '../services/geocodingService';
 import 'leaflet/dist/leaflet.css';
+import { useTranslation } from 'react-i18next';
 
 export interface SelectedLocation {
   latitude: number;
@@ -97,6 +98,7 @@ const MapViewport: React.FC<{ point: Point | null; onSelect: (point: Point) => v
 
 const SharedLocationPicker: React.FC<SharedLocationPickerProps> = ({ language, value, onChange }) => {
   const ar = language === 'ar';
+  const { t } = useTranslation();
   const [point, setPoint] = useState<Point | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -198,12 +200,10 @@ const SharedLocationPicker: React.FC<SharedLocationPickerProps> = ({ language, v
         capturedAt,
         address,
       });
-      setError(ar
-        ? 'تعذر تحميل العنوان. يمكنك تثبيت العلامة وإدخال معلم والمحافظة يدويًا.'
-        : 'The address could not be loaded. Keep the pin and enter a landmark and governorate manually.');
+      setError(t('citizen.location.noReadableAddress'));
       setLoading(false);
     }
-  }, [ar, emitLocation, language]);
+  }, [emitLocation, language, t]);
   applyPointRef.current = applyPoint;
 
   useEffect(() => {
@@ -225,7 +225,7 @@ const SharedLocationPicker: React.FC<SharedLocationPickerProps> = ({ language, v
     setLoading(true);
     setError('');
     if (!navigator.geolocation) {
-      setError(ar ? 'خدمة تحديد الموقع غير متاحة في هذا المتصفح.' : 'Location is unavailable in this browser.');
+      setError(t('citizen.location.unavailable'));
       setLoading(false);
       return;
     }
@@ -247,13 +247,13 @@ const SharedLocationPicker: React.FC<SharedLocationPickerProps> = ({ language, v
       (positionError) => {
         if (requestId !== requestIdRef.current) return;
         setError(positionError.code === 1
-          ? (ar ? 'تم رفض إذن الموقع. اختر مكانًا من البحث أو حرّك العلامة على الخريطة.' : 'Location permission was denied. Search for a place or move the pin on the map.')
-          : (ar ? 'تعذر تحديد موقعك. اختر مكانًا من البحث أو حرّك العلامة على الخريطة.' : 'Your location could not be detected. Search for a place or move the pin on the map.'));
+          ? t('citizen.location.denied')
+          : t('citizen.location.failed'));
         setLoading(false);
       },
       { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 }
     );
-  }, [applyPoint, ar]);
+  }, [applyPoint, t]);
 
   requestCurrentLocationRef.current = requestCurrentLocation;
   useEffect(() => {
@@ -262,7 +262,7 @@ const SharedLocationPicker: React.FC<SharedLocationPickerProps> = ({ language, v
 
   const search = async () => {
     if (query.trim().length < 3) {
-      setSearchError(ar ? 'اكتب 3 أحرف على الأقل للبحث.' : 'Enter at least 3 characters to search.');
+      setSearchError(t('citizen.location.minQuery'));
       return;
     }
     const searchRequestId = ++searchRequestIdRef.current;
@@ -272,11 +272,11 @@ const SharedLocationPicker: React.FC<SharedLocationPickerProps> = ({ language, v
       const results = await searchPlaces(query, language);
       if (searchRequestId !== searchRequestIdRef.current) return;
       setSuggestions(results);
-      if (results.length === 0) setSearchError(ar ? 'لم يتم العثور على أماكن مطابقة.' : 'No matching places were found.');
+      if (results.length === 0) setSearchError(t('citizen.location.noResults'));
     } catch (searchRequestError) {
       if (searchRequestId !== searchRequestIdRef.current) return;
       console.error('Place search failed:', searchRequestError);
-      setSearchError(ar ? 'تعذر البحث عن المكان. تحقق من الاتصال بالإنترنت.' : 'Place search failed. Check your internet connection.');
+      setSearchError(t('citizen.location.searchFailed'));
     } finally {
       if (searchRequestId === searchRequestIdRef.current) setSearching(false);
     }
@@ -286,7 +286,7 @@ const SharedLocationPicker: React.FC<SharedLocationPickerProps> = ({ language, v
     const lat = Number(result.lat);
     const lng = Number(result.lon);
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
-      setSearchError(ar ? 'بيانات المكان المختار غير صالحة.' : 'The selected place has invalid location data.');
+      setSearchError(t('citizen.location.invalidPlace'));
       return;
     }
     searchRequestIdRef.current += 1;
@@ -327,8 +327,8 @@ const SharedLocationPicker: React.FC<SharedLocationPickerProps> = ({ language, v
           <MapPin className="h-5 w-5 shrink-0 text-blue-600" />
           <p className="min-w-0 text-lg font-bold leading-relaxed sm:text-xl" aria-live="polite">
             {loading && !value
-              ? (ar ? 'جارٍ تحديد موقعك' : 'Finding your location')
-              : value?.address.display || (ar ? 'لم يتم تحديد المكان بعد' : 'No place selected yet')}
+              ? t('citizen.location.finding')
+              : value?.address.display || t('citizen.location.noneSelected')}
           </p>
         </div>
         <button
@@ -336,36 +336,36 @@ const SharedLocationPicker: React.FC<SharedLocationPickerProps> = ({ language, v
           onClick={() => setChangeOpen((open) => !open)}
           className="shrink-0 rounded-lg border border-blue-200 px-3 py-2 text-sm font-bold text-blue-700 hover:bg-blue-50"
         >
-          {ar ? 'تغيير' : 'Change'}
+          {t('citizen.location.change')}
         </button>
       </div>
 
       {error && <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{error}</p>}
-      {loading && <p className="mt-2 text-sm text-slate-600">{ar ? 'جارٍ تحديد موقعك' : 'Finding your location'}</p>}
+      {loading && <p className="mt-2 text-sm text-slate-600">{t('citizen.location.finding')}</p>}
 
       {needsAddressInput && (
         <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3">
           {approximate && <p className="text-sm font-bold text-amber-900">
-            {ar ? 'الموقع تقريبي، حرّك العلامة' : 'Location is approximate; move the pin'}
+            {t('citizen.location.approximate')}
           </p>}
           <label className="mt-3 block text-sm font-semibold text-slate-700">
-            {ar ? 'معلم قريب' : 'Nearby landmark'}
+            {t('citizen.location.landmark')}
             <input
               value={value?.address.landmark || ''}
               onChange={(event) => updateAddress('landmark', event.target.value)}
               className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
-              placeholder={ar ? 'اكتب معلمًا تعرفه بالقرب من الموقع' : 'Enter a landmark near the selected place'}
+              placeholder={t('citizen.location.landmarkPlaceholder')}
             />
           </label>
           {!value?.address.governorate && (
             <label className="mt-3 block text-sm font-semibold text-slate-700">
-              {ar ? 'المحافظة' : 'Governorate'}
+              {t('citizen.location.governorate')}
               <select
                 value=""
                 onChange={(event) => updateAddress('governorate', event.target.value)}
                 className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
               >
-                <option value="">{ar ? 'اختر المحافظة' : 'Select governorate'}</option>
+                <option value="">{t('citizen.location.selectGovernorate')}</option>
                 {governorates.map(([english, arabic]) => (
                   <option value={english} key={english}>{ar ? arabic : english}</option>
                 ))}
@@ -378,7 +378,7 @@ const SharedLocationPicker: React.FC<SharedLocationPickerProps> = ({ language, v
       {changeOpen && (
         <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3">
           <label className="block text-sm font-semibold text-slate-700">
-            {ar ? 'ابحث عن مكان' : 'Search for a place'}
+            {t('citizen.location.searchPlace')}
             <div className="mt-1 flex flex-col gap-2 sm:flex-row">
               <input
                 value={query}
@@ -395,7 +395,7 @@ const SharedLocationPicker: React.FC<SharedLocationPickerProps> = ({ language, v
                   }
                 }}
                 className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2"
-                placeholder={ar ? 'اسم الشارع أو القرية أو المنطقة' : 'Street, village, or area name'}
+                placeholder={t('citizen.location.queryPlaceholder')}
               />
               <button
                 type="button"
@@ -404,7 +404,7 @@ const SharedLocationPicker: React.FC<SharedLocationPickerProps> = ({ language, v
                 className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2 font-bold text-white disabled:opacity-60"
               >
                 <Search className="h-4 w-4" />
-                {searching ? (ar ? 'جارٍ البحث...' : 'Searching...') : (ar ? 'بحث' : 'Search')}
+                {searching ? t('citizen.location.searching') : t('citizen.location.search')}
               </button>
             </div>
           </label>
@@ -429,20 +429,20 @@ const SharedLocationPicker: React.FC<SharedLocationPickerProps> = ({ language, v
             className="mt-3 inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold"
           >
             <Locate className="h-4 w-4" />
-            {ar ? 'إعادة تحديد موقعي' : 'Detect my location again'}
+            {t('citizen.location.detectAgain')}
           </button>
         </div>
       )}
 
       <p className="mt-4 text-sm text-slate-600">
-        {ar ? 'ابحث عن مكان أو اضغط على الخريطة أو حرّك العلامة لتحديد الموقع.' : 'Search for a place, tap the map, or drag the pin to select a location.'}
+        {t('citizen.location.help')}
       </p>
       <div className="mt-2 h-64 overflow-hidden rounded-xl border border-slate-200 sm:h-80">
         <MapContainer
           center={markerPoint ? [markerPoint.lat, markerPoint.lng] : MAP_CENTER}
           zoom={markerPoint ? 15 : 6}
           style={{ height: '100%', width: '100%' }}
-          aria-label={ar ? 'خريطة اختيار الموقع' : 'Location selection map'}
+          aria-label={t('citizen.location.mapLabel')}
         >
           <TileLayer
             attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'

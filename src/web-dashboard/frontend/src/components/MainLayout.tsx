@@ -5,6 +5,8 @@ import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { LogOut, Shield, Users, AlertTriangle, Activity, MapPin, Home, Map, Package, Settings as SettingsIcon, BarChart3, FileText, Menu, X, CheckCircle } from 'lucide-react';
 import NotificationBell from './NotificationBell';
 import Footer from './Footer';
+import LanguageSwitcher from './LanguageSwitcher';
+import { useTranslation } from 'react-i18next';
 
 interface MainLayoutProps {
   children: React.ReactNode;
@@ -12,6 +14,7 @@ interface MainLayoutProps {
 
 const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
   const { user, logout } = useAuth();
+  const { t, i18n } = useTranslation();
   const { hasPermission, canRead, isAdmin } = usePermissions();
   const navigate = useNavigate();
   const location = useLocation();
@@ -53,7 +56,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
       <header className="bg-white shadow-sm border-b border-gray-200 sticky top-0 z-50">
         <div className="max-w-full mx-auto px-2 sm:px-4 lg:px-6">
           <div className="flex justify-between items-center h-16 lg:h-20">
-            <div className="flex items-center space-x-2 sm:space-x-4">
+            <div className="flex items-center gap-2 sm:gap-4">
               {/* Mobile Menu Button */}
               <button
                 onClick={() => setSidebarOpen(!sidebarOpen)}
@@ -65,21 +68,22 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
               <div className="flex-shrink-0">
                 <img
                   src="/najda.svg"
-                  alt="Najda logo"
+                  alt={t('brand.logoAlt')}
                   className="w-10 h-10 lg:w-12 lg:h-12 rounded-lg"
                 />
               </div>
               <div className="text-gray-900">
                 <h1 className="text-lg lg:text-2xl font-bold tracking-tight">
-                  Najda | نجدة
+                  {i18n.resolvedLanguage === 'en' ? 'Najda' : 'نجدة'}
                 </h1>
                 <p className="text-xs lg:text-sm text-gray-600 font-medium hidden sm:block">
-                  National Disaster Management Platform
+                  {t('brand.staffTagline')}
                 </p>
               </div>
             </div>
 
-            <div className="flex items-center space-x-2 sm:space-x-4">
+            <div className="flex items-center gap-2 sm:gap-4">
+              <LanguageSwitcher className="px-2.5 py-2 text-xs sm:text-sm" />
               <NotificationBell />
               <div className="hidden md:flex items-center space-x-3">
                 <div className="text-right">
@@ -88,21 +92,22 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
                   </div>
                   <div className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-medium ${getRoleColor(user?.role || '')}`}>
                     {getRoleIcon(user?.role || '')}
-                    {user?.role?.toUpperCase()}
+                    {user?.role ? t(`staff.role.${user.role}`) : ''}
                   </div>
                 </div>
                 <button
                   onClick={handleLogout}
                   className="inline-flex items-center px-4 py-2 border border-gray-300 text-sm leading-4 font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-all duration-200"
                 >
-                  <LogOut className="w-4 h-4 mr-2" />
-                  Logout
+                  <LogOut className="w-4 h-4 me-2" />
+                  {t('common.logout')}
                 </button>
               </div>
               
               {/* Mobile Logout Button */}
               <button
                 onClick={handleLogout}
+                aria-label={t('common.logout')}
                 className="md:hidden inline-flex items-center p-2 border border-gray-300 text-sm leading-4 font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50"
               >
                 <LogOut className="w-4 h-4" />
@@ -124,11 +129,11 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
         
         {/* Sidebar */}
         <div className={`
-          fixed lg:static inset-y-0 left-0 z-50
+          fixed lg:static inset-y-0 left-0 rtl:left-auto rtl:right-0 z-50
           w-64 bg-white shadow-sm border-r border-gray-200 
           transform transition-transform duration-300 ease-in-out
           lg:transform-none
-          ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
+          ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0 rtl:translate-x-full'}
           overflow-y-auto
         `}>
           <nav className="mt-8 px-4 pb-8">
@@ -142,8 +147,8 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
                     : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
                 }`}
               >
-                <Home className="w-5 h-5 mr-3" />
-                Overview
+                <Home className="w-5 h-5 me-3" />
+                {t('staff.dashboard')}
               </Link>
 
               {/* Analytics - Admin only */}
@@ -156,8 +161,8 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
                       : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
                   }`}
                 >
-                  <BarChart3 className="w-5 h-5 mr-3" />
-                  Analytics
+                  <BarChart3 className="w-5 h-5 me-3" />
+                  {t('staff.analytics')}
                 </Link>
               )}
 
@@ -176,8 +181,8 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
                       : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
                   }`}
                 >
-                  <AlertTriangle className="w-5 h-5 mr-3" />
-                  SOS Monitor
+                  <AlertTriangle className="w-5 h-5 me-3" />
+                  {t('staff.sosMonitor')}
                 </Link>
               )}
 
@@ -191,8 +196,8 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
                       : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
                   }`}
                 >
-                  <MapPin className="w-5 h-5 mr-3" />
-                  Disaster Management
+                  <MapPin className="w-5 h-5 me-3" />
+                  {t('staff.disasterManagement')}
                 </Link>
               )}
 
@@ -206,8 +211,8 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
                       : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
                   }`}
                 >
-                  <Map className="w-5 h-5 mr-3" />
-                  Maps
+                  <Map className="w-5 h-5 me-3" />
+                  {t('staff.maps')}
                 </Link>
               )}
 
@@ -221,8 +226,8 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
                         : 'text-gray-500 hover:bg-gray-50 hover:text-gray-700'
                     }`}
                   >
-                    <MapPin className="w-4 h-4 mr-2" />
-                    Disaster Heat Map
+                    <MapPin className="w-4 h-4 me-2" />
+                    {t('staff.disasterHeatMap')}
                   </Link>
                   {isAdmin() && (
                     <Link
@@ -233,8 +238,8 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
                           : 'text-gray-500 hover:bg-gray-50 hover:text-gray-700'
                       }`}
                     >
-                      <AlertTriangle className="w-4 h-4 mr-2" />
-                      SOS Heat Map
+                      <AlertTriangle className="w-4 h-4 me-2" />
+                      {t('staff.sosHeatMap')}
                     </Link>
                   )}
                 </div>
@@ -250,8 +255,8 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
                       : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
                   }`}
                 >
-                  <Package className="w-5 h-5 mr-3" />
-                  Resource Management
+                  <Package className="w-5 h-5 me-3" />
+                  {t('staff.resourceManagement')}
                 </Link>
               )}
 
@@ -264,8 +269,8 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
                     : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
                 }`}
               >
-                <Users className="w-5 h-5 mr-3" />
-                Missing Persons
+                <Users className="w-5 h-5 me-3" />
+                {t('staff.missingPersons')}
               </Link>
               
               {/* Admin Review Dashboard - Admin only */}
@@ -278,8 +283,8 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
                       : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
                   }`}
                 >
-                  <CheckCircle className="w-5 h-5 mr-3" />
-                  Review Missing Reports
+                  <CheckCircle className="w-5 h-5 me-3" />
+                  {t('staff.reviewMissingReports')}
                 </Link>
               )}
               
@@ -293,8 +298,8 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
                       : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
                   }`}
                 >
-                  <Users className="w-5 h-5 mr-3" />
-                  Verify Missing Persons
+                  <Users className="w-5 h-5 me-3" />
+                  {t('staff.verifyMissingReports')}
                 </Link>
               )}
 
@@ -307,8 +312,8 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
                     : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
                 }`}
               >
-                <Package className="w-5 h-5 mr-3" />
-                Relief Operations
+                <Package className="w-5 h-5 me-3" />
+                {t('staff.reliefOperations')}
               </Link>
 
               {/* Reports - Admin only */}
@@ -321,8 +326,8 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
                       : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
                   }`}
                 >
-                  <BarChart3 className="w-5 h-5 mr-3" />
-                  Advanced Reports
+                  <BarChart3 className="w-5 h-5 me-3" />
+                  {t('staff.advancedReports')}
                 </Link>
               )}
 
@@ -336,8 +341,8 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
                       : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
                   }`}
                 >
-                  <FileText className="w-5 h-5 mr-3" />
-                  Incident Reports
+                  <FileText className="w-5 h-5 me-3" />
+                  {t('staff.incidentReports')}
                 </Link>
               )}
 
@@ -352,7 +357,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
                   }`}
                 >
                   <AlertTriangle className="w-5 h-5 mr-3" />
-                  مراجعة بلاغات المخاطر
+                  {t('staff.reviewHazards')}
                 </Link>
               )}
 
@@ -367,7 +372,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
                   }`}
                 >
                   <MapPin className="w-5 h-5 mr-3" />
-                  بلاغات الطرق
+                  {t('staff.roadReports')}
                 </Link>
               )}
 
@@ -386,8 +391,8 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
                       : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
                   }`}
                 >
-                  <SettingsIcon className="w-5 h-5 mr-3" />
-                  Settings
+                  <SettingsIcon className="w-5 h-5 me-3" />
+                  {t('staff.settings')}
                 </Link>
               )}
             </div>

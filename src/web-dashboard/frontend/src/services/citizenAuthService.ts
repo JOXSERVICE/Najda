@@ -18,6 +18,8 @@ export interface CitizenUser {
 export interface SignupResponse {
   success: boolean;
   message: string;
+  messageCode?: string;
+  code?: string;
   token?: string;
   citizen?: CitizenUser;
 }
@@ -25,6 +27,8 @@ export interface SignupResponse {
 export interface LoginResponse {
   success: boolean;
   message: string;
+  messageCode?: string;
+  code?: string;
   token?: string;
   citizen?: CitizenUser;
 }

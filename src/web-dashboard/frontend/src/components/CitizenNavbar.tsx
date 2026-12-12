@@ -23,6 +23,8 @@ import { citizenAuthService, CitizenUser } from '../services/citizenAuthService'
 import CitizenNotificationControls from './CitizenNotificationControls';
 import { removeCurrentCitizenPush } from '../services/citizenWebPushService';
 import toast from 'react-hot-toast';
+import { useTranslation } from 'react-i18next';
+import LanguageSwitcher from './LanguageSwitcher';
 
 interface NavItem {
   path: string;
@@ -37,49 +39,50 @@ interface NavItem {
 const CitizenNavbar: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
+  const { t, i18n } = useTranslation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [user, setUser] = useState<CitizenUser | null>(null);
   const moreMenuRef = useRef<HTMLDivElement>(null);
 
   const primaryNavItems: NavItem[] = [
-    { path: '/citizen', label: 'Home', icon: Home },
-    { path: '/citizen/route-watch', label: 'Najda Routes', shortLabel: 'Routes', icon: Navigation },
-    { path: '/missing-persons/search', label: 'Missing', icon: Search },
+    { path: '/citizen', label: t('common.home'), icon: Home },
+    { path: '/citizen/route-watch', label: t('nav.routes'), shortLabel: t('nav.routes'), icon: Navigation },
+    { path: '/missing-persons/search', label: t('nav.missingPersons'), icon: Search },
   ];
 
   const secondaryNavItems: NavItem[] = [
-    { path: '/citizen/sos', label: 'SOS', icon: AlertTriangle, accent: 'danger' },
-    { path: '/citizen/map', label: 'Map', icon: Map },
+    { path: '/citizen/sos', label: t('nav.sos'), icon: AlertTriangle, accent: 'danger' },
+    { path: '/citizen/map', label: t('nav.map'), icon: Map },
     {
       path: '/citizen/emergency-contacts',
-      label: 'Emergency Contacts',
+      label: t('nav.emergencyContacts'),
       icon: Phone,
-      description: 'Police 122, Civil Protection 180 & Ambulance 123',
+      description: t('nav.contactsDescription'),
     },
     {
       path: '/citizen/report',
-      label: 'Report Incident',
+      label: t('nav.reportIncident'),
       icon: FileWarning,
-      description: 'Submit flood, hazard, or damage reports',
+      description: t('nav.reportDescription'),
     },
     {
       path: '/citizen/chat',
-      label: 'AI Safety Assistant',
+      label: t('nav.safetyAssistant'),
       icon: MessageSquare,
-      description: '24/7 disaster safety guidance',
+      description: t('nav.assistantDescription'),
     },
     {
       path: '/citizen/volunteer',
-      label: 'Volunteer',
+      label: t('nav.volunteer'),
       icon: Users,
-      description: 'Register to support relief efforts',
+      description: t('nav.volunteerDescription'),
     },
     {
       path: '/citizen/road-authority',
-      label: 'Road Authority',
+      label: t('nav.roadAuthority'),
       icon: Building2,
-      description: 'Register an organization for administrator verification',
+      description: t('nav.roadAuthorityDescription'),
     },
   ];
 
@@ -121,15 +124,14 @@ const CitizenNavbar: React.FC = () => {
       try {
         await removeCurrentCitizenPush(token);
       } catch (error) {
-        toast.error(error instanceof Error
-          ? error.message
-          : 'تعذر إزالة اشتراك الإشعارات؛ تحقق من الاتصال ثم أعد تسجيل الخروج.');
+        console.error('Failed to remove citizen push subscription:', error);
+        toast.error(t('common.error'));
         return;
       }
     }
     citizenAuthService.logout();
     setUser(null);
-    toast.success('Logged out successfully');
+    toast.success(t('auth.logoutSuccess'));
     navigate('/citizen');
   };
 
@@ -147,22 +149,22 @@ const CitizenNavbar: React.FC = () => {
               <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-indigo-600 to-blue-600 p-1.5 shadow-sm flex items-center justify-center group-hover:scale-105 transition-transform">
                 <img
                   src="/najda.svg"
-                  alt="Najda logo"
+                  alt={t('brand.logoAlt')}
                   className="h-full w-full object-contain"
                 />
               </div>
               <div>
                 <span className="text-base sm:text-lg font-extrabold tracking-tight text-slate-900 whitespace-nowrap block leading-tight">
-                  Najda | نجدة
+                  {i18n.resolvedLanguage === 'en' ? 'Najda' : 'نجدة'}
                 </span>
                 <p className="text-slate-500 text-[10px] sm:text-[11px] leading-tight whitespace-nowrap">
-                  Egypt Emergency Response
+                  {t('brand.tagline')}
                 </p>
               </div>
             </button>
 
             {/* Desktop Primary Navigation */}
-            <nav className="hidden lg:flex items-center gap-1 min-w-0" aria-label="Primary Navigation">
+            <nav className="hidden lg:flex items-center gap-1 min-w-0" aria-label={t('nav.primaryNavigation')}>
               {primaryNavItems.map((item) => {
                 const Icon = item.icon;
                 const active = isActive(item.path);
@@ -200,7 +202,7 @@ const CitizenNavbar: React.FC = () => {
                       : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                   }`}
                 >
-                  <span>More</span>
+                  <span>{t('common.more')}</span>
                   <ChevronDown
                     className={`h-4 w-4 transition-transform duration-150 ${
                       moreMenuOpen ? 'rotate-180' : ''
@@ -211,7 +213,7 @@ const CitizenNavbar: React.FC = () => {
                 {moreMenuOpen && (
                   <div className="absolute right-0 mt-2 w-72 bg-white rounded-2xl shadow-xl border border-slate-200/90 py-2 z-50 animate-fadeIn">
                     <div className="px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                      Services &amp; Tools
+                      {t('common.services')}
                     </div>
                     {secondaryNavItems.map((item) => {
                       const Icon = item.icon;
@@ -283,6 +285,7 @@ const CitizenNavbar: React.FC = () => {
 
             {/* User Auth Buttons (Desktop) */}
             <div className="hidden lg:flex items-center gap-2 shrink-0">
+              <LanguageSwitcher className="px-2.5" />
               {user ? (
                 <>
                   <CitizenNotificationControls userId={user.id} />
@@ -296,7 +299,7 @@ const CitizenNavbar: React.FC = () => {
                     className="flex items-center gap-1.5 border border-slate-200 text-slate-700 px-3.5 py-2 rounded-xl text-sm font-semibold hover:bg-slate-100 transition-colors whitespace-nowrap shrink-0"
                   >
                     <LogOut className="h-4 w-4" />
-                    <span>Logout</span>
+                    <span>{t('common.logout')}</span>
                   </button>
                 </>
               ) : (
@@ -307,28 +310,29 @@ const CitizenNavbar: React.FC = () => {
                     className="flex items-center gap-1.5 text-slate-700 hover:text-slate-900 hover:bg-slate-100 px-3.5 py-2 rounded-xl text-sm font-semibold transition-colors whitespace-nowrap shrink-0"
                   >
                     <LogIn className="h-4 w-4" />
-                    <span>Login</span>
+                    <span>{t('common.login')}</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => navigate('/citizen/signup')}
                     className="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-xl text-sm font-semibold shadow-sm transition-colors whitespace-nowrap shrink-0"
                   >
-                    Sign Up
+                    {t('common.signup')}
                   </button>
                 </>
               )}
             </div>
 
             {/* Mobile Right Controls (Auth shortcut + Hamburger Menu) */}
-            <div className="flex lg:hidden items-center gap-2">
+            <div className="flex lg:hidden items-center gap-1.5">
+              <LanguageSwitcher className="px-2 py-1.5 text-xs" />
               {!user ? (
                 <button
                   type="button"
                   onClick={() => navigate('/citizen/login')}
                   className="text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-3 py-1.5 rounded-lg whitespace-nowrap"
                 >
-                  Login
+                  {t('common.login')}
                 </button>
               ) : (
                 <button
@@ -344,7 +348,7 @@ const CitizenNavbar: React.FC = () => {
                 type="button"
                 onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
                 className="p-2 rounded-xl text-slate-700 hover:bg-slate-100 transition-colors"
-                aria-label="Toggle menu"
+                aria-label={t('nav.menuToggle')}
                 aria-expanded={mobileMenuOpen}
               >
                 {mobileMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
@@ -422,7 +426,7 @@ const CitizenNavbar: React.FC = () => {
                         className="flex items-center justify-center gap-2 border border-slate-300 text-slate-700 px-4 py-2.5 rounded-xl font-semibold text-sm hover:bg-slate-100 transition-colors"
                       >
                         <LogOut className="h-4 w-4" />
-                        <span>Logout</span>
+                        <span>{t('common.logout')}</span>
                       </button>
                     </>
                   ) : (
@@ -436,7 +440,7 @@ const CitizenNavbar: React.FC = () => {
                         className="flex items-center justify-center gap-1.5 border border-slate-300 text-slate-700 px-4 py-2.5 rounded-xl font-semibold text-sm hover:bg-slate-100 transition-colors"
                       >
                         <LogIn className="h-4 w-4" />
-                        <span>Login</span>
+                        <span>{t('common.login')}</span>
                       </button>
                       <button
                         type="button"
@@ -446,7 +450,7 @@ const CitizenNavbar: React.FC = () => {
                         }}
                         className="bg-indigo-600 text-white px-4 py-2.5 rounded-xl font-semibold text-sm hover:bg-indigo-700 transition-colors text-center"
                       >
-                        Sign Up
+                        {t('common.signup')}
                       </button>
                     </div>
                   )}

@@ -48,6 +48,8 @@ export interface AuthResponse {
   success: boolean;
   token?: string;
   message?: string;
+  messageCode?: string;
+  code?: string;
   errors?: Array<{
     errorCode: string;
     message: string;
@@ -58,6 +60,7 @@ export interface ProfileResponse {
   success: boolean;
   user?: User;
   message?: string;
+  messageCode?: string;
 }
 
 export const authService = {

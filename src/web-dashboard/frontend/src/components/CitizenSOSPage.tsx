@@ -5,6 +5,7 @@ import axios from 'axios';
 import toast from 'react-hot-toast';
 import { citizenAuthService } from '../services/citizenAuthService';
 import CitizenNavbar from './CitizenNavbar';
+import { useTranslation } from 'react-i18next';
 
 interface Location {
   lat: number;
@@ -13,6 +14,8 @@ interface Location {
 
 const CitizenSOSPage: React.FC = () => {
   const navigate = useNavigate();
+  const { t, i18n } = useTranslation();
+  const language = i18n.resolvedLanguage === 'en' ? 'en' : 'ar';
   const [location, setLocation] = useState<Location | null>(null);
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
@@ -51,11 +54,13 @@ const CitizenSOSPage: React.FC = () => {
   const [privacyConsent, setPrivacyConsent] = useState(false);
 
   const districts = [
-    'Alexandria', 'Aswan', 'Asyut', 'Beheira', 'Beni Suef', 'Cairo',
-    'Dakahlia', 'Damietta', 'Faiyum', 'Gharbia', 'Giza', 'Ismailia',
-    'Kafr El Sheikh', 'Luxor', 'Matrouh', 'Minya', 'Monufia',
-    'New Valley', 'North Sinai', 'Port Said', 'Qalyubia', 'Qena',
-    'Red Sea', 'Sharqia', 'Sohag', 'South Sinai', 'Suez'
+    ['Alexandria', 'الإسكندرية'], ['Aswan', 'أسوان'], ['Asyut', 'أسيوط'], ['Beheira', 'البحيرة'],
+    ['Beni Suef', 'بني سويف'], ['Cairo', 'القاهرة'], ['Dakahlia', 'الدقهلية'], ['Damietta', 'دمياط'],
+    ['Faiyum', 'الفيوم'], ['Gharbia', 'الغربية'], ['Giza', 'الجيزة'], ['Ismailia', 'الإسماعيلية'],
+    ['Kafr El Sheikh', 'كفر الشيخ'], ['Luxor', 'الأقصر'], ['Matrouh', 'مطروح'], ['Minya', 'المنيا'],
+    ['Monufia', 'المنوفية'], ['New Valley', 'الوادي الجديد'], ['North Sinai', 'شمال سيناء'],
+    ['Port Said', 'بور سعيد'], ['Qalyubia', 'القليوبية'], ['Qena', 'قنا'], ['Red Sea', 'البحر الأحمر'],
+    ['Sharqia', 'الشرقية'], ['Sohag', 'سوهاج'], ['South Sinai', 'جنوب سيناء'], ['Suez', 'السويس']
   ];
 
   useEffect(() => {
@@ -76,25 +81,25 @@ const CitizenSOSPage: React.FC = () => {
           console.error('Location error:', error);
           setLocation(null);
           toast.error(error.code === error.PERMISSION_DENIED
-            ? 'Location permission was denied. Use the emergency call buttons below.'
-            : 'Location unavailable. Use the emergency call buttons below.');
+            ? t('citizen.sos.locationPermissionDenied')
+            : t('citizen.sos.locationUnavailable'));
         },
         { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
       );
     } else {
       setLocation(null);
-      toast.error('Geolocation is unavailable. Use the emergency call buttons below.');
+      toast.error(t('citizen.sos.locationUnavailable'));
     }
   };
 
   const handleSendSOS = async () => {
     if (!location) {
-      toast.error('Unable to get your location. Please try again.');
+      toast.error(t('citizen.sos.locationRetry'));
       return;
     }
 
     if (!privacyConsent) {
-      toast.error('Please accept the Privacy Policy. Your emergency signal will still be sent, but consent helps us serve you better.');
+      toast.error(t('citizen.sos.privacyConsentWarning'));
       // Allow submission anyway for emergency purposes
     }
 
@@ -114,7 +119,7 @@ const CitizenSOSPage: React.FC = () => {
             lat: location.lat,
             lng: location.lng,
           },
-          message: message || 'Emergency SOS - Need immediate assistance',
+          message: message || t('citizen.sos.defaultMessage'),
           priority: 'high',
           // Optional contact details
           contact: fullName || phoneNumber || alternatePhone ? {
@@ -157,7 +162,7 @@ const CitizenSOSPage: React.FC = () => {
 
       if (response.data.success) {
         setSent(true);
-        toast.success('SOS sent successfully! Help is on the way.');
+        toast.success(t('citizen.sos.sentTitle'));
         
         // Reset after 5 seconds
         setTimeout(() => {
@@ -185,10 +190,15 @@ const CitizenSOSPage: React.FC = () => {
           setBatteryPercent('');
           setShowDetails(false);
         }, 5000);
+      } else {
+        toast.error(t('citizen.sos.submitError'));
       }
     } catch (error: any) {
       console.error('SOS send error:', error);
-      toast.error(error.response?.data?.message || 'Failed to send SOS. Please try again.');
+      const code=error.response?.data?.messageCode||error.response?.data?.code;
+      toast.error(typeof code==='string'
+        ? t(`server.${code}`,{defaultValue:t('citizen.sos.submitError')})
+        : t('citizen.sos.submitError'));
     } finally {
       setSending(false);
     }
@@ -206,17 +216,17 @@ const CitizenSOSPage: React.FC = () => {
               type="button"
               onClick={() => navigate('/citizen')}
               className="p-2 hover:bg-slate-100 text-slate-600 rounded-xl transition-colors"
-              aria-label="Back to home"
+              aria-label={t('citizen.sos.backHome')}
             >
-              <ArrowLeft className="h-5 w-5" />
+              <ArrowLeft className="h-5 w-5 rtl:rotate-180" />
             </button>
             <div className="flex items-center gap-3">
               <div className="p-2 rounded-2xl bg-red-50 shrink-0">
                 <img src="/icons/sos.png" alt="SOS" className="h-8 w-8 object-contain" />
               </div>
               <div>
-                <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900">Emergency SOS</h1>
-                <p className="text-slate-500 text-xs sm:text-sm">Send distress signal with your location</p>
+                <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900">{t('citizen.sos.title')}</h1>
+                <p className="text-slate-500 text-xs sm:text-sm">{t('citizen.sos.subtitle')}</p>
               </div>
             </div>
           </div>
@@ -227,15 +237,15 @@ const CitizenSOSPage: React.FC = () => {
         <div className="max-w-2xl mx-auto space-y-5">
           {/* Emergency Contacts */}
           <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-5 sm:p-6">
-            <h3 className="text-base sm:text-lg font-bold text-slate-900 mb-3">Emergency Numbers — Call directly</h3>
+            <h3 className="text-base sm:text-lg font-bold text-slate-900 mb-3">{t('citizen.sos.directNumbers')}</h3>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <a
                 href="tel:123"
                 className="flex items-center justify-between bg-slate-50 hover:bg-emerald-50/60 border border-slate-200/80 hover:border-emerald-200 rounded-2xl p-4 transition-all"
               >
                 <div>
-                  <p className="font-bold text-slate-900 text-sm">Ambulance</p>
-                  <p className="text-xs text-slate-500">Medical emergency</p>
+                  <p className="font-bold text-slate-900 text-sm">{t('citizen.sos.ambulance')}</p>
+                  <p className="text-xs text-slate-500">{t('citizen.sos.medicalEmergency')}</p>
                 </div>
                 <span className="text-xl font-extrabold text-emerald-600">123</span>
               </a>
@@ -244,8 +254,8 @@ const CitizenSOSPage: React.FC = () => {
                 className="flex items-center justify-between bg-slate-50 hover:bg-red-50/60 border border-slate-200/80 hover:border-red-200 rounded-2xl p-4 transition-all"
               >
                 <div>
-                  <p className="font-bold text-slate-900 text-sm">Police</p>
-                  <p className="text-xs text-slate-500">Emergency</p>
+                  <p className="font-bold text-slate-900 text-sm">{t('citizen.sos.police')}</p>
+                  <p className="text-xs text-slate-500">{t('citizen.sos.emergency')}</p>
                 </div>
                 <span className="text-xl font-extrabold text-red-600">122</span>
               </a>
@@ -254,8 +264,8 @@ const CitizenSOSPage: React.FC = () => {
                 className="flex items-center justify-between bg-slate-50 hover:bg-orange-50/60 border border-slate-200/80 hover:border-orange-200 rounded-2xl p-4 transition-all"
               >
                 <div>
-                  <p className="font-bold text-slate-900 text-sm">Civil Protection</p>
-                  <p className="text-xs text-slate-500">Fire &amp; Rescue</p>
+                  <p className="font-bold text-slate-900 text-sm">{t('citizen.sos.civilProtection')}</p>
+                  <p className="text-xs text-slate-500">{t('citizen.sos.fireRescue')}</p>
                 </div>
                 <span className="text-xl font-extrabold text-orange-600">180</span>
               </a>
@@ -267,10 +277,9 @@ const CitizenSOSPage: React.FC = () => {
             <div className="flex items-start space-x-3">
               <AlertCircle className="h-5 w-5 text-red-600 flex-shrink-0 mt-0.5" />
               <div>
-                <h3 className="font-bold text-red-800 text-sm mb-0.5">Emergency Use Only</h3>
+                <h3 className="font-bold text-red-800 text-sm mb-0.5">{t('citizen.sos.warningTitle')}</h3>
                 <p className="text-red-700 text-xs sm:text-sm leading-relaxed">
-                  This SOS button is for life-threatening emergencies only. Misuse may result in penalties.
-                  Najda does not dispatch official emergency services. Call the relevant service directly for immediate help.
+                  {t('citizen.sos.warning')}
                 </p>
               </div>
             </div>
@@ -282,26 +291,26 @@ const CitizenSOSPage: React.FC = () => {
               <div className="p-1.5 rounded-xl bg-indigo-50 text-indigo-600">
                 <MapPin className="h-4 w-4" />
               </div>
-              <h3 className="text-base sm:text-lg font-bold text-slate-900">Your Location</h3>
+              <h3 className="text-base sm:text-lg font-bold text-slate-900">{t('citizen.sos.location')}</h3>
             </div>
             {location ? (
               <div className="bg-indigo-50/70 border border-indigo-100 rounded-2xl p-4">
-                <p className="text-xs font-medium text-indigo-800 mb-1.5">Location will be sent with SOS:</p>
+                <p className="text-xs font-medium text-indigo-800 mb-1.5">{t('citizen.sos.locationSent')}</p>
                 <div className="font-mono text-xs sm:text-sm text-slate-800 space-y-0.5">
-                  <p>Latitude: {location.lat.toFixed(6)}</p>
-                  <p>Longitude: {location.lng.toFixed(6)}</p>
+                  <p>{t('citizen.sos.latitude')}: {new Intl.NumberFormat(language,{maximumFractionDigits:6}).format(location.lat)}</p>
+                  <p>{t('citizen.sos.longitude')}: {new Intl.NumberFormat(language,{maximumFractionDigits:6}).format(location.lng)}</p>
                 </div>
               </div>
             ) : (
               <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4">
                 <p className="text-sm text-amber-900 mb-3">
-                  Location is unavailable. Call emergency services directly:
+                  {t('citizen.sos.locationCallDirect')}
                 </p>
                 <div className="grid grid-cols-3 gap-2">
                   {[
-                    { number: '123', label: 'Ambulance' },
-                    { number: '122', label: 'Police' },
-                    { number: '180', label: 'Civil Protection' },
+                    { number: '123', label: t('citizen.sos.ambulance') },
+                    { number: '122', label: t('citizen.sos.police') },
+                    { number: '180', label: t('citizen.sos.civilProtection') },
                   ].map(({ number, label }) => (
                     <a
                       key={number}
@@ -319,31 +328,31 @@ const CitizenSOSPage: React.FC = () => {
 
           {/* Quick Message Card */}
           <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-5 sm:p-6">
-            <h3 className="text-base sm:text-lg font-bold text-slate-900 mb-3">Quick Message (Optional)</h3>
+            <h3 className="text-base sm:text-lg font-bold text-slate-900 mb-3">{t('citizen.sos.quickMessage')}</h3>
             <textarea
               value={message}
               onChange={(e) => setMessage(e.target.value)}
-              placeholder="Briefly describe your emergency..."
+              placeholder={t('citizen.sos.messagePlaceholder')}
               className="w-full px-4 py-3 border border-slate-200 rounded-2xl focus:ring-2 focus:ring-indigo-500 focus:border-transparent resize-none text-sm"
               rows={3}
               maxLength={500}
               disabled={sending || sent}
             />
-            <p className="text-xs text-slate-400 mt-2">{message.length}/500 characters</p>
+            <p className="text-xs text-slate-400 mt-2">{t('citizen.sos.characters',{count:new Intl.NumberFormat(language).format(message.length)})}</p>
           </div>
 
           {/* Expandable Detailed Form */}
           <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden">
             <button
               onClick={() => setShowDetails(!showDetails)}
-              className="w-full px-5 sm:px-6 py-4 flex items-center justify-between text-left hover:bg-slate-50 transition-colors"
+              className="w-full px-5 sm:px-6 py-4 flex items-center justify-between text-left rtl:text-right hover:bg-slate-50 transition-colors"
               type="button"
               disabled={sending || sent}
             >
               <div className="flex items-center space-x-2.5">
                 <AlertCircle className="h-5 w-5 text-indigo-600" />
                 <h3 className="text-base sm:text-lg font-bold text-slate-900">
-                  Provide More Details (Optional)
+                  {t('citizen.sos.moreDetails')}
                 </h3>
               </div>
               {showDetails ? (
@@ -359,14 +368,14 @@ const CitizenSOSPage: React.FC = () => {
                 <div>
                   <div className="flex items-center space-x-2 mb-3">
                     <User className="h-5 w-5 text-blue-600" />
-                    <h4 className="font-semibold text-gray-800">Contact Information</h4>
+                    <h4 className="font-semibold text-gray-800">{t('citizen.sos.contactInformation')}</h4>
                   </div>
                   <div className="space-y-3">
                     <input
                       type="text"
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
-                      placeholder="Full Name"
+                      placeholder={t('citizen.sos.fullName')}
                       className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                       disabled={sending || sent}
                     />
@@ -382,7 +391,7 @@ const CitizenSOSPage: React.FC = () => {
                       type="tel"
                       value={alternatePhone}
                       onChange={(e) => setAlternatePhone(e.target.value)}
-                      placeholder="Alternate Phone Number"
+                      placeholder={t('citizen.sos.alternatePhone')}
                       className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                       disabled={sending || sent}
                     />
@@ -393,14 +402,14 @@ const CitizenSOSPage: React.FC = () => {
                 <div>
                   <div className="flex items-center space-x-2 mb-3">
                     <MapPin className="h-5 w-5 text-blue-600" />
-                    <h4 className="font-semibold text-gray-800">Location Details</h4>
+                    <h4 className="font-semibold text-gray-800">{t('citizen.sos.locationDetails')}</h4>
                   </div>
                   <div className="space-y-3">
                     <input
                       type="text"
                       value={address}
                       onChange={(e) => setAddress(e.target.value)}
-                      placeholder="Address / Area Name"
+                      placeholder={t('citizen.sos.addressArea')}
                       className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                       disabled={sending || sent}
                     />
@@ -408,7 +417,7 @@ const CitizenSOSPage: React.FC = () => {
                       type="text"
                       value={landmark}
                       onChange={(e) => setLandmark(e.target.value)}
-                      placeholder="Nearby Landmark"
+                      placeholder={t('citizen.sos.nearbyLandmark')}
                       className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                       disabled={sending || sent}
                     />
@@ -418,9 +427,9 @@ const CitizenSOSPage: React.FC = () => {
                       className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                       disabled={sending || sent}
                     >
-                      <option value="">Select Governorate</option>
-                      {districts.map((d) => (
-                        <option key={d} value={d}>{d}</option>
+                      <option value="">{t('citizen.sos.selectGovernorate')}</option>
+                      {districts.map(([english,arabic]) => (
+                        <option key={english} value={english}>{language==='ar'?arabic:english}</option>
                       ))}
                     </select>
                   </div>
@@ -430,7 +439,7 @@ const CitizenSOSPage: React.FC = () => {
                 <div>
                   <div className="flex items-center space-x-2 mb-3">
                     <AlertCircle className="h-5 w-5 text-red-600" />
-                    <h4 className="font-semibold text-gray-800">Emergency Details</h4>
+                    <h4 className="font-semibold text-gray-800">{t('citizen.sos.emergencyDetails')}</h4>
                   </div>
                   <div className="space-y-3">
                     <select
@@ -439,20 +448,20 @@ const CitizenSOSPage: React.FC = () => {
                       className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                       disabled={sending || sent}
                     >
-                      <option value="">Select Emergency Type</option>
-                      <option value="flood">Trapped by Flood</option>
-                      <option value="landslide">Landslide</option>
-                      <option value="cyclone">Cyclone/Storm</option>
-                      <option value="fire">Fire</option>
-                      <option value="building_collapse">Building Collapse</option>
-                      <option value="medical">Medical Emergency</option>
-                      <option value="other">Other Emergency</option>
+                      <option value="">{t('citizen.sos.selectEmergencyType')}</option>
+                      <option value="flood">{t('citizen.sos.trappedFlood')}</option>
+                      <option value="landslide">{t('citizen.sos.landslide')}</option>
+                      <option value="cyclone">{t('citizen.sos.cyclone')}</option>
+                      <option value="fire">{t('citizen.sos.fire')}</option>
+                      <option value="building_collapse">{t('citizen.sos.buildingCollapse')}</option>
+                      <option value="medical">{t('citizen.sos.medicalEmergency')}</option>
+                      <option value="other">{t('citizen.sos.otherEmergency')}</option>
                     </select>
                     <input
                       type="number"
                       value={numberOfPeople}
                       onChange={(e) => setNumberOfPeople(e.target.value)}
-                      placeholder="Number of People Affected"
+                      placeholder={t('citizen.sos.peopleAffected')}
                       min="1"
                       className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                       disabled={sending || sent}
@@ -466,7 +475,7 @@ const CitizenSOSPage: React.FC = () => {
                           className="w-4 h-4 text-blue-600 rounded focus:ring-blue-500"
                           disabled={sending || sent}
                         />
-                        <span className="text-sm text-gray-700">Children Present</span>
+                        <span className="text-sm text-gray-700">{t('citizen.sos.children')}</span>
                       </label>
                       <label className="flex items-center space-x-2 cursor-pointer">
                         <input
@@ -476,7 +485,7 @@ const CitizenSOSPage: React.FC = () => {
                           className="w-4 h-4 text-blue-600 rounded focus:ring-blue-500"
                           disabled={sending || sent}
                         />
-                        <span className="text-sm text-gray-700">Elderly Present</span>
+                        <span className="text-sm text-gray-700">{t('citizen.sos.elderly')}</span>
                       </label>
                       <label className="flex items-center space-x-2 cursor-pointer">
                         <input
@@ -486,7 +495,7 @@ const CitizenSOSPage: React.FC = () => {
                           className="w-4 h-4 text-blue-600 rounded focus:ring-blue-500"
                           disabled={sending || sent}
                         />
-                        <span className="text-sm text-gray-700">Disabled Person</span>
+                        <span className="text-sm text-gray-700">{t('citizen.sos.disabledPerson')}</span>
                       </label>
                       <label className="flex items-center space-x-2 cursor-pointer">
                         <input
@@ -496,7 +505,7 @@ const CitizenSOSPage: React.FC = () => {
                           className="w-4 h-4 text-blue-600 rounded focus:ring-blue-500"
                           disabled={sending || sent}
                         />
-                        <span className="text-sm text-gray-700">Medical Needs</span>
+                        <span className="text-sm text-gray-700">{t('citizen.sos.medicalNeeds')}</span>
                       </label>
                     </div>
                   </div>
@@ -506,7 +515,7 @@ const CitizenSOSPage: React.FC = () => {
                 <div>
                   <div className="flex items-center space-x-2 mb-3">
                     <Home className="h-5 w-5 text-blue-600" />
-                    <h4 className="font-semibold text-gray-800">Current Situation</h4>
+                    <h4 className="font-semibold text-gray-800">{t('citizen.sos.currentSituation')}</h4>
                   </div>
                   <div className="space-y-3">
                     <select
@@ -515,18 +524,18 @@ const CitizenSOSPage: React.FC = () => {
                       className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                       disabled={sending || sent}
                     >
-                      <option value="">Water Level (if flooded)</option>
-                      <option value="ankle">Ankle Level</option>
-                      <option value="knee">Knee Level</option>
-                      <option value="waist">Waist Level</option>
-                      <option value="chest">Chest Level</option>
-                      <option value="neck">Neck Level / Rising Fast</option>
+                      <option value="">{t('citizen.sos.waterLevel')}</option>
+                      <option value="ankle">{t('citizen.sos.ankle')}</option>
+                      <option value="knee">{t('citizen.sos.knee')}</option>
+                      <option value="waist">{t('citizen.sos.waist')}</option>
+                      <option value="chest">{t('citizen.sos.chest')}</option>
+                      <option value="neck">{t('citizen.sos.neck')}</option>
                     </select>
                     <input
                       type="text"
                       value={safeDuration}
                       onChange={(e) => setSafeDuration(e.target.value)}
-                      placeholder="How long can you stay safe? (e.g., 2 hours)"
+                      placeholder={t('citizen.sos.safeDurationPlaceholder')}
                       className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                       disabled={sending || sent}
                     />
@@ -536,17 +545,17 @@ const CitizenSOSPage: React.FC = () => {
                       className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                       disabled={sending || sent}
                     >
-                      <option value="">Building Type</option>
-                      <option value="concrete">Concrete Building</option>
-                      <option value="brick">Brick Building</option>
-                      <option value="wood">Wooden Structure</option>
-                      <option value="tin">Tin/Temporary Shelter</option>
+                      <option value="">{t('citizen.sos.buildingType')}</option>
+                      <option value="concrete">{t('citizen.sos.concrete')}</option>
+                      <option value="brick">{t('citizen.sos.brick')}</option>
+                      <option value="wood">{t('citizen.sos.wood')}</option>
+                      <option value="tin">{t('citizen.sos.tin')}</option>
                     </select>
                     <input
                       type="text"
                       value={floorLevel}
                       onChange={(e) => setFloorLevel(e.target.value)}
-                      placeholder="Floor Level (e.g., Ground Floor, 2nd Floor)"
+                      placeholder={t('citizen.sos.floorPlaceholder')}
                       className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                       disabled={sending || sent}
                     />
@@ -557,7 +566,7 @@ const CitizenSOSPage: React.FC = () => {
                 <div>
                   <div className="flex items-center space-x-2 mb-3">
                     <Users className="h-5 w-5 text-blue-600" />
-                    <h4 className="font-semibold text-gray-800">Available Resources</h4>
+                    <h4 className="font-semibold text-gray-800">{t('citizen.sos.resources')}</h4>
                   </div>
                   <div className="space-y-3">
                     <div className="grid grid-cols-3 gap-3">
@@ -569,7 +578,7 @@ const CitizenSOSPage: React.FC = () => {
                           className="w-4 h-4 text-blue-600 rounded focus:ring-blue-500"
                           disabled={sending || sent}
                         />
-                        <span className="text-sm text-gray-700">Food</span>
+                        <span className="text-sm text-gray-700">{t('citizen.sos.food')}</span>
                       </label>
                       <label className="flex items-center space-x-2 cursor-pointer">
                         <input
@@ -579,7 +588,7 @@ const CitizenSOSPage: React.FC = () => {
                           className="w-4 h-4 text-blue-600 rounded focus:ring-blue-500"
                           disabled={sending || sent}
                         />
-                        <span className="text-sm text-gray-700">Water</span>
+                        <span className="text-sm text-gray-700">{t('citizen.sos.water')}</span>
                       </label>
                       <label className="flex items-center space-x-2 cursor-pointer">
                         <input
@@ -589,14 +598,14 @@ const CitizenSOSPage: React.FC = () => {
                           className="w-4 h-4 text-blue-600 rounded focus:ring-blue-500"
                           disabled={sending || sent}
                         />
-                        <span className="text-sm text-gray-700">Power</span>
+                        <span className="text-sm text-gray-700">{t('citizen.sos.power')}</span>
                       </label>
                     </div>
                     <input
                       type="number"
                       value={batteryPercent}
                       onChange={(e) => setBatteryPercent(e.target.value)}
-                      placeholder="Phone Battery Percentage (%)"
+                      placeholder={t('citizen.sos.battery')}
                       min="0"
                       max="100"
                       className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
@@ -606,7 +615,7 @@ const CitizenSOSPage: React.FC = () => {
                 </div>
 
                 <p className="text-sm text-gray-500 bg-blue-50 p-3 rounded-lg">
-                  💡 All these fields are optional. Provide as much detail as possible to help responders assist you better, but you can submit with just your location if needed.
+                  💡 {t('citizen.sos.optionalFields')}
                 </p>
               </div>
             )}
@@ -622,7 +631,7 @@ const CitizenSOSPage: React.FC = () => {
               className="mt-1 h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-slate-300 rounded"
             />
             <label htmlFor="privacy-consent" className="text-xs sm:text-sm text-slate-700 leading-relaxed">
-              I agree to the{' '}
+              {t('citizen.sos.privacyPrefix')}{' '}
               <a
                 href="https://github.com/JOXSERVICE/Najda/blob/main/docs/PRIVACY_AND_SECURITY.md"
                 target="_blank"
@@ -631,9 +640,9 @@ const CitizenSOSPage: React.FC = () => {
               >
                 Privacy Policy
               </a>
-              {' '}and consent to sharing the location and emergency details I provide with Najda.
+              {t('citizen.sos.privacySuffix')}
               <span className="block mt-1.5 text-xs text-amber-800 font-medium">
-                Checking this box is optional: the SOS can still be submitted without consent. Submitted information is sent to Najda; this does not dispatch or notify official emergency services.
+                {t('citizen.sos.privacyOptional')}
               </span>
             </label>
           </div>
@@ -652,21 +661,21 @@ const CitizenSOSPage: React.FC = () => {
               {sending ? (
                 <div className="flex items-center justify-center space-x-3">
                   <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-white"></div>
-                  <span>Sending SOS...</span>
+                  <span>{t('citizen.sos.sending')}</span>
                 </div>
               ) : (
                 <div className="flex items-center justify-center space-x-3">
                   <Phone className="h-7 w-7" />
-                  <span>SEND SOS EMERGENCY</span>
+                  <span>{t('citizen.sos.sendButton')}</span>
                 </div>
               )}
             </button>
           ) : (
             <div className="bg-emerald-50 border border-emerald-200 rounded-3xl p-7 text-center">
               <CheckCircle className="h-14 w-14 text-emerald-600 mx-auto mb-3" />
-              <h3 className="text-xl font-extrabold text-emerald-900 mb-1.5">SOS Sent Successfully!</h3>
+              <h3 className="text-xl font-extrabold text-emerald-900 mb-1.5">{t('citizen.sos.sentTitle')}</h3>
               <p className="text-sm text-emerald-700">
-                Your SOS was submitted to Najda. Najda does not dispatch official services; call 123, 122, or 180 for urgent help.
+                {t('citizen.sos.sentBody')}
               </p>
             </div>
           )}

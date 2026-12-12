@@ -7,12 +7,15 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "i18n:check": "node scripts/check-i18n-hardcoded.mjs"
   },
   "dependencies": {
+    "@fontsource/noto-sans-arabic": "^5.3.1",
     "@turf/turf": "^7.3.1",
     "@types/node": "^24.2.1",
     "axios": "^1.11.0",
+    "i18next": "^27.2.12",
     "jspdf": "^4.2.1",
     "leaflet": "^1.9.4",
     "leaflet.heat": "^0.2.0",
@@ -21,6 +24,7 @@
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-hot-toast": "^2.4.1",
+    "react-i18next": "^18.0.3",
     "react-is": "^19.2.1",
     "react-leaflet": "^4.2.1",
     "react-leaflet-cluster": "^4.0.0",

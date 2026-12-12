@@ -4,6 +4,7 @@ import axios from 'axios';
 import toast from 'react-hot-toast';
 import MainLayout from './MainLayout';
 import LocationPreview from './LocationPreview';
+import { useTranslation } from 'react-i18next';
 
 type HazardStatus = 'pending' | 'verified' | 'rejected' | 'resolved';
 type HazardType = 'flood' | 'building-collapse' | 'fire' | 'gas-leak' | 'electric' | 'road-accident';
@@ -24,16 +25,9 @@ interface Hazard {
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000';
 
-const HAZARD_LABELS: Record<HazardType, string> = {
-  flood: 'سيول وأمطار',
-  'building-collapse': 'انهيار عقار',
-  fire: 'حريق',
-  'gas-leak': 'تسرب غاز',
-  electric: 'عمود أو سلك كهربا',
-  'road-accident': 'حادث طريق',
-};
-
 const AdminHazardsPage: React.FC = () => {
+  const { t, i18n } = useTranslation();
+  const language = i18n.resolvedLanguage === 'en' ? 'en' : 'ar';
   const [hazards, setHazards] = useState<Hazard[]>([]);
   const [loading, setLoading] = useState(false);
 
@@ -46,11 +40,11 @@ const AdminHazardsPage: React.FC = () => {
       if (response.data.success) setHazards(response.data.data);
     } catch (error) {
       console.error('Admin hazards fetch error:', error);
-      toast.error('تعذر تحميل بلاغات المخاطر');
+      toast.error(t('admin.hazards.loadError'));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     fetchHazards();
@@ -61,11 +55,16 @@ const AdminHazardsPage: React.FC = () => {
       await axios.patch(`${API_BASE_URL}/api/admin/hazards/${hazard.id}`, { status }, {
         headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
       });
-      toast.success(status === 'verified' ? 'تم اعتماد البلاغ' : status === 'rejected' ? 'تم رفض البلاغ' : 'تم حل البلاغ');
+      toast.success(t(`admin.hazards.updated.${status}`));
       await fetchHazards();
     } catch (error) {
       console.error('Hazard status update error:', error);
-      toast.error(axios.isAxiosError(error) ? error.response?.data?.message || 'تعذر تحديث البلاغ' : 'تعذر تحديث البلاغ');
+      const code=axios.isAxiosError(error)
+        ? error.response?.data?.messageCode||error.response?.data?.code
+        : undefined;
+      toast.error(typeof code==='string'
+        ? t(`server.${code}`,{defaultValue:t('admin.hazards.updateError')})
+        : t('admin.hazards.updateError'));
     }
   };
 
@@ -75,16 +74,16 @@ const AdminHazardsPage: React.FC = () => {
         <div className="max-w-5xl mx-auto">
           <div className="flex items-center justify-between gap-3 mb-6">
             <div>
-              <h1 className="text-2xl font-extrabold text-slate-900">مراجعة بلاغات المخاطر</h1>
-              <p className="text-sm text-slate-500">اعتماد البلاغات أو رفضها، ثم تحديد البلاغات المعتمدة كمحلولة.</p>
+              <h1 className="text-2xl font-extrabold text-slate-900">{t('admin.hazards.title')}</h1>
+              <p className="text-sm text-slate-500">{t('admin.hazards.subtitle')}</p>
             </div>
             <button onClick={fetchHazards} disabled={loading} className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
               <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-              تحديث
+              {t('common.refresh')}
             </button>
           </div>
           {hazards.length === 0 ? (
-            <div className="rounded-2xl bg-white p-8 text-center text-slate-500 shadow-sm">لا توجد بلاغات.</div>
+            <div className="rounded-2xl bg-white p-8 text-center text-slate-500 shadow-sm">{t('admin.hazards.empty')}</div>
           ) : (
             <div className="space-y-4">
               {hazards.map((hazard) => (
@@ -92,19 +91,19 @@ const AdminHazardsPage: React.FC = () => {
                   <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                     <div className="space-y-2">
                       <div className="flex flex-wrap gap-2 items-center">
-                        <h2 className="font-bold text-slate-900">{HAZARD_LABELS[hazard.type]}</h2>
-                        <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold">{hazard.status}</span>
-                        {hazard.expired && <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs text-amber-800">انتهت صلاحية البلاغ</span>}
+                        <h2 className="font-bold text-slate-900">{t(`admin.hazards.type.${hazard.type}`, { defaultValue: t('admin.hazards.unknownType') })}</h2>
+                        <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold">{t(`admin.hazards.status.${hazard.status}`)}</span>
+                        {hazard.expired && <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs text-amber-800">{t('admin.hazards.expired')}</span>}
                       </div>
                       <p className="text-sm text-slate-600">{hazard.address} · {hazard.landmark}</p>
                       {hazard.type === 'flood' && (
                         <p className="text-sm text-slate-600">
-                          المية دخلت البيت؟ {hazard.water_entered_home ? 'أيوه' : 'لأ'}
+                          {t('admin.hazards.waterEnteredHome')} {hazard.water_entered_home ? t('citizen.home.yes') : t('citizen.home.no')}
                         </p>
                       )}
-                      <p className="text-sm text-slate-600">{hazard.note || 'بدون ملاحظة'}</p>
-                      <p className="text-xs text-slate-500">{new Date(hazard.created_at).toLocaleString('ar-EG')}</p>
-                      {hazard.photo && <img src={hazard.photo} alt="صورة مرفقة بالبلاغ" className="max-h-64 rounded-xl border border-slate-200 object-contain" />}
+                      <p className="text-sm text-slate-600">{hazard.note || t('admin.hazards.noNote')}</p>
+                      <p className="text-xs text-slate-500">{new Date(hazard.created_at).toLocaleString(language === 'ar' ? 'ar-EG' : 'en-US')}</p>
+                      {hazard.photo && <img src={hazard.photo} alt={t('admin.hazards.photoAlt')} className="max-h-64 rounded-xl border border-slate-200 object-contain" />}
                     </div>
                     <LocationPreview
                       location={{ ...hazard.location, address: hazard.address, landmark: hazard.landmark }}
@@ -113,12 +112,12 @@ const AdminHazardsPage: React.FC = () => {
                     <div className="flex flex-wrap gap-2 shrink-0">
                       {hazard.status === 'pending' && (
                         <>
-                          <button onClick={() => updateStatus(hazard, 'verified')} className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white"><CheckCircle className="h-4 w-4" /> اعتماد</button>
-                          <button onClick={() => updateStatus(hazard, 'rejected')} className="inline-flex items-center gap-1 rounded-lg bg-rose-600 px-3 py-2 text-sm font-semibold text-white"><XCircle className="h-4 w-4" /> رفض</button>
+                          <button onClick={() => updateStatus(hazard, 'verified')} className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white"><CheckCircle className="h-4 w-4" /> {t('admin.hazards.approve')}</button>
+                          <button onClick={() => updateStatus(hazard, 'rejected')} className="inline-flex items-center gap-1 rounded-lg bg-rose-600 px-3 py-2 text-sm font-semibold text-white"><XCircle className="h-4 w-4" /> {t('admin.hazards.reject')}</button>
                         </>
                       )}
                       {hazard.status === 'verified' && (
-                        <button onClick={() => updateStatus(hazard, 'resolved')} className="rounded-lg bg-slate-800 px-3 py-2 text-sm font-semibold text-white">تحديد كمحلول</button>
+                        <button onClick={() => updateStatus(hazard, 'resolved')} className="rounded-lg bg-slate-800 px-3 py-2 text-sm font-semibold text-white">{t('admin.hazards.resolve')}</button>
                       )}
                     </div>
                   </div>

@@ -7,10 +7,12 @@ import ResourceInventory from './resources/ResourceInventory';
 import ResourceList from './resources/ResourceList';
 import AllocationTracking from './resources/AllocationTracking';
 import MainLayout from './MainLayout';
+import { useTranslation } from 'react-i18next';
 
 type TabType = 'overview' | 'inventory' | 'list' | 'tracking';
 
 const ResourceManagement: React.FC = () => {
+  const { t } = useTranslation();
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState<TabType>('overview');
 
@@ -21,8 +23,8 @@ const ResourceManagement: React.FC = () => {
         <div className="flex items-center justify-center h-32 text-gray-500">
           <AlertCircle className="w-8 h-8 mr-3" />
           <div>
-            <h3 className="text-lg font-medium text-gray-900">Access Restricted</h3>
-            <p className="text-sm">Resource management is only available to administrators and responders.</p>
+            <h3 className="text-lg font-medium text-gray-900">{t('admin.resources.accessRestricted')}</h3>
+            <p className="text-sm">{t('admin.resources.accessDescription')}</p>
           </div>
         </div>
       </div>
@@ -30,10 +32,10 @@ const ResourceManagement: React.FC = () => {
   }
 
   const tabs = [
-    { id: 'overview' as TabType, label: 'Overview', icon: BarChart3 },
-    { id: 'inventory' as TabType, label: 'Inventory', icon: Package },
-    { id: 'list' as TabType, label: 'Resources', icon: List },
-    { id: 'tracking' as TabType, label: 'Deployments', icon: Truck }
+    { id: 'overview' as TabType, label: t('admin.resources.overview'), icon: BarChart3 },
+    { id: 'inventory' as TabType, label: t('admin.resources.inventory'), icon: Package },
+    { id: 'list' as TabType, label: t('admin.resources.resources'), icon: List },
+    { id: 'tracking' as TabType, label: t('admin.resources.deployments'), icon: Truck }
   ];
 
   const renderTabContent = () => {

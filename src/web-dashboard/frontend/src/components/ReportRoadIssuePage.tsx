@@ -2,9 +2,10 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import toast from 'react-hot-toast';
-import { AlertTriangle, ArrowLeft, Camera, Globe2 } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Camera } from 'lucide-react';
 import SharedLocationPicker, { SelectedLocation } from './SharedLocationPicker';
 import CitizenNavbar from './CitizenNavbar';
+import { useTranslation } from 'react-i18next';
 
 const API_BASE_URL=import.meta.env.VITE_API_BASE_URL||'http://localhost:5000';
 const governoratePairs=[
@@ -26,20 +27,23 @@ const normalizeGovernorate=(value:string)=>{
 };
 
 const IssueTypes=[
-  ['accident','حادث طريق','Road accident'],
-  ['closed','طريق مغلق','Road closure'],
-  ['flooded','غمر شارع','Flooded street'],['blocked','طريق مغلق بالكامل','Completely blocked road'],
-  ['damaged','طريق تالف/حفرة','Damaged road or pothole'],['debris','شجرة ساقطة أو عائق','Fallen tree or obstacle'],
-  ['construction','إنشاءات أو صيانة','Construction or maintenance'],
-  ['traffic','تعطل مروري','Traffic disruption'],
-  ['electric','عمود كهرباء أو سلك ساقط','Dangerous electrical pole or wire'],
-  ['landslide','انهيار أرضي أو حالة طريق خطرة','Landslide or dangerous road'],
-  ['other','خطر طريق آخر','Other road hazard']
+  ['accident','citizen.road.accident'],
+  ['closed','citizen.road.closed'],
+  ['flooded','citizen.road.flooded'],
+  ['blocked','citizen.road.blocked'],
+  ['damaged','citizen.road.damaged'],
+  ['debris','citizen.road.debris'],
+  ['construction','citizen.road.construction'],
+  ['traffic','citizen.road.traffic'],
+  ['electric','citizen.road.electric'],
+  ['landslide','citizen.road.landslide'],
+  ['other','citizen.road.other']
 ] as const;
 
 const ReportRoadIssuePage:React.FC=()=>{
   const navigate=useNavigate();
-  const [language,setLanguage]=useState<'ar'|'en'>((localStorage.getItem('najda-language') as 'ar'|'en')||'ar');
+  const { t, i18n } = useTranslation();
+  const language=i18n.resolvedLanguage==='en'?'en':'ar';
   const [location,setLocation]=useState<SelectedLocation|null>(null);
   const [condition,setCondition]=useState('blocked');
   const [severity,setSeverity]=useState('medium');
@@ -56,14 +60,6 @@ const ReportRoadIssuePage:React.FC=()=>{
   const videoRef=useRef<HTMLVideoElement>(null);
   const streamRef=useRef<MediaStream|null>(null);
   const roadNameEditedRef=useRef(false);
-  const ar=language==='ar';
-
-  useEffect(()=>{
-    localStorage.setItem('najda-language',language);
-    document.documentElement.lang=language;
-    document.documentElement.dir=ar?'rtl':'ltr';
-  },[language,ar]);
-
   useEffect(()=>()=>stopCamera(),[]);
 
   const startCamera=async()=>{
@@ -78,7 +74,7 @@ const ReportRoadIssuePage:React.FC=()=>{
       }
       setCameraOn(true);
     }catch{
-      setCameraError(ar?'الكاميرا غير متاحة أو فُعّل الإذن للكاميرا. البلاغ سيحتوي دليلًا أضعف بدون صورة مباشرة. لا تقترِب من خطر لالتقاط صورة.':'The camera is unavailable or permission was denied. The report will have weaker evidence without a live photo. Do not approach a hazard to take a picture.');
+      setCameraError(t('citizen.road.cameraUnavailable'));
     }
   };
   const stopCamera=()=>{
@@ -89,7 +85,7 @@ const ReportRoadIssuePage:React.FC=()=>{
   const capturePhoto=()=>{
     const video=videoRef.current;
     if(!video||video.readyState<2||!video.videoWidth||!video.videoHeight){
-      setCameraError(ar?'الكاميرا لم تصبح جاهزة بعد. انتظر ثانية ثم أعد الالتقاط.':'The camera is not ready yet. Wait a moment and capture again.');
+      setCameraError(t('citizen.road.cameraNotReady'));
       return;
     }
     const canvas=document.createElement('canvas');
@@ -123,15 +119,15 @@ const ReportRoadIssuePage:React.FC=()=>{
   const submit=async(e:React.FormEvent)=>{
     e.preventDefault();
     setSubmittedAttempt(true);
-    if(!location) return toast.error(ar?'حدد موقع البلاغ من الخريطة أو ابحث عن المكان.':'Choose the report location on the map or search for a place.');
+    if(!location) return toast.error(t('citizen.road.submitLocation'));
     const governorate=normalizeGovernorate(location.address.governorate);
-    if(!location.address.display||!governorate) return toast.error(ar?'أدخل عنوانًا مقروءًا واختر المحافظة.':'Enter a readable address and select the governorate.');
-    if(!roadName.trim()||description.trim().length<10) return toast.error(ar?'أدخل اسم الطريق ووصفًا واضحًا.':'Enter a road name and a clear description.');
+    if(!location.address.display||!governorate) return toast.error(t('citizen.road.addressRequired'));
+    if(!roadName.trim()||description.trim().length<10) return toast.error(t('citizen.road.nameDescriptionRequired'));
     setSubmitting(true);
     try{
       const citizenToken=localStorage.getItem('citizen_token');
       if(!citizenToken){
-        toast.error(ar?'يجب تسجيل الدخول أولًا لإرسال بلاغ طريق.':'Sign in before submitting a road incident.');
+        toast.error(t('citizen.road.loginRequired'));
         navigate('/citizen/login');
         return;
       }
@@ -152,26 +148,29 @@ const ReportRoadIssuePage:React.FC=()=>{
         direction,direction_affected:affectedSection,affected_section:affectedSection,affected_extent:affectedExtent,
         photo:photo||undefined,device_hash:hash
       },{headers:{Authorization:`Bearer ${citizenToken}`}});
-      toast.success(ar?'تم إرسال البلاغ بانتظار المراجعة.':'Report submitted and marked Pending.');
+      toast.success(t('citizen.road.submitted'));
       navigate('/citizen/route-watch');
-    }catch(error:any){
-      toast.error(error.response?.data?.message||(ar?'تعذر إرسال البلاغ.':'Failed to submit report.'));
+    }catch(error:unknown){
+      console.error('Road report submission failed:', error);
+      const code=axios.isAxiosError(error)
+        ? error.response?.data?.messageCode||error.response?.data?.code
+        : null;
+      toast.error(typeof code==='string'
+        ? t(`server.${code}`,{defaultValue:t('citizen.road.reportError')})
+        : t('citizen.road.reportError'));
     }finally{setSubmitting(false);}
   };
 
   return(
-    <div className="min-h-screen bg-slate-50 pb-24" dir={ar?'rtl':'ltr'}>
+    <div className="min-h-screen bg-slate-50 pb-24">
       <CitizenNavbar/>
       <div className="max-w-3xl mx-auto px-4 py-6">
-        <button onClick={()=>navigate('/citizen/route-watch')} className="flex items-center gap-2 text-indigo-700 mb-5"><ArrowLeft className="h-4 w-4"/>{ar?'العودة إلى نجدة للطرق':'Back to Najda Routes'}</button>
+        <button onClick={()=>navigate('/citizen/route-watch')} className="flex items-center gap-2 text-indigo-700 mb-5"><ArrowLeft className="h-4 w-4 rtl:rotate-180"/>{t('citizen.road.back')}</button>
         <div className="bg-white border rounded-3xl shadow-sm p-5 sm:p-7">
           <div className="flex items-center justify-between gap-3">
-            <h1 className="text-2xl font-bold flex gap-2 items-center"><AlertTriangle className="text-red-600"/>{ar?'بلاغ عن مشكلة طريق':'Report Road Issue'}</h1>
-            <button type="button" onClick={()=>setLanguage(ar?'en':'ar')} className="flex shrink-0 items-center gap-2 rounded-full border px-3 py-2 text-sm font-bold">
-              <Globe2 className="h-4 w-4"/>{ar?'English':'العربية'}
-            </button>
+            <h1 className="text-2xl font-bold flex gap-2 items-center"><AlertTriangle className="text-red-600"/>{t('citizen.routes.report')}</h1>
           </div>
-          <p className="text-sm text-slate-500 mt-2">{ar?'سيظهر البلاغ بانتظار المراجعة ولن يُعرض كخطر مؤكد تلقائيًا.':'This report will remain Pending and will not appear as a confirmed hazard automatically.'}</p>
+          <p className="text-sm text-slate-500 mt-2">{t('citizen.road.pendingNotice')}</p>
           <form onSubmit={submit} className="mt-6 space-y-6">
             <SharedLocationPicker
               language={language}
@@ -183,65 +182,65 @@ const ReportRoadIssuePage:React.FC=()=>{
             />
 
             <section>
-              <label className="block text-sm font-bold mb-2">{ar?'نوع المشكلة':'Issue type'} *</label>
+              <label className="block text-sm font-bold mb-2">{t('citizen.road.issueType')} *</label>
               <select value={condition} onChange={e=>setCondition(e.target.value)} className="w-full border rounded-xl px-3 py-3">
-                {IssueTypes.map(([value,arabic,english])=><option key={value} value={value}>{ar?arabic:english}</option>)}
+                {IssueTypes.map(([value,key])=><option key={value} value={value}>{t(key)}</option>)}
               </select>
             </section>
             <section className="grid sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-bold mb-2">{ar?'اسم الطريق':'Road name'} *</label>
+                <label className="block text-sm font-bold mb-2">{t('citizen.road.roadName')} *</label>
                 <input
                   value={roadName}
                   onChange={e=>{roadNameEditedRef.current=true;setRoadName(e.target.value);}}
                   className={`w-full border rounded-xl px-3 py-3 ${submittedAttempt&&!roadName.trim()?'border-red-500 bg-red-50':'border-slate-300'}`}
-                  placeholder={ar?'مثال: طريق القاهرة الإسكندرية الصحراوي':'Example: Cairo-Alexandria Desert Road'}
+                  placeholder={t('citizen.road.roadNamePlaceholder')}
                   aria-invalid={submittedAttempt&&!roadName.trim()}
                   required
                 />
-                {submittedAttempt&&!roadName.trim()&&<p className="mt-1 text-xs text-red-700">{ar?'اسم الطريق مطلوب.':'Road name is required.'}</p>}
+                {submittedAttempt&&!roadName.trim()&&<p className="mt-1 text-xs text-red-700">{t('citizen.road.nameRequired')}</p>}
               </div>
-              <div><label className="block text-sm font-bold mb-2">{ar?'درجة الخطورة':'Severity'}</label><select value={severity} onChange={e=>setSeverity(e.target.value)} className="w-full border rounded-xl px-3 py-3"><option value="low">{ar?'منخفضة':'Low'}</option><option value="medium">{ar?'متوسطة':'Medium'}</option><option value="high">{ar?'عالية':'High'}</option><option value="critical">{ar?'حرجة':'Critical'}</option></select></div>
+              <div><label className="block text-sm font-bold mb-2">{t('citizen.road.severity')}</label><select value={severity} onChange={e=>setSeverity(e.target.value)} className="w-full border rounded-xl px-3 py-3"><option value="low">{t('citizen.road.low')}</option><option value="medium">{t('citizen.road.medium')}</option><option value="high">{t('citizen.road.high')}</option><option value="critical">{t('citizen.road.critical')}</option></select></div>
             </section>
             <section className="grid sm:grid-cols-3 gap-4">
               <div>
-                <label className="block text-sm font-bold mb-2">{ar?'الاتجاه':'Direction'}</label>
-                <input value={direction} onChange={e=>setDirection(e.target.value)} className="w-full border border-slate-300 rounded-xl px-3 py-3" placeholder={ar?'مثال: اتجاه القاهرة':'Example: toward Cairo'} />
+                <label className="block text-sm font-bold mb-2">{t('citizen.road.direction')}</label>
+                <input value={direction} onChange={e=>setDirection(e.target.value)} className="w-full border border-slate-300 rounded-xl px-3 py-3" placeholder={t('citizen.road.directionPlaceholder')} />
               </div>
               <div>
-                <label className="block text-sm font-bold mb-2">{ar?'المقطع المتأثر':'Affected section'}</label>
-                <input value={affectedSection} onChange={e=>setAffectedSection(e.target.value)} className="w-full border border-slate-300 rounded-xl px-3 py-3" placeholder={ar?'مثال: الكيلو 40-42':'Example: km 40-42'} />
+                <label className="block text-sm font-bold mb-2">{t('citizen.road.affectedSection')}</label>
+                <input value={affectedSection} onChange={e=>setAffectedSection(e.target.value)} className="w-full border border-slate-300 rounded-xl px-3 py-3" placeholder={t('citizen.road.sectionPlaceholder')} />
               </div>
               <div>
-                <label className="block text-sm font-bold mb-2">{ar?'مدى التأثر':'Affected extent'}</label>
+                <label className="block text-sm font-bold mb-2">{t('citizen.road.affectedExtent')}</label>
                 <select value={affectedExtent} onChange={e=>setAffectedExtent(e.target.value as 'unknown'|'partial'|'complete')} className="w-full border border-slate-300 rounded-xl px-3 py-3">
-                  <option value="unknown">{ar?'غير محدد':'Unknown'}</option>
-                  <option value="partial">{ar?'جزئي':'Partial'}</option>
-                  <option value="complete">{ar?'كامل':'Complete'}</option>
+                  <option value="unknown">{t('citizen.road.unknown')}</option>
+                  <option value="partial">{t('citizen.road.partial')}</option>
+                  <option value="complete">{t('citizen.road.complete')}</option>
                 </select>
               </div>
             </section>
             <section>
-              <label className="block text-sm font-bold mb-2">{ar?'الوصف':'Description'} *</label>
+              <label className="block text-sm font-bold mb-2">{t('citizen.road.description')} *</label>
               <textarea
                 value={description}
                 onChange={e=>setDescription(e.target.value)}
                 minLength={10}
                 rows={4}
                 className={`w-full border rounded-xl px-3 py-3 ${submittedAttempt&&description.trim().length<10?'border-red-500 bg-red-50':'border-slate-300'}`}
-                placeholder={ar?'اكتب ما حدث، مثل عدد الحارات المتأثرة أو طبيعة العائق...':'Describe what happened, affected lanes, or the type of obstruction...'}
+                placeholder={t('citizen.road.descriptionPlaceholder')}
                 aria-invalid={submittedAttempt&&description.trim().length<10}
                 required
               />
-              {submittedAttempt&&description.trim().length<10&&<p className="mt-1 text-xs text-red-700">{ar?'اكتب وصفًا واضحًا لا يقل عن 10 أحرف.':'Write a clear description of at least 10 characters.'}</p>}
+              {submittedAttempt&&description.trim().length<10&&<p className="mt-1 text-xs text-red-700">{t('citizen.road.descriptionRequired')}</p>}
             </section>
 
             <section className="border rounded-2xl p-4">
-              <h2 className="font-bold flex items-center gap-2"><Camera className="h-5 w-5"/>{ar?'صورة بالكاميرا المباشرة':'Live camera photo'}</h2>
-              <p className="text-xs text-slate-500 mt-1">{ar?'الصورة اختيارية؛ لا نزعم أنها تثبت صحة الواقعة بشكل قطعي.':'Photo is optional; it does not guarantee report authenticity.'}</p>
-              {!cameraOn&&!photo&&<button type="button" onClick={startCamera} className="mt-3 border rounded-xl px-4 py-2 text-sm">{ar?'فتح الكاميرا':'Open camera'}</button>}
-              {cameraOn&&<div className="mt-3"><video ref={videoRef} autoPlay playsInline muted className="w-full rounded-xl bg-black"/><button type="button" onClick={capturePhoto} className="mt-3 bg-red-600 text-white rounded-xl px-4 py-2 text-sm">{ar?'التقاط الصورة':'Capture photo'}</button></div>}
-              {photo&&<div className="mt-3"><img src={photo} alt="Captured evidence" className="w-full max-h-80 object-contain rounded-xl border"/><button type="button" onClick={()=>setPhoto('')} className="mt-2 text-sm underline">{ar?'حذف وإعادة الالتقاط':'Remove and capture again'}</button></div>}
+              <h2 className="font-bold flex items-center gap-2"><Camera className="h-5 w-5"/>{t('citizen.road.cameraPhoto')}</h2>
+              <p className="text-xs text-slate-500 mt-1">{t('citizen.road.photoAuthenticity')}</p>
+              {!cameraOn&&!photo&&<button type="button" onClick={startCamera} className="mt-3 border rounded-xl px-4 py-2 text-sm">{t('citizen.road.openCamera')}</button>}
+              {cameraOn&&<div className="mt-3"><video ref={videoRef} autoPlay playsInline muted className="w-full rounded-xl bg-black"/><button type="button" onClick={capturePhoto} className="mt-3 bg-red-600 text-white rounded-xl px-4 py-2 text-sm">{t('citizen.road.capturePhoto')}</button></div>}
+              {photo&&<div className="mt-3"><img src={photo} alt={t('citizen.road.photoPreview')} className="w-full max-h-80 object-contain rounded-xl border"/><button type="button" onClick={()=>setPhoto('')} className="mt-2 text-sm underline">{t('citizen.road.removePhoto')}</button></div>}
               {cameraError&&<p className="mt-3 text-sm text-amber-800 bg-amber-50 border rounded-xl p-3">{cameraError}</p>}
             </section>
             <button
@@ -249,11 +248,11 @@ const ReportRoadIssuePage:React.FC=()=>{
               disabled={submitting||!location||!normalizeGovernorate(location.address.governorate)||!location.address.display||!roadName.trim()||description.trim().length<10}
               className="w-full rounded-xl bg-red-600 disabled:bg-slate-300 disabled:cursor-not-allowed text-white py-3 font-bold"
             >
-              {submitting?(ar?'جارٍ الإرسال...':'Submitting...'):(ar?'إرسال البلاغ كـ Pending':'Submit as Pending')}
+              {submitting?t('citizen.hazards.submitting'):t('citizen.road.submitAsPending')}
             </button>
             {(!roadName.trim()||description.trim().length<10)&&(
               <p className="text-center text-xs text-slate-500">
-                {ar?'أكمل اسم الطريق والوصف قبل الإرسال.':'Complete the road name and description before submitting.'}
+                {t('citizen.road.submitMissingFields')}
               </p>
             )}
           </form>

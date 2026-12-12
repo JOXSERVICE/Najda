@@ -10,6 +10,7 @@ import {
   getVapidPublicKey,
   markCitizenNotificationRead
 } from '../services/citizenWebPushService';
+import { useTranslation } from 'react-i18next';
 
 interface CitizenNotificationControlsProps {
   userId: string;
@@ -25,13 +26,14 @@ const isIosHomeScreenInstallRequired = (): boolean => {
 
 const CitizenNotificationControls: React.FC<CitizenNotificationControlsProps> = ({ userId }) => {
   const navigate = useNavigate();
+  const { t, i18n } = useTranslation();
   const panelRef = useRef<HTMLDivElement>(null);
   const [notifications, setNotifications] = useState<CitizenNotification[]>([]);
   const [publicKey, setPublicKey] = useState<string | null>(null);
   const [pushEnabled, setPushEnabled] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
   const [loading, setLoading] = useState(true);
-  const ar = localStorage.getItem('najda-language') !== 'en';
+  const ar = i18n.resolvedLanguage !== 'en';
 
   useEffect(() => {
     let active = true;
@@ -79,26 +81,25 @@ const CitizenNotificationControls: React.FC<CitizenNotificationControlsProps> = 
 
   const enableNotifications = async () => {
     if (isIosHomeScreenInstallRequired()) {
-      toast(ar
-        ? 'على iPhone: ضيف الموقع للشاشة الرئيسية أولًا، ثم افتحه من الأيقونة وفعّل الإشعارات.'
-        : 'On iPhone: Add this website to the Home Screen first, open it from its icon, then enable notifications.');
+      toast(t('citizen.notifications.iosInstall'));
       return;
     }
     if (!publicKey) {
-      toast.error(ar ? 'إشعارات الويب غير مُعدّة على الخادم بعد.' : 'Web Push is not configured on the server yet.');
+      toast.error(t('citizen.notifications.serverNotConfigured'));
       return;
     }
     const token = citizenAuthService.getToken();
     if (!token) {
-      toast.error(ar ? 'سجّل الدخول أولًا لتفعيل الإشعارات.' : 'Sign in before enabling notifications.');
+      toast.error(t('citizen.notifications.signInFirst'));
       return;
     }
     try {
       await enableCitizenPush(publicKey, token);
       setPushEnabled(true);
-      toast.success(ar ? 'تم تفعيل إشعارات حل البلاغات.' : 'Resolved-report notifications are enabled.');
+      toast.success(t('citizen.notifications.enabled'));
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : (ar ? 'تعذر تفعيل الإشعارات.' : 'Could not enable notifications.'));
+      console.error('Could not enable citizen notifications:', error);
+      toast.error(t('citizen.notifications.enableFailed'));
     }
   };
 
@@ -112,7 +113,8 @@ const CitizenNotificationControls: React.FC<CitizenNotificationControlsProps> = 
         ));
       }
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Failed to update notification.');
+      console.error('Could not mark notification as read:', error);
+      toast.error(t('common.error'));
     }
     if (notification.url.startsWith('/') && !notification.url.startsWith('//')) {
       setPanelOpen(false);
@@ -128,7 +130,7 @@ const CitizenNotificationControls: React.FC<CitizenNotificationControlsProps> = 
         <button
           type="button"
           onClick={() => setPanelOpen((open) => !open)}
-          aria-label={ar ? 'إشعارات البلاغات' : 'Report notifications'}
+          aria-label={t('citizen.notifications.button')}
           aria-expanded={panelOpen}
           className="relative rounded-xl p-2 text-slate-600 hover:bg-slate-100"
         >
@@ -140,14 +142,14 @@ const CitizenNotificationControls: React.FC<CitizenNotificationControlsProps> = 
           )}
         </button>
         {panelOpen && (
-          <div className="absolute right-0 z-[60] mt-2 max-h-[min(70vh,28rem)] w-[min(22rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-xl">
+          <div className="absolute right-0 rtl:right-auto rtl:left-0 z-[60] mt-2 max-h-[min(70vh,28rem)] w-[min(22rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-xl">
             <h2 className="px-3 py-2 text-sm font-bold text-slate-900">
-              {ar ? 'إشعاراتك' : 'Your notifications'}
+              {t('citizen.notifications.title')}
             </h2>
             {loading ? (
-              <p className="px-3 py-4 text-sm text-slate-500">{ar ? 'جارٍ التحميل...' : 'Loading...'}</p>
+              <p className="px-3 py-4 text-sm text-slate-500">{t('citizen.notifications.loading')}</p>
             ) : notifications.length === 0 ? (
-              <p className="px-3 py-4 text-sm text-slate-500">{ar ? 'لا توجد إشعارات.' : 'No notifications yet.'}</p>
+              <p className="px-3 py-4 text-sm text-slate-500">{t('citizen.notifications.empty')}</p>
             ) : notifications.map((notification) => (
               <button
                 type="button"
@@ -177,17 +179,17 @@ const CitizenNotificationControls: React.FC<CitizenNotificationControlsProps> = 
           className="rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-800 hover:bg-indigo-100 disabled:cursor-default disabled:border-emerald-200 disabled:bg-emerald-50 disabled:text-emerald-800"
         >
           {pushEnabled
-            ? (ar ? 'الإشعارات مفعّلة' : 'Notifications enabled')
-            : (ar ? 'فعّل الإشعارات' : 'Enable notifications')}
+            ? t('citizen.notifications.enabled')
+            : t('citizen.notifications.enable')}
         </button>
         {isIosHomeScreenInstallRequired() && !pushEnabled && (
           <span className="mt-1 max-w-48 text-[10px] leading-4 text-slate-500">
-            {ar ? 'على iPhone: ضيف الموقع للشاشة الرئيسية أولًا.' : 'On iPhone: Add this website to the Home Screen first.'}
+            {t('citizen.notifications.iosInstall')}
           </span>
         )}
         {!publicKey && !pushEnabled && (
           <span className="mt-1 max-w-48 text-[10px] leading-4 text-amber-700">
-            {ar ? 'إعداد الخادم مطلوب لتفعيل Web Push.' : 'Server setup is required for Web Push.'}
+            {t('citizen.notifications.serverNotConfigured')}
           </span>
         )}
       </div>

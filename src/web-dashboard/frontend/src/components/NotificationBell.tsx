@@ -3,11 +3,13 @@ import { Bell, BellRing } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { authService } from '../services/authService';
 import ResponderNotifications from './ResponderNotifications';
+import { useTranslation } from 'react-i18next';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
 
 const NotificationBell: React.FC = () => {
   const { user } = useAuth();
+  const { t } = useTranslation();
   const [unreadCount, setUnreadCount] = useState(0);
   const [showNotifications, setShowNotifications] = useState(false);
 
@@ -57,7 +59,8 @@ const NotificationBell: React.FC = () => {
       <button
         onClick={() => setShowNotifications(true)}
         className="relative p-2 text-gray-400 hover:text-gray-600 transition-colors"
-        title="Notifications"
+        title={t('citizen.notifications.button')}
+        aria-label={t('citizen.notifications.button')}
       >
         {unreadCount > 0 ? (
           <BellRing className="w-6 h-6" />

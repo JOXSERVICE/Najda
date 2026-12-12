@@ -2,8 +2,10 @@ import React, { useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { Shield, Users, User, Key, Lock } from 'lucide-react';
 import MainLayout from './MainLayout';
+import { useTranslation } from 'react-i18next';
 
 const Settings: React.FC = () => {
+  const { t } = useTranslation();
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState<'profile' | 'access' | 'security'>('profile');
 
@@ -37,21 +39,21 @@ const Settings: React.FC = () => {
   const tabs = [
     {
       id: 'profile' as const,
-      label: 'Profile',
+      label: t('admin.settings.profile'),
       icon: <User className="w-5 h-5" />,
-      description: 'View and manage your profile information'
+      description: t('admin.settings.profileDescription')
     },
     {
       id: 'access' as const,
-      label: 'Access Management',
+      label: t('admin.settings.access'),
       icon: <Key className="w-5 h-5" />,
-      description: 'Manage user permissions and access controls'
+      description: t('admin.settings.accessDescription')
     },
     {
       id: 'security' as const,
-      label: 'Security',
+      label: t('admin.settings.security'),
       icon: <Lock className="w-5 h-5" />,
-      description: 'Security settings and authentication preferences'
+      description: t('admin.settings.securityDescription')
     }
   ];
 
@@ -68,29 +70,29 @@ const Settings: React.FC = () => {
               <h3 className="text-xl font-medium text-gray-900 mb-2">{user?.name || 'User'}</h3>
               <div className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium border ${getRoleColor(user?.role || '')}`}>
                 {getRoleIcon(user?.role || '')}
-                {user?.role?.toUpperCase()}
+                {user?.role ? t(`admin.settings.role.${user.role}`, { defaultValue: t('admin.settings.unknownRole') }) : ''}
               </div>
             </div>
 
             {/* Profile Details */}
             <div className="lg:col-span-2">
-              <h4 className="text-lg font-medium text-gray-900 mb-4">Account Information</h4>
+              <h4 className="text-lg font-medium text-gray-900 mb-4">{t('admin.settings.accountInformation')}</h4>
               <div className="space-y-3">
                 <div className="flex items-center justify-between py-2 border-b border-gray-100">
-                  <span className="text-gray-600 font-normal">Individual ID</span>
-                  <span className="text-gray-900 font-medium">{user?.individualId || 'Not available'}</span>
+                  <span className="text-gray-600 font-normal">{t('admin.settings.individualId')}</span>
+                  <span className="text-gray-900 font-medium">{user?.individualId || t('admin.review.notAvailable')}</span>
                 </div>
                 <div className="flex items-center justify-between py-2 border-b border-gray-100">
-                  <span className="text-gray-600 font-normal">Full Name</span>
-                  <span className="text-gray-900 font-medium">{user?.name || 'Not provided'}</span>
+                  <span className="text-gray-600 font-normal">{t('admin.review.fullName')}</span>
+                  <span className="text-gray-900 font-medium">{user?.name || t('admin.review.notProvided')}</span>
                 </div>
                 <div className="flex items-center justify-between py-2 border-b border-gray-100">
-                  <span className="text-gray-600 font-normal">Email Address</span>
-                  <span className="text-gray-900 font-medium">{user?.email || 'Not provided'}</span>
+                  <span className="text-gray-600 font-normal">{t('admin.settings.emailAddress')}</span>
+                  <span className="text-gray-900 font-medium">{user?.email || t('admin.review.notProvided')}</span>
                 </div>
                 {user?.phone && (
                   <div className="flex items-center justify-between py-2 border-b border-gray-100">
-                    <span className="text-gray-600 font-normal">Phone Number</span>
+                    <span className="text-gray-600 font-normal">{t('admin.missingVerification.phone')}</span>
                     <span className="text-gray-900 font-medium">{user.phone}</span>
                   </div>
                 )}
@@ -102,11 +104,11 @@ const Settings: React.FC = () => {
         return (
           <div className="text-center py-12">
             <Key className="w-16 h-16 text-gray-400 mx-auto mb-4" />
-            <h3 className="text-lg font-medium text-gray-900 mb-2">Access Management</h3>
-            <p className="text-gray-600 mb-4 font-normal">Manage user permissions and access controls</p>
+            <h3 className="text-lg font-medium text-gray-900 mb-2">{t('admin.settings.access')}</h3>
+            <p className="text-gray-600 mb-4 font-normal">{t('admin.settings.accessDescription')}</p>
             <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4 max-w-md mx-auto">
               <p className="text-sm text-yellow-800 font-normal">
-                <strong>Coming Soon:</strong> This feature will allow you to manage user roles, permissions, and access controls for different parts of the system.
+                <strong>{t('admin.settings.comingSoon')} </strong>{t('admin.settings.accessComingSoon')}
               </p>
             </div>
           </div>
@@ -115,11 +117,11 @@ const Settings: React.FC = () => {
         return (
           <div className="text-center py-12">
             <Lock className="w-16 h-16 text-gray-400 mx-auto mb-4" />
-            <h3 className="text-lg font-medium text-gray-900 mb-2">Security Settings</h3>
-            <p className="text-gray-600 mb-4 font-normal">Configure security preferences and authentication</p>
+            <h3 className="text-lg font-medium text-gray-900 mb-2">{t('admin.settings.security')}</h3>
+            <p className="text-gray-600 mb-4 font-normal">{t('admin.settings.securityDescription')}</p>
             <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 max-w-md mx-auto">
               <p className="text-sm text-blue-800 font-normal">
-                <strong>Coming Soon:</strong> Security features including two-factor authentication, password policies, and session management will be available here.
+                <strong>{t('admin.settings.comingSoon')} </strong>{t('admin.settings.securityComingSoon')}
               </p>
             </div>
           </div>
@@ -136,7 +138,7 @@ const Settings: React.FC = () => {
           {/* Navigation Tabs */}
           <div className="bg-white rounded-lg shadow-md">
             <div className="border-b border-gray-200">
-              <nav className="flex space-x-8 px-6" aria-label="Tabs">
+              <nav className="flex space-x-8 px-6" aria-label={t('admin.settings.tabs')}>
                 {tabs.map((tab) => (
                   <button
                     key={tab.id}

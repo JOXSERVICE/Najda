@@ -4,6 +4,7 @@ import { authService } from '../services/authService';
 import MainLayout from './MainLayout';
 import LocationPreview from './LocationPreview';
 import '../styles/AdminReviewDashboard.css';
+import { useTranslation } from 'react-i18next';
 
 const API_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000';
 
@@ -44,6 +45,9 @@ interface ApprovalHistoryEntry {
 }
 
 const AdminReviewDashboard: React.FC = () => {
+  const { t, i18n } = useTranslation();
+  const locale = i18n.resolvedLanguage === 'en' ? 'en-US' : 'ar-EG';
+  const formatNumber = (value: number) => new Intl.NumberFormat(locale).format(value);
   const [reports, setReports] = useState<MissingPerson[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedReport, setSelectedReport] = useState<MissingPerson | null>(null);
@@ -117,14 +121,15 @@ const AdminReviewDashboard: React.FC = () => {
       );
 
       if (response.data.success) {
-        alert('Report approved successfully!');
+        alert(t('admin.review.approved'));
         fetchReports();
         setShowDetailModal(false);
         setSelectedReport(null);
       }
     } catch (error: any) {
       console.error('Error approving report:', error);
-      alert(error.response?.data?.message || 'Failed to approve report');
+      const code = axios.isAxiosError(error) ? error.response?.data?.messageCode || error.response?.data?.code : undefined;
+      alert(typeof code === 'string' ? t(`server.${code}`, { defaultValue: t('admin.review.approveError') }) : t('admin.review.approveError'));
     } finally {
       setActionLoading(false);
     }
@@ -132,7 +137,7 @@ const AdminReviewDashboard: React.FC = () => {
 
   const handleReject = async (reportId: string, reason: string) => {
     if (!reason.trim()) {
-      alert('Please provide a reason for rejection');
+      alert(t('admin.review.reasonRequired'));
       return;
     }
 
@@ -150,14 +155,15 @@ const AdminReviewDashboard: React.FC = () => {
       );
 
       if (response.data.success) {
-        alert('Report rejected successfully!');
+        alert(t('admin.review.rejected'));
         fetchReports();
         setShowDetailModal(false);
         setSelectedReport(null);
       }
     } catch (error: any) {
       console.error('Error rejecting report:', error);
-      alert(error.response?.data?.message || 'Failed to reject report');
+      const code = axios.isAxiosError(error) ? error.response?.data?.messageCode || error.response?.data?.code : undefined;
+      alert(typeof code === 'string' ? t(`server.${code}`, { defaultValue: t('admin.review.rejectError') }) : t('admin.review.rejectError'));
     } finally {
       setActionLoading(false);
     }
@@ -165,11 +171,11 @@ const AdminReviewDashboard: React.FC = () => {
 
   const handleBulkApprove = async () => {
     if (selectedReports.size === 0) {
-      alert('Please select reports to approve');
+      alert(t('admin.review.selectForApproval'));
       return;
     }
 
-    if (!confirm(`Are you sure you want to approve ${selectedReports.size} reports?`)) {
+    if (!confirm(t('admin.review.confirmBulkApprove', { count: formatNumber(selectedReports.size) }))) {
       return;
     }
 
@@ -178,16 +184,16 @@ const AdminReviewDashboard: React.FC = () => {
 
     for (const reportId of Array.from(selectedReports)) {
       try {
-        await handleApprove(reportId, 'Bulk approved by admin');
+        await handleApprove(reportId, t('admin.review.bulkApprovedNote'));
       } catch (error) {
         errors.push(reportId);
       }
     }
 
     if (errors.length > 0) {
-      alert(`Failed to approve ${errors.length} reports`);
+      alert(t('admin.review.bulkFailed', { count: formatNumber(errors.length) }));
     } else {
-      alert(`Successfully approved ${selectedReports.size} reports`);
+      alert(t('admin.review.bulkApproved', { count: formatNumber(selectedReports.size) }));
     }
 
     setSelectedReports(new Set());
@@ -197,16 +203,16 @@ const AdminReviewDashboard: React.FC = () => {
 
   const handleBulkReject = async () => {
     if (selectedReports.size === 0) {
-      alert('Please select reports to reject');
+      alert(t('admin.review.selectForRejection'));
       return;
     }
 
-    const reason = prompt('Enter rejection reason:');
+    const reason = prompt(t('admin.review.rejectionReasonPrompt'));
     if (!reason || !reason.trim()) {
       return;
     }
 
-    if (!confirm(`Are you sure you want to reject ${selectedReports.size} reports?`)) {
+    if (!confirm(t('admin.review.confirmBulkReject', { count: formatNumber(selectedReports.size) }))) {
       return;
     }
 
@@ -222,9 +228,9 @@ const AdminReviewDashboard: React.FC = () => {
     }
 
     if (errors.length > 0) {
-      alert(`Failed to reject ${errors.length} reports`);
+      alert(t('admin.review.bulkFailed', { count: formatNumber(errors.length) }));
     } else {
-      alert(`Successfully rejected ${selectedReports.size} reports`);
+      alert(t('admin.review.bulkRejected', { count: formatNumber(selectedReports.size) }));
     }
 
     setSelectedReports(new Set());
@@ -268,15 +274,15 @@ const AdminReviewDashboard: React.FC = () => {
     <MainLayout>
       <div className="admin-review-dashboard">
       <div className="dashboard-header">
-        <h1>Missing Person Reports Review</h1>
+        <h1>{t('admin.review.title')}</h1>
         <div className="header-stats">
           <div className="stat-card">
-            <span className="stat-number">{totalCount}</span>
-            <span className="stat-label">Total Reports</span>
+            <span className="stat-number">{formatNumber(totalCount)}</span>
+            <span className="stat-label">{t('admin.incidents.totalReports')}</span>
           </div>
           <div className="stat-card pending">
-            <span className="stat-number">{reports.filter(r => r.verification_status === 'pending').length}</span>
-            <span className="stat-label">Pending</span>
+            <span className="stat-number">{formatNumber(reports.filter(r => r.verification_status === 'pending').length)}</span>
+            <span className="stat-label">{t('admin.hazards.status.pending')}</span>
           </div>
         </div>
       </div>
@@ -284,31 +290,31 @@ const AdminReviewDashboard: React.FC = () => {
       <div className="dashboard-controls">
         <div className="filters">
           <div className="filter-group">
-            <label>Status:</label>
+            <label>{t('admin.incidents.statusLabel')}:</label>
             <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as any)}>
-              <option value="pending">Pending</option>
-              <option value="verified">Verified</option>
-              <option value="rejected">Rejected</option>
-              <option value="all">All</option>
+              <option value="pending">{t('admin.hazards.status.pending')}</option>
+              <option value="verified">{t('admin.hazards.status.verified')}</option>
+              <option value="rejected">{t('admin.hazards.status.rejected')}</option>
+              <option value="all">{t('admin.review.all')}</option>
             </select>
           </div>
 
           <div className="filter-group">
-            <label>Priority:</label>
+            <label>{t('admin.incidents.priorityLabel')}:</label>
             <select value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value)}>
-              <option value="all">All</option>
-              <option value="critical">Critical</option>
-              <option value="high">High</option>
-              <option value="medium">Medium</option>
-              <option value="low">Low</option>
+              <option value="all">{t('admin.review.all')}</option>
+              <option value="critical">{t('admin.missingVerification.priorityValue.critical')}</option>
+              <option value="high">{t('admin.missingVerification.priorityValue.high')}</option>
+              <option value="medium">{t('admin.missingVerification.priorityValue.medium')}</option>
+              <option value="low">{t('admin.missingVerification.priorityValue.low')}</option>
             </select>
           </div>
 
           <div className="filter-group search">
-            <label>Search:</label>
+            <label>{t('admin.review.search')}:</label>
             <input
               type="text"
-              placeholder="Name, case number, or location..."
+              placeholder={t('admin.review.searchPlaceholder')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />
@@ -317,20 +323,20 @@ const AdminReviewDashboard: React.FC = () => {
 
         {selectedReports.size > 0 && (
           <div className="bulk-actions">
-            <span className="selection-count">{selectedReports.size} selected</span>
+            <span className="selection-count">{t('admin.review.selected', { count: formatNumber(selectedReports.size) })}</span>
             <button 
               className="btn-bulk-approve" 
               onClick={handleBulkApprove}
               disabled={actionLoading}
             >
-              Approve Selected
+              {t('admin.review.approveSelected')}
             </button>
             <button 
               className="btn-bulk-reject" 
               onClick={handleBulkReject}
               disabled={actionLoading}
             >
-              Reject Selected
+              {t('admin.review.rejectSelected')}
             </button>
           </div>
         )}
@@ -339,7 +345,7 @@ const AdminReviewDashboard: React.FC = () => {
       {loading ? (
         <div className="loading-state">
           <div className="spinner"></div>
-          <p>Loading reports...</p>
+          <p>{t('admin.incidents.loading')}</p>
         </div>
       ) : (
         <>
@@ -354,15 +360,15 @@ const AdminReviewDashboard: React.FC = () => {
                       onChange={toggleSelectAll}
                     />
                   </th>
-                  <th>Case #</th>
-                  <th>Photo</th>
-                  <th>Name</th>
-                  <th>Age/Gender</th>
-                  <th>Last Seen</th>
-                  <th>Status</th>
-                  <th>Priority</th>
-                  <th>Submitted</th>
-                  <th>Actions</th>
+                  <th>{t('admin.missingVerification.case')} #</th>
+                  <th>{t('admin.review.photo')}</th>
+                  <th>{t('admin.missingVerification.name')}</th>
+                  <th>{t('admin.review.ageGender')}</th>
+                  <th>{t('admin.missingVerification.lastSeen')}</th>
+                  <th>{t('admin.incidents.statusLabel')}</th>
+                  <th>{t('admin.incidents.priorityLabel')}</th>
+                  <th>{t('admin.incidents.submitted')}</th>
+                  <th>{t('admin.review.actions')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -380,29 +386,29 @@ const AdminReviewDashboard: React.FC = () => {
                       {report.photo_url ? (
                         <img src={report.photo_url} alt={report.full_name} className="report-thumbnail" />
                       ) : (
-                        <div className="no-photo">No Photo</div>
+                        <div className="no-photo">{t('admin.review.noPhoto')}</div>
                       )}
                     </td>
                     <td className="name-cell">{report.full_name}</td>
-                    <td>{report.age} / {report.gender}</td>
+                    <td>{formatNumber(report.age)} / {t(`admin.missingVerification.gender.${report.gender}`, { defaultValue: report.gender })}</td>
                     <td className="location-cell">
                       <LocationPreview location={report.last_seen_location} className="w-56" />
-                      <small>{new Date(report.last_seen_date).toLocaleDateString()}</small>
+                      <small>{new Date(report.last_seen_date).toLocaleDateString(locale)}</small>
                     </td>
                     <td>
                       <span className={`status-badge status-${report.verification_status}`}>
-                        {report.verification_status}
+                        {t(`admin.hazards.status.${report.verification_status}`)}
                       </span>
                     </td>
                     <td>
                       <span className={`priority-badge priority-${report.priority}`}>
-                        {report.priority}
+                        {t(`admin.missingVerification.priorityValue.${report.priority}`)}
                       </span>
                     </td>
                     <td className="date-cell">
-                      {new Date(report.created_at).toLocaleDateString()}
+                      {new Date(report.created_at).toLocaleDateString(locale)}
                       <br />
-                      <small>{new Date(report.created_at).toLocaleTimeString()}</small>
+                      <small>{new Date(report.created_at).toLocaleTimeString(locale)}</small>
                     </td>
                     <td className="actions-cell">
                       <button
@@ -412,7 +418,7 @@ const AdminReviewDashboard: React.FC = () => {
                           setShowDetailModal(true);
                         }}
                       >
-                        View Details
+                        {t('admin.review.viewDetails')}
                       </button>
                     </td>
                   </tr>
@@ -427,16 +433,16 @@ const AdminReviewDashboard: React.FC = () => {
                 onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
                 disabled={currentPage === 1}
               >
-                Previous
+                {t('admin.review.previous')}
               </button>
               <span className="page-info">
-                Page {currentPage} of {totalPages}
+                {t('admin.review.pageOf', { current: formatNumber(currentPage), total: formatNumber(totalPages) })}
               </span>
               <button
                 onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
                 disabled={currentPage === totalPages}
               >
-                Next
+                {t('admin.review.next')}
               </button>
             </div>
           )}
@@ -475,6 +481,9 @@ const MissingPersonDetailModal: React.FC<DetailModalProps> = ({
   onReject,
   actionLoading
 }) => {
+  const { t, i18n } = useTranslation();
+  const locale = i18n.resolvedLanguage === 'en' ? 'en-US' : 'ar-EG';
+  const formatNumber = (value: number) => new Intl.NumberFormat(locale).format(value);
   const [notes, setNotes] = useState('');
   const [rejectionReason, setRejectionReason] = useState('');
   const [showRejectForm, setShowRejectForm] = useState(false);
@@ -484,76 +493,76 @@ const MissingPersonDetailModal: React.FC<DetailModalProps> = ({
       <div className="modal-content detail-modal" onClick={(e) => e.stopPropagation()}>
         <button className="modal-close" onClick={onClose}>&times;</button>
         
-        <h2>Missing Person Report Details</h2>
+        <h2>{t('admin.review.details')}</h2>
         
         <div className="detail-grid">
           <div className="detail-main">
             <div className="detail-section">
-              <h3>Personal Information</h3>
+              <h3>{t('admin.missingVerification.personInformation')}</h3>
               <div className="info-row">
-                <label>Case Number:</label>
+                <label>{t('admin.review.caseNumber')}:</label>
                 <span className="case-number-large">{report.case_number}</span>
               </div>
               <div className="info-row">
-                <label>Full Name:</label>
+                <label>{t('admin.review.fullName')}:</label>
                 <span>{report.full_name}</span>
               </div>
               <div className="info-row">
-                <label>Age / Gender:</label>
-                <span>{report.age} years / {report.gender}</span>
+                <label>{t('admin.review.ageGender')}:</label>
+                <span>{formatNumber(report.age)} {t('admin.review.years')} / {t(`admin.missingVerification.gender.${report.gender}`, { defaultValue: report.gender })}</span>
               </div>
               <div className="info-row">
-                <label>Description:</label>
+                <label>{t('admin.missingVerification.description')}:</label>
                 <p className="description-text">{report.description}</p>
               </div>
             </div>
 
             <div className="detail-section">
-              <h3>Last Seen Information</h3>
+              <h3>{t('admin.review.lastSeenInformation')}</h3>
               <div className="info-row">
-                <label>Location:</label>
+                <label>{t('admin.missingVerification.location')}:</label>
                 <span>{report.last_seen_location.address}</span>
               </div>
               <div className="info-row">
-                <label>Date:</label>
-                <span>{new Date(report.last_seen_date).toLocaleString()}</span>
+                <label>{t('admin.missingVerification.date')}:</label>
+                <span>{new Date(report.last_seen_date).toLocaleString(locale)}</span>
               </div>
               <LocationPreview location={report.last_seen_location} className="max-w-sm" />
             </div>
 
             <div className="detail-section">
-              <h3>Report Status</h3>
+              <h3>{t('admin.review.reportStatus')}</h3>
               <div className="info-row">
-                <label>Verification Status:</label>
+                <label>{t('admin.missingVerification.pendingVerification')}:</label>
                 <span className={`status-badge status-${report.verification_status}`}>
-                  {report.verification_status}
+                  {t(`admin.hazards.status.${report.verification_status}`)}
                 </span>
               </div>
               <div className="info-row">
-                <label>Priority:</label>
+                <label>{t('admin.missingVerification.priority')}:</label>
                 <span className={`priority-badge priority-${report.priority}`}>
-                  {report.priority}
+                  {t(`admin.missingVerification.priorityValue.${report.priority}`)}
                 </span>
               </div>
               <div className="info-row">
-                <label>Public Visibility:</label>
-                <span>{report.public_visibility ? 'Yes' : 'No'}</span>
+                <label>{t('admin.review.publicVisibility')}:</label>
+                <span>{report.public_visibility ? t('citizen.home.yes') : t('citizen.home.no')}</span>
               </div>
               <div className="info-row">
-                <label>Submitted From IP:</label>
-                <span>{report.submitted_from_ip || 'N/A'}</span>
+                <label>{t('admin.review.submittedFromIp')}:</label>
+                <span>{report.submitted_from_ip || t('admin.review.notAvailable')}</span>
               </div>
             </div>
 
             <div className="detail-section">
-              <h3>Reporter Information</h3>
+              <h3>{t('admin.missingVerification.reporterInformation')}</h3>
               <div className="info-row">
-                <label>Name:</label>
-                <span>{report.reporter_name || 'Anonymous'}</span>
+                <label>{t('admin.missingVerification.name')}:</label>
+                <span>{report.reporter_name || t('admin.review.anonymous')}</span>
               </div>
               <div className="info-row">
-                <label>Phone:</label>
-                <span>{report.reporter_phone || 'Not provided'}</span>
+                <label>{t('admin.missingVerification.phone')}:</label>
+                <span>{report.reporter_phone || t('admin.review.notProvided')}</span>
               </div>
             </div>
           </div>
@@ -561,32 +570,32 @@ const MissingPersonDetailModal: React.FC<DetailModalProps> = ({
           <div className="detail-sidebar">
             {report.photo_url && (
               <div className="detail-section">
-                <h3>Photo</h3>
+                <h3>{t('admin.review.photo')}</h3>
                 <img src={report.photo_url} alt={report.full_name} className="detail-photo" />
               </div>
             )}
 
             <div className="detail-section">
-              <h3>Approval History</h3>
+              <h3>{t('admin.review.approvalHistory')}</h3>
               <div className="approval-timeline">
                 {report.approval_history && report.approval_history.length > 0 ? (
                   report.approval_history.map((entry, index) => (
                     <div key={index} className={`timeline-entry action-${entry.action}`}>
                       <div className="timeline-marker"></div>
                       <div className="timeline-content">
-                        <div className="timeline-action">{entry.action}</div>
+                        <div className="timeline-action">{t(`admin.review.action.${entry.action.toLowerCase()}`, { defaultValue: t('admin.review.unknownAction') })}</div>
                         <div className="timeline-user">
-                          By: {entry.performed_by.username} ({entry.performed_by.role})
+                          {t('admin.review.performedBy', { username: entry.performed_by.username, role: t(`admin.review.role.${entry.performed_by.role}`, { defaultValue: t('admin.review.unknownRole') }) })}
                         </div>
                         <div className="timeline-reason">{entry.reason}</div>
                         <div className="timeline-date">
-                          {new Date(entry.timestamp).toLocaleString()}
+                          {new Date(entry.timestamp).toLocaleString(locale)}
                         </div>
                       </div>
                     </div>
                   ))
                 ) : (
-                  <p className="no-history">No approval history yet</p>
+                  <p className="no-history">{t('admin.review.noHistory')}</p>
                 )}
               </div>
             </div>
@@ -598,11 +607,11 @@ const MissingPersonDetailModal: React.FC<DetailModalProps> = ({
             {!showRejectForm ? (
               <>
                 <div className="approve-section">
-                  <label>Approval Notes (optional):</label>
+                  <label>{t('admin.review.approvalNotes')}:</label>
                   <textarea
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
-                    placeholder="Add any notes about this approval..."
+                    placeholder={t('admin.review.approvalNotesPlaceholder')}
                     rows={3}
                   />
                 </div>
@@ -612,24 +621,24 @@ const MissingPersonDetailModal: React.FC<DetailModalProps> = ({
                     onClick={() => onApprove(report._id, notes)}
                     disabled={actionLoading}
                   >
-                    {actionLoading ? 'Processing...' : '✓ Approve Report'}
+                    {actionLoading ? t('admin.review.processing') : `✓ ${t('admin.review.approveReport')}`}
                   </button>
                   <button
                     className="btn-reject-large"
                     onClick={() => setShowRejectForm(true)}
                     disabled={actionLoading}
                   >
-                    ✗ Reject Report
+                    ✗ {t('admin.review.rejectReport')}
                   </button>
                 </div>
               </>
             ) : (
               <div className="reject-section">
-                <label>Rejection Reason (required):</label>
+                <label>{t('admin.review.rejectionReasonRequired')}:</label>
                 <textarea
                   value={rejectionReason}
                   onChange={(e) => setRejectionReason(e.target.value)}
-                  placeholder="Explain why this report is being rejected..."
+                  placeholder={t('admin.review.rejectionReasonPlaceholder')}
                   rows={4}
                   required
                 />
@@ -639,7 +648,7 @@ const MissingPersonDetailModal: React.FC<DetailModalProps> = ({
                     onClick={() => onReject(report._id, rejectionReason)}
                     disabled={actionLoading || !rejectionReason.trim()}
                   >
-                    {actionLoading ? 'Processing...' : 'Confirm Rejection'}
+                    {actionLoading ? t('admin.review.processing') : t('admin.missingVerification.confirmRejection')}
                   </button>
                   <button
                     className="btn-cancel"
@@ -649,7 +658,7 @@ const MissingPersonDetailModal: React.FC<DetailModalProps> = ({
                     }}
                     disabled={actionLoading}
                   >
-                    Cancel
+                    {t('common.cancel')}
                   </button>
                 </div>
               </div>

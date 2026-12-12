@@ -5,6 +5,7 @@ import L from 'leaflet';
 import { ArrowRight, Camera, MapPin, X } from 'lucide-react';
 import axios from 'axios';
 import toast from 'react-hot-toast';
+import { useTranslation } from 'react-i18next';
 import 'leaflet/dist/leaflet.css';
 import CitizenNavbar from './CitizenNavbar';
 
@@ -17,7 +18,7 @@ interface MapPoint {
 
 interface HazardOption {
   type: HazardType;
-  title: string;
+  titleKey: string;
   icon: string;
 }
 
@@ -28,23 +29,23 @@ interface EmergencyCall {
 }
 
 const HAZARD_OPTIONS: HazardOption[] = [
-  { type: 'flood', title: 'سيول وأمطار', icon: '🌧️' },
-  { type: 'building-collapse', title: 'انهيار عقار', icon: '🏚️' },
-  { type: 'fire', title: 'حريق', icon: '🔥' },
-  { type: 'gas-leak', title: 'تسرب غاز', icon: '💨' },
-  { type: 'electric', title: 'عمود أو سلك كهربا', icon: '⚡' },
-  { type: 'road-accident', title: 'حادث طريق', icon: '🚗' },
+  { type: 'flood', titleKey: 'citizen.hazards.flood', icon: '🌧️' },
+  { type: 'building-collapse', titleKey: 'citizen.hazards.collapse', icon: '🏚️' },
+  { type: 'fire', titleKey: 'citizen.hazards.fire', icon: '🔥' },
+  { type: 'gas-leak', titleKey: 'citizen.hazards.gas', icon: '💨' },
+  { type: 'electric', titleKey: 'citizen.hazards.electric', icon: '⚡' },
+  { type: 'road-accident', titleKey: 'citizen.hazards.roadAccident', icon: '🚗' },
 ];
 
 const EMERGENCY_CALLS: Partial<Record<HazardType, EmergencyCall>> = {
-  'building-collapse': { number: '180', service: 'الحماية المدنية' },
-  fire: { number: '180', service: 'الحماية المدنية' },
+  'building-collapse': { number: '180', service: 'citizen.hazards.civilProtection' },
+  fire: { number: '180', service: 'citizen.hazards.civilProtection' },
   'gas-leak': {
     number: '129',
-    service: 'طوارئ الغاز',
-    safetyNote: 'اخرج الأول، وما تستخدمش الموبايل جنب التسريب.',
+    service: 'citizen.hazards.gasEmergency',
+    safetyNote: 'citizen.hazards.gasSafety',
   },
-  'road-accident': { number: '123', service: 'الإسعاف' },
+  'road-accident': { number: '123', service: 'citizen.hazards.ambulance' },
 };
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000';
@@ -107,6 +108,7 @@ const LocationPin: React.FC<LocationPinProps> = ({ location, onSelect }) => {
 };
 
 const CitizenHazardsPage: React.FC = () => {
+  const { t } = useTranslation();
   const [searchParams] = useSearchParams();
   const initialType = searchParams.get('type');
   const [type, setType] = useState<HazardType>(isHazardType(initialType) ? initialType : 'flood');
@@ -179,14 +181,14 @@ const CitizenHazardsPage: React.FC = () => {
 
   const selectLocation = useCallback((point: MapPoint) => {
     if (!isEgyptLocation(point)) {
-      toast.error('اختار موقعًا داخل مصر');
+      toast.error(t('citizen.hazards.outsideEgypt'));
       return;
     }
     locationRequestRef.current += 1;
     setLocation(point);
     setAddress('');
     addressEditedRef.current = false;
-  }, []);
+  }, [t]);
 
   const useCurrentLocation = useCallback(() => {
     const requestId = ++locationRequestRef.current;
@@ -199,7 +201,7 @@ const CitizenHazardsPage: React.FC = () => {
     addressEditedRef.current = false;
     if (!navigator.geolocation) {
       setLocating(false);
-      toast.error('تحديد الموقع غير متاح على هذا الجهاز');
+      toast.error(t('citizen.hazards.locationUnavailable'));
       return;
     }
     navigator.geolocation.getCurrentPosition(
@@ -213,14 +215,14 @@ const CitizenHazardsPage: React.FC = () => {
         setLocating(false);
         console.warn('Location permission unavailable:', error.message);
         toast.error(error.code === error.PERMISSION_DENIED
-          ? 'تم رفض إذن الموقع. فعّل الإذن أو حرّك العلامة على الخريطة.'
+          ? t('citizen.hazards.locationDenied')
           : error.code === error.TIMEOUT
-            ? 'انتهت مهلة تحديد الموقع. حاول مجددًا أو حرّك العلامة على الخريطة.'
-            : 'تعذر تحديد موقعك. تحقق من GPS أو حرّك العلامة على الخريطة.');
+            ? t('citizen.hazards.locationTimeout')
+            : t('citizen.hazards.locationError'));
       },
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
     );
-  }, [selectLocation]);
+  }, [selectLocation, t]);
 
   useEffect(() => {
     if (initialLocationRequestedRef.current) return;
@@ -236,7 +238,7 @@ const CitizenHazardsPage: React.FC = () => {
 
   const openCamera = async () => {
     if (!navigator.mediaDevices?.getUserMedia) {
-      toast.error('الكاميرا المباشرة غير متاحة في هذا المتصفح');
+      toast.error(t('citizen.hazards.cameraUnavailable'));
       return;
     }
     try {
@@ -247,14 +249,14 @@ const CitizenHazardsPage: React.FC = () => {
       setCameraOpen(true);
     } catch (error) {
       console.error('Camera access error:', error);
-      toast.error('تعذر فتح الكاميرا. يمكنك إرسال البلاغ من غير صورة.');
+      toast.error(t('citizen.hazards.cameraError'));
     }
   };
 
   const capturePhoto = () => {
     const video = videoRef.current;
     if (!video || video.videoWidth === 0 || video.videoHeight === 0) {
-      toast.error('الكاميرا لم تصبح جاهزة بعد');
+      toast.error(t('citizen.hazards.cameraNotReady'));
       return;
     }
     const scale = Math.min(1, 1280 / video.videoWidth, 1280 / video.videoHeight);
@@ -263,13 +265,13 @@ const CitizenHazardsPage: React.FC = () => {
     canvas.height = Math.round(video.videoHeight * scale);
     const context = canvas.getContext('2d');
     if (!context) {
-      toast.error('تعذر تجهيز الصورة');
+      toast.error(t('citizen.hazards.photoError'));
       return;
     }
     context.drawImage(video, 0, 0, canvas.width, canvas.height);
     const capturedPhoto = canvas.toDataURL('image/jpeg', 0.72);
     if (capturedPhoto.length > MAX_PHOTO_LENGTH) {
-      toast.error('الصورة كبيرة. حاول التقاطها مرة أخرى.');
+      toast.error(t('citizen.hazards.photoTooLarge'));
       return;
     }
     setPhoto(capturedPhoto);
@@ -279,15 +281,15 @@ const CitizenHazardsPage: React.FC = () => {
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!location || !isEgyptLocation(location)) {
-      toast.error('حدد مكان البلاغ داخل مصر على الخريطة');
+      toast.error(t('citizen.hazards.locationRequired'));
       return;
     }
     if (!address.trim() || !landmark.trim()) {
-      toast.error('اكتب العنوان وأقرب علامة مميزة للمكان');
+      toast.error(t('citizen.hazards.addressRequired'));
       return;
     }
     if (type === 'flood' && waterEnteredHome === null) {
-      toast.error('جاوب على سؤال دخول المياه إلى البيت');
+      toast.error(t('citizen.hazards.waterRequired'));
       return;
     }
 
@@ -302,19 +304,23 @@ const CitizenHazardsPage: React.FC = () => {
         note: note.trim(),
         photo,
       });
-      if (!response.data.success) throw new Error(response.data.message || 'تعذر إرسال البلاغ');
-      toast.success('تم إرسال البلاغ للمراجعة');
+      if (!response.data.success) {
+        const code = response.data.messageCode || response.data.code;
+        throw new Error(typeof code === 'string' ? code : 'unknown');
+      }
+      toast.success(t('citizen.hazards.submitSuccess'));
       setNote('');
       setLandmark('');
       setWaterEnteredHome(null);
       setPhoto(null);
     } catch (error) {
       console.error('Hazard report submission error:', error);
-      toast.error(
-        axios.isAxiosError(error)
-          ? error.response?.data?.message || 'تعذر إرسال البلاغ'
-          : error instanceof Error ? error.message : 'تعذر إرسال البلاغ'
-      );
+      const code = axios.isAxiosError(error)
+        ? error.response?.data?.messageCode || error.response?.data?.code
+        : error instanceof Error ? error.message : null;
+      toast.error(typeof code === 'string' && code !== 'unknown'
+        ? t(`server.${code}`, { defaultValue: t('citizen.hazards.submitError') })
+        : t('citizen.hazards.submitError'));
     } finally {
       setLoading(false);
     }
@@ -324,22 +330,22 @@ const CitizenHazardsPage: React.FC = () => {
   const emergencyCall = EMERGENCY_CALLS[type];
 
   return (
-    <div dir="rtl" className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-slate-50">
       <CitizenNavbar />
       <main className="max-w-3xl mx-auto px-4 py-6 sm:py-8 space-y-5">
         {emergencyCall && (
           <section className="rounded-2xl border border-red-200 bg-red-50 p-4 sm:p-5">
             {emergencyCall.safetyNote && (
-              <p className="mb-3 text-base font-extrabold text-red-900">{emergencyCall.safetyNote}</p>
+              <p className="mb-3 text-base font-extrabold text-red-900">{t(emergencyCall.safetyNote)}</p>
             )}
             <a
               href={`tel:${emergencyCall.number}`}
               className="flex items-center justify-between rounded-xl bg-red-600 px-4 py-3.5 font-bold text-white shadow-sm transition hover:bg-red-700"
             >
-              <span>اتصل بـ {emergencyCall.service}</span>
+              <span>{t('citizen.hazards.emergencyCall', { service: t(emergencyCall.service) })}</span>
               <span dir="ltr">{emergencyCall.number}</span>
             </a>
-            <p className="mt-2 text-xs text-red-800">نجدة لا ترسل خدمات الطوارئ الرسمية.</p>
+            <p className="mt-2 text-xs text-red-800">{t('citizen.hazards.noOfficialDispatch')}</p>
           </section>
         )}
 
@@ -347,13 +353,13 @@ const CitizenHazardsPage: React.FC = () => {
           <div className="mb-5 flex items-center gap-3">
             <span className="text-3xl" aria-hidden="true">{selectedHazard.icon}</span>
             <div>
-              <h1 className="text-xl font-extrabold text-slate-900 sm:text-2xl">الإبلاغ عن {selectedHazard.title}</h1>
-              <p className="mt-1 text-sm text-slate-500">البلاغ يراجعه الفريق قبل ظهوره على الخريطة.</p>
+              <h1 className="text-xl font-extrabold text-slate-900 sm:text-2xl">{t('citizen.hazards.reportTitle', { type: t(selectedHazard.titleKey) })}</h1>
+              <p className="mt-1 text-sm text-slate-500">{t('citizen.hazards.pendingNotice')}</p>
             </div>
           </div>
 
           <label className="mb-5 block text-sm font-semibold text-slate-700">
-            نوع البلاغ
+            {t('citizen.hazards.type')}
             <select
               value={type}
               onChange={(event) => {
@@ -365,20 +371,20 @@ const CitizenHazardsPage: React.FC = () => {
               className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-3"
             >
               {HAZARD_OPTIONS.map((option) => (
-                <option key={option.type} value={option.type}>{option.title}</option>
+                <option key={option.type} value={option.type}>{t(option.titleKey)}</option>
               ))}
             </select>
           </label>
 
           {type === 'electric' && (
             <p className="mb-5 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm font-bold text-amber-900">
-              ما تلمسش العمود أو السلك، وابعد عنهم وعن أي مياه حواليهم.
+              {t('citizen.hazards.electricSafety')}
             </p>
           )}
 
           {type === 'flood' && (
             <fieldset className="mb-5">
-              <legend className="mb-2 text-sm font-semibold text-slate-800">المية دخلت البيت؟</legend>
+              <legend className="mb-2 text-sm font-semibold text-slate-800">{t('citizen.hazards.waterEntered')}</legend>
               <div className="grid grid-cols-2 gap-2">
                 {[true, false].map((answer) => (
                   <button
@@ -392,7 +398,7 @@ const CitizenHazardsPage: React.FC = () => {
                         : 'border-slate-200 bg-white text-slate-700'
                     }`}
                   >
-                    {answer ? 'أيوه، دخلت' : 'لأ'}
+                    {answer ? t('citizen.hazards.yesEntered') : t('citizen.hazards.no')}
                   </button>
                 ))}
               </div>
@@ -403,8 +409,8 @@ const CitizenHazardsPage: React.FC = () => {
             <section aria-labelledby="location-heading">
               <div className="mb-2 flex items-center justify-between gap-2">
                 <div>
-                  <h2 id="location-heading" className="font-bold text-slate-900">مكان البلاغ</h2>
-                  <p className="text-xs text-slate-500">حرّك العلامة أو اضغط على الخريطة لتحديد المكان.</p>
+                  <h2 id="location-heading" className="font-bold text-slate-900">{t('citizen.hazards.location')}</h2>
+                  <p className="text-xs text-slate-500">{t('citizen.hazards.locationHelp')}</p>
                 </div>
                 <button
                   type="button"
@@ -412,7 +418,7 @@ const CitizenHazardsPage: React.FC = () => {
                   disabled={locating}
                   className="shrink-0 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-700 disabled:opacity-50"
                 >
-                  {locating ? 'جارٍ تحديد الموقع...' : 'إعادة تحديد موقعي'}
+                  {locating ? t('citizen.hazards.locating') : t('citizen.hazards.locateAgain')}
                 </button>
               </div>
               <div className="h-64 overflow-hidden rounded-2xl border border-slate-200">
@@ -431,12 +437,12 @@ const CitizenHazardsPage: React.FC = () => {
               </div>
               <p className="mt-2 flex items-center gap-1 text-xs text-slate-500">
                 <MapPin className="h-3.5 w-3.5" />
-                {location ? 'تم تحديد الموقع داخل مصر' : 'حدد الموقع على الخريطة أو استخدم موقعك الحالي'}
+                {location ? t('citizen.hazards.locationSet') : t('citizen.hazards.chooseLocation')}
               </p>
             </section>
 
             <label className="block text-sm font-semibold text-slate-700">
-              العنوان بالعربي
+              {t('citizen.hazards.address')}
               <input
                 required
                 maxLength={250}
@@ -445,26 +451,26 @@ const CitizenHazardsPage: React.FC = () => {
                   setAddress(event.target.value);
                   addressEditedRef.current = true;
                 }}
-                placeholder={geocoding ? 'جارٍ البحث عن العنوان...' : 'مثال: شارع التحرير، الدقي، الجيزة'}
+                placeholder={geocoding ? t('citizen.hazards.searchingAddress') : t('citizen.hazards.addressPlaceholder')}
                 className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-3"
               />
             </label>
 
             <label className="block text-sm font-semibold text-slate-700">
-              أقرب علامة مميزة
+              {t('citizen.hazards.landmark')}
               <input
                 required
                 maxLength={150}
                 value={landmark}
                 onChange={(event) => setLandmark(event.target.value)}
-                placeholder="مثال: بجوار محطة المترو أو أمام المدرسة"
+                placeholder={t('citizen.hazards.landmarkPlaceholder')}
                 className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-3"
               />
             </label>
 
-            <section aria-label="Optional live photo">
+            <section aria-label={t('citizen.hazards.livePhoto')}>
               <div className="mb-2 flex items-center justify-between gap-2">
-                <p className="text-sm font-semibold text-slate-700">صورة مباشرة (اختياري)</p>
+                <p className="text-sm font-semibold text-slate-700">{t('citizen.hazards.livePhoto')}</p>
                 <button
                   type="button"
                   onClick={() => {
@@ -473,14 +479,14 @@ const CitizenHazardsPage: React.FC = () => {
                   }}
                   className="text-xs font-semibold text-slate-600 underline"
                 >
-                  من غير صورة
+                  {t('citizen.hazards.withoutPhoto')}
                 </button>
               </div>
               {photo ? (
                 <div className="flex items-center gap-3 rounded-xl border border-slate-200 p-3">
-                  <img src={photo} alt="معاينة الصورة الملتقطة" className="h-16 w-16 rounded-lg object-cover" />
-                  <span className="flex-1 text-sm text-slate-700">تم التقاط الصورة</span>
-                  <button type="button" onClick={() => setPhoto(null)} aria-label="إزالة الصورة" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100">
+                  <img src={photo} alt={t('citizen.hazards.photoPreview')} className="h-16 w-16 rounded-lg object-cover" />
+                  <span className="flex-1 text-sm text-slate-700">{t('citizen.hazards.photoCaptured')}</span>
+                  <button type="button" onClick={() => setPhoto(null)} aria-label={t('citizen.hazards.removePhoto')} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100">
                     <X className="h-4 w-4" />
                   </button>
                 </div>
@@ -488,8 +494,8 @@ const CitizenHazardsPage: React.FC = () => {
                 <div className="space-y-2">
                   <video ref={videoRef} autoPlay playsInline className="max-h-72 w-full rounded-xl bg-slate-900 object-contain" />
                   <div className="grid grid-cols-2 gap-2">
-                    <button type="button" onClick={capturePhoto} className="rounded-xl bg-indigo-600 px-4 py-3 font-bold text-white">التقط الصورة</button>
-                    <button type="button" onClick={stopCamera} className="rounded-xl border border-slate-300 px-4 py-3 font-semibold text-slate-700">إغلاق الكاميرا</button>
+                    <button type="button" onClick={capturePhoto} className="rounded-xl bg-indigo-600 px-4 py-3 font-bold text-white">{t('citizen.hazards.capturePhoto')}</button>
+                    <button type="button" onClick={stopCamera} className="rounded-xl border border-slate-300 px-4 py-3 font-semibold text-slate-700">{t('citizen.hazards.closeCamera')}</button>
                   </div>
                 </div>
               ) : (
@@ -499,33 +505,33 @@ const CitizenHazardsPage: React.FC = () => {
                   className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 px-4 py-3 font-semibold text-slate-700 hover:bg-slate-50"
                 >
                   <Camera className="h-4 w-4" />
-                  افتح الكاميرا لالتقاط صورة
+                  {t('citizen.hazards.openCamera')}
                 </button>
               )}
             </section>
 
             <label className="block text-sm font-semibold text-slate-700">
-              ملاحظة قصيرة (اختياري)
+              {t('citizen.hazards.note')}
               <textarea
                 value={note}
                 onChange={(event) => setNote(event.target.value)}
                 maxLength={300}
                 rows={3}
-                placeholder="تفاصيل تساعد الفريق على فهم الخطر"
+                placeholder={t('citizen.hazards.notePlaceholder')}
                 className="mt-1 w-full resize-y rounded-xl border border-slate-300 px-3 py-3"
               />
             </label>
 
             <p className="rounded-xl bg-slate-50 p-3 text-xs leading-5 text-slate-600">
-              بيانات البلاغ يراجعها الفريق المختص، ولا تُعرض للناس قبل التحقق. نجدة لا ترسل خدمات الطوارئ الرسمية.
+              {t('citizen.hazards.privacy')}
             </p>
             <button
               disabled={loading}
               type="submit"
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 py-3.5 font-bold text-white transition hover:bg-indigo-700 disabled:opacity-50"
             >
-              {loading ? 'جارٍ الإرسال...' : 'إرسال البلاغ للمراجعة'}
-              {!loading && <ArrowRight className="h-4 w-4 rotate-180" />}
+              {loading ? t('citizen.hazards.submitting') : t('citizen.hazards.submit')}
+              {!loading && <ArrowRight className="h-4 w-4 rtl:rotate-180" />}
             </button>
           </form>
         </section>

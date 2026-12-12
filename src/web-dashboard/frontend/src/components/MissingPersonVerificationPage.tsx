@@ -1,12 +1,21 @@
 import React, { useState, useEffect } from 'react';
+import axios from 'axios';
 import { CheckCircle, XCircle, Eye, Loader2, AlertTriangle, User, MapPin, Phone, Calendar } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../contexts/AuthContext';
 import { getPendingReports, verifyReport } from '../services/missingPersonService';
 import { MissingPerson } from '../types/missingPerson';
 import MainLayout from './MainLayout';
+import { useTranslation } from 'react-i18next';
 
 const MissingPersonVerificationPage: React.FC = () => {
+  const { t, i18n } = useTranslation();
+  const locale = i18n.resolvedLanguage === 'en' ? 'en-US' : 'ar-EG';
+  const formatNumber = (value: number) => new Intl.NumberFormat(locale).format(value);
+  const apiError = (error: unknown, fallbackKey: string) => {
+    const code = axios.isAxiosError(error) ? error.response?.data?.messageCode || error.response?.data?.code : undefined;
+    return typeof code === 'string' ? t(`server.${code}`, { defaultValue: t(fallbackKey) }) : t(fallbackKey);
+  };
   const { token } = useAuth();
   const [pendingReports, setPendingReports] = useState<MissingPerson[]>([]);
   const [selectedReport, setSelectedReport] = useState<MissingPerson | null>(null);
@@ -28,7 +37,7 @@ const MissingPersonVerificationPage: React.FC = () => {
       setPendingReports(response.data);
     } catch (error: any) {
       console.error('Error loading pending reports:', error);
-      toast.error('Failed to load pending reports');
+      toast.error(apiError(error, 'admin.missingVerification.loadError'));
     } finally {
       setLoading(false);
     }
@@ -40,11 +49,11 @@ const MissingPersonVerificationPage: React.FC = () => {
     setActionLoading(id);
     try {
       await verifyReport(token, id, { action: 'approve' });
-      toast.success('Report approved and published!');
+      toast.success(t('admin.missingVerification.approved'));
       setPendingReports(prev => prev.filter(r => r._id !== id));
       setSelectedReport(null);
     } catch (error: any) {
-      toast.error(error.response?.data?.message || 'Failed to approve report');
+      toast.error(apiError(error, 'admin.missingVerification.approveError'));
     } finally {
       setActionLoading(null);
     }
@@ -52,20 +61,20 @@ const MissingPersonVerificationPage: React.FC = () => {
 
   const handleReject = async (id: string) => {
     if (!token || !rejectionReason.trim()) {
-      toast.error('Please provide a rejection reason');
+      toast.error(t('admin.missingVerification.reasonRequired'));
       return;
     }
     
     setActionLoading(id);
     try {
       await verifyReport(token, id, { action: 'reject', rejection_reason: rejectionReason });
-      toast.success('Report rejected');
+      toast.success(t('admin.missingVerification.rejected'));
       setPendingReports(prev => prev.filter(r => r._id !== id));
       setSelectedReport(null);
       setShowRejectionModal(false);
       setRejectionReason('');
     } catch (error: any) {
-      toast.error(error.response?.data?.message || 'Failed to reject report');
+      toast.error(apiError(error, 'admin.missingVerification.rejectError'));
     } finally {
       setActionLoading(null);
     }
@@ -80,8 +89,8 @@ const MissingPersonVerificationPage: React.FC = () => {
     <MainLayout>
       <div className="p-6">
         <div className="mb-6">
-          <h1 className="text-3xl font-bold text-gray-900">Missing Person Report Verification</h1>
-          <p className="text-gray-600 mt-1">Review unverified and spam-flagged reports</p>
+          <h1 className="text-3xl font-bold text-gray-900">{t('admin.missingVerification.title')}</h1>
+          <p className="text-gray-600 mt-1">{t('admin.missingVerification.subtitle')}</p>
         </div>
 
         {loading ? (
@@ -91,8 +100,8 @@ const MissingPersonVerificationPage: React.FC = () => {
         ) : pendingReports.length === 0 ? (
           <div className="bg-white rounded-lg shadow-md p-12 text-center">
             <CheckCircle className="w-16 h-16 text-green-600 mx-auto mb-4" />
-            <h3 className="text-xl font-semibold text-gray-900 mb-2">All Caught Up!</h3>
-            <p className="text-gray-600">No unverified or spam-flagged reports to review.</p>
+            <h3 className="text-xl font-semibold text-gray-900 mb-2">{t('admin.missingVerification.allCaughtUp')}</h3>
+            <p className="text-gray-600">{t('admin.missingVerification.empty')}</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -100,7 +109,7 @@ const MissingPersonVerificationPage: React.FC = () => {
             <div className="space-y-4">
               <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-4">
                 <p className="text-sm text-blue-900 font-medium">
-                  📋 {pendingReports.length} report{pendingReports.length !== 1 ? 's' : ''} to review (unverified + spam-flagged)
+                  📋 {t('admin.missingVerification.countToReview', { count: pendingReports.length })}
                 </p>
               </div>
 
@@ -115,22 +124,22 @@ const MissingPersonVerificationPage: React.FC = () => {
                   <div className="flex items-start justify-between mb-3">
                     <div>
                       <h3 className="text-lg font-bold text-gray-900">{report.full_name}</h3>
-                      <p className="text-sm text-gray-500">Case: {report.case_number}</p>
+                      <p className="text-sm text-gray-500">{t('admin.missingVerification.case')}: {report.case_number}</p>
                     </div>
                     <div className="flex flex-col gap-1 items-end">
                       <span className={`px-3 py-1 rounded-full text-xs font-medium ${
                         report.data_source === 'ai_extracted' ? 'bg-purple-100 text-purple-700' : 'bg-gray-100 text-gray-700'
                       }`}>
-                        {report.data_source === 'ai_extracted' ? '✨ AI Extracted' : '📝 Manual'}
+                        {report.data_source === 'ai_extracted' ? t('admin.missingVerification.aiExtracted') : t('admin.missingVerification.manual')}
                       </span>
                       {report.verification_status === 'pending' && (
                         <span className="px-3 py-1 rounded-full text-xs font-medium bg-yellow-100 text-yellow-700">
-                          Pending Verification
+                          {t('admin.missingVerification.pendingVerification')}
                         </span>
                       )}
                       {report.auto_hidden && (
                         <span className="px-3 py-1 rounded-full text-xs font-medium bg-red-100 text-red-700">
-                          Auto-Hidden ({report.spam_reports?.length || 0} spam reports)
+                          {t('admin.missingVerification.autoHidden', { count: report.spam_reports?.length || 0 })}
                         </span>
                       )}
                     </div>
@@ -139,7 +148,7 @@ const MissingPersonVerificationPage: React.FC = () => {
                   <div className="space-y-2 text-sm">
                     <div className="flex items-center gap-2 text-gray-600">
                       <User className="w-4 h-4" />
-                      <span>{report.gender}, Age: {report.age || 'Unknown'}</span>
+                      <span>{t(`admin.missingVerification.gender.${report.gender}`, { defaultValue: report.gender })}, {t('admin.missingVerification.age')}: {report.age ? formatNumber(report.age) : t('admin.missingVerification.unknown')}</span>
                     </div>
                     <div className="flex items-center gap-2 text-gray-600">
                       <MapPin className="w-4 h-4" />
@@ -147,7 +156,7 @@ const MissingPersonVerificationPage: React.FC = () => {
                     </div>
                     <div className="flex items-center gap-2 text-gray-600">
                       <Calendar className="w-4 h-4" />
-                      <span>{new Date(report.last_seen_date).toLocaleDateString()}</span>
+                      <span>{new Date(report.last_seen_date).toLocaleDateString(locale)}</span>
                     </div>
                     <div className="flex items-center gap-2 text-gray-600">
                       <Phone className="w-4 h-4" />
@@ -158,7 +167,7 @@ const MissingPersonVerificationPage: React.FC = () => {
                   {report.extracted_data && (
                     <div className="mt-3 bg-purple-50 border border-purple-200 rounded p-2">
                       <p className="text-xs text-purple-700">
-                        <strong>AI Confidence:</strong> {(report.extracted_data.confidence * 100).toFixed(0)}%
+                        <strong>{t('admin.missingVerification.aiConfidence')}:</strong> {formatNumber(Math.round(report.extracted_data.confidence * 100))}%
                       </p>
                     </div>
                   )}
@@ -177,7 +186,7 @@ const MissingPersonVerificationPage: React.FC = () => {
                       ) : (
                         <>
                           <CheckCircle className="w-4 h-4" />
-                          Approve
+                          {t('admin.missingVerification.approve')}
                         </>
                       )}
                     </button>
@@ -190,7 +199,7 @@ const MissingPersonVerificationPage: React.FC = () => {
                       className="flex-1 bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 disabled:bg-gray-400 flex items-center justify-center gap-2 text-sm"
                     >
                       <XCircle className="w-4 h-4" />
-                      Reject
+                      {t('admin.missingVerification.reject')}
                     </button>
                   </div>
                 </div>
@@ -202,8 +211,8 @@ const MissingPersonVerificationPage: React.FC = () => {
               {selectedReport ? (
                 <div className="bg-white rounded-lg shadow-md p-6 space-y-6">
                   <div>
-                    <h2 className="text-xl font-bold text-gray-900 mb-2">Full Report Details</h2>
-                    <p className="text-sm text-gray-500">Case: {selectedReport.case_number}</p>
+                    <h2 className="text-xl font-bold text-gray-900 mb-2">{t('admin.missingVerification.details')}</h2>
+                    <p className="text-sm text-gray-500">{t('admin.missingVerification.case')}: {selectedReport.case_number}</p>
                   </div>
 
                   {/* Photo */}
@@ -221,16 +230,16 @@ const MissingPersonVerificationPage: React.FC = () => {
                   {selectedReport.extracted_data && (
                     <div className="bg-purple-50 border border-purple-200 rounded-lg p-4">
                       <h3 className="font-semibold text-purple-900 mb-2 flex items-center gap-2">
-                        ✨ AI-Extracted Information
+                        ✨ {t('admin.missingVerification.aiInformation')}
                       </h3>
                       <div className="space-y-2 text-sm text-purple-800">
-                        <p><strong>Confidence:</strong> {(selectedReport.extracted_data.confidence * 100).toFixed(0)}%</p>
-                        <p><strong>Extracted Name:</strong> {selectedReport.extracted_data.name}</p>
-                        <p><strong>Extracted Age:</strong> {selectedReport.extracted_data.age}</p>
-                        <p><strong>Extracted Location:</strong> {selectedReport.extracted_data.lastSeenLocation}</p>
+                        <p><strong>{t('admin.missingVerification.confidence')}:</strong> {formatNumber(Math.round(selectedReport.extracted_data.confidence * 100))}%</p>
+                        <p><strong>{t('admin.missingVerification.extractedName')}:</strong> {selectedReport.extracted_data.name}</p>
+                        <p><strong>{t('admin.missingVerification.extractedAge')}:</strong> {formatNumber(selectedReport.extracted_data.age)}</p>
+                        <p><strong>{t('admin.missingVerification.extractedLocation')}:</strong> {selectedReport.extracted_data.lastSeenLocation}</p>
                         {selectedReport.extracted_data.extractedContacts.length > 0 && (
                           <div>
-                            <strong>Extracted Contacts:</strong>
+                            <strong>{t('admin.missingVerification.extractedContacts')}:</strong>
                             {selectedReport.extracted_data.extractedContacts.map((c, i) => (
                               <div key={i} className="ml-4">• {c.phone} ({c.relation})</div>
                             ))}
@@ -244,36 +253,36 @@ const MissingPersonVerificationPage: React.FC = () => {
                   <div>
                     <h3 className="font-semibold text-gray-900 mb-3 flex items-center gap-2">
                       <User className="w-5 h-5" />
-                      Person Information
+                      {t('admin.missingVerification.personInformation')}
                     </h3>
                     <div className="space-y-2 text-sm">
                       <div className="grid grid-cols-2 gap-2">
                         <div>
-                          <span className="text-gray-500">Name:</span>
+                          <span className="text-gray-500">{t('admin.missingVerification.name')}:</span>
                           <p className="font-medium">{selectedReport.full_name}</p>
                         </div>
                         <div>
-                          <span className="text-gray-500">Age:</span>
-                          <p className="font-medium">{selectedReport.age || 'Unknown'}</p>
+                          <span className="text-gray-500">{t('admin.missingVerification.age')}:</span>
+                          <p className="font-medium">{selectedReport.age ? formatNumber(selectedReport.age) : t('admin.missingVerification.unknown')}</p>
                         </div>
                         <div>
-                          <span className="text-gray-500">Gender:</span>
-                          <p className="font-medium capitalize">{selectedReport.gender}</p>
+                          <span className="text-gray-500">{t('admin.missingVerification.genderLabel')}:</span>
+                          <p className="font-medium capitalize">{t(`admin.missingVerification.gender.${selectedReport.gender}`, { defaultValue: selectedReport.gender })}</p>
                         </div>
                         <div>
-                          <span className="text-gray-500">Priority:</span>
+                          <span className="text-gray-500">{t('admin.missingVerification.priority')}:</span>
                           <span className={`px-2 py-1 rounded text-xs font-medium ${
                             selectedReport.priority === 'critical' ? 'bg-red-100 text-red-700' :
                             selectedReport.priority === 'high' ? 'bg-orange-100 text-orange-700' :
                             selectedReport.priority === 'medium' ? 'bg-yellow-100 text-yellow-700' :
                             'bg-green-100 text-green-700'
                           }`}>
-                            {selectedReport.priority.toUpperCase()}
+                            {t(`admin.missingVerification.priorityValue.${selectedReport.priority}`)}
                           </span>
                         </div>
                       </div>
                       <div>
-                        <span className="text-gray-500">Description:</span>
+                        <span className="text-gray-500">{t('admin.missingVerification.description')}:</span>
                         <p className="font-medium mt-1">{selectedReport.description}</p>
                       </div>
                     </div>
@@ -283,19 +292,19 @@ const MissingPersonVerificationPage: React.FC = () => {
                   <div>
                     <h3 className="font-semibold text-gray-900 mb-3 flex items-center gap-2">
                       <MapPin className="w-5 h-5" />
-                      Last Seen
+                      {t('admin.missingVerification.lastSeen')}
                     </h3>
                     <div className="space-y-2 text-sm">
                       <div>
-                        <span className="text-gray-500">Date:</span>
-                        <p className="font-medium">{new Date(selectedReport.last_seen_date).toLocaleString()}</p>
+                        <span className="text-gray-500">{t('admin.missingVerification.date')}:</span>
+                        <p className="font-medium">{new Date(selectedReport.last_seen_date).toLocaleString(locale)}</p>
                       </div>
                       <div>
-                        <span className="text-gray-500">Location:</span>
+                        <span className="text-gray-500">{t('admin.missingVerification.location')}:</span>
                         <p className="font-medium">{selectedReport.last_seen_location.address}</p>
                       </div>
                       <div>
-                        <span className="text-gray-500">Circumstances:</span>
+                        <span className="text-gray-500">{t('admin.missingVerification.circumstances')}:</span>
                         <p className="font-medium">{selectedReport.circumstances}</p>
                       </div>
                     </div>
@@ -305,24 +314,24 @@ const MissingPersonVerificationPage: React.FC = () => {
                   <div>
                     <h3 className="font-semibold text-gray-900 mb-3 flex items-center gap-2">
                       <Phone className="w-5 h-5" />
-                      Reporter Information
+                      {t('admin.missingVerification.reporterInformation')}
                     </h3>
                     <div className="space-y-2 text-sm">
                       <div>
-                        <span className="text-gray-500">Name:</span>
+                        <span className="text-gray-500">{t('admin.missingVerification.name')}:</span>
                         <p className="font-medium">{selectedReport.reporter_name}</p>
                       </div>
                       <div>
-                        <span className="text-gray-500">Relationship:</span>
+                        <span className="text-gray-500">{t('admin.missingVerification.relationship')}:</span>
                         <p className="font-medium">{selectedReport.reporter_relationship}</p>
                       </div>
                       <div>
-                        <span className="text-gray-500">Phone:</span>
+                        <span className="text-gray-500">{t('admin.missingVerification.phone')}:</span>
                         <p className="font-medium">{selectedReport.reporter_phone}</p>
                       </div>
                       {selectedReport.reporter_email && (
                         <div>
-                          <span className="text-gray-500">Email:</span>
+                          <span className="text-gray-500">{t('admin.missingVerification.email')}:</span>
                           <p className="font-medium">{selectedReport.reporter_email}</p>
                         </div>
                       )}
@@ -334,16 +343,16 @@ const MissingPersonVerificationPage: React.FC = () => {
                     <div className="bg-red-50 border border-red-200 rounded-lg p-4">
                       <h3 className="font-semibold text-red-900 mb-2 flex items-center gap-2">
                         <AlertTriangle className="w-5 h-5" />
-                        Vulnerable Person
+                        {t('admin.missingVerification.vulnerablePerson')}
                       </h3>
                       {selectedReport.medical_conditions && (
                         <p className="text-sm text-red-800 mb-1">
-                          <strong>Medical:</strong> {selectedReport.medical_conditions}
+                          <strong>{t('admin.missingVerification.medical')}:</strong> {selectedReport.medical_conditions}
                         </p>
                       )}
                       {selectedReport.medication_required && (
                         <p className="text-sm text-red-800">
-                          <strong>Medication:</strong> {selectedReport.medication_required}
+                          <strong>{t('admin.missingVerification.medication')}:</strong> {selectedReport.medication_required}
                         </p>
                       )}
                     </div>
@@ -354,21 +363,21 @@ const MissingPersonVerificationPage: React.FC = () => {
                     <div className="bg-orange-50 border border-orange-200 rounded-lg p-4">
                       <h3 className="font-semibold text-orange-900 mb-2 flex items-center gap-2">
                         <AlertTriangle className="w-5 h-5" />
-                        Community Spam Reports ({selectedReport.spam_reports.length})
+                        {t('admin.missingVerification.spamReports', { count: selectedReport.spam_reports.length })}
                       </h3>
                       <div className="space-y-2">
                         {selectedReport.spam_reports.map((spam, idx) => (
                           <div key={idx} className="text-sm text-orange-800 bg-white p-2 rounded">
-                            <p><strong>Reason:</strong> {spam.reason}</p>
+                            <p><strong>{t('admin.missingVerification.reason')}:</strong> {spam.reason}</p>
                             <p className="text-xs text-orange-600 mt-1">
-                              Reported: {new Date(spam.timestamp).toLocaleString()}
+                              {t('admin.missingVerification.reported')}: {new Date(spam.timestamp).toLocaleString(locale)}
                             </p>
                           </div>
                         ))}
                       </div>
                       {selectedReport.auto_hidden && (
                         <p className="text-xs text-orange-900 mt-2 font-medium">
-                          ⚠️ This report has been auto-hidden from public view due to multiple spam reports.
+                          ⚠️ {t('admin.missingVerification.autoHiddenDescription')}
                         </p>
                       )}
                     </div>
@@ -386,7 +395,7 @@ const MissingPersonVerificationPage: React.FC = () => {
                       ) : (
                         <>
                           <CheckCircle className="w-5 h-5" />
-                          Verify Report
+                          {t('admin.missingVerification.verifyReport')}
                         </>
                       )}
                     </button>
@@ -396,14 +405,14 @@ const MissingPersonVerificationPage: React.FC = () => {
                       className="flex-1 bg-red-600 text-white px-6 py-3 rounded-lg hover:bg-red-700 disabled:bg-gray-400 flex items-center justify-center gap-2 font-medium"
                     >
                       <XCircle className="w-5 h-5" />
-                      Reject
+                      {t('admin.missingVerification.reject')}
                     </button>
                   </div>
                 </div>
               ) : (
                 <div className="bg-white rounded-lg shadow-md p-12 text-center">
                   <Eye className="w-16 h-16 text-gray-300 mx-auto mb-4" />
-                  <p className="text-gray-500">Select a report to view details</p>
+                  <p className="text-gray-500">{t('admin.missingVerification.selectReport')}</p>
                 </div>
               )}
             </div>
@@ -414,9 +423,9 @@ const MissingPersonVerificationPage: React.FC = () => {
         {showRejectionModal && selectedReport && (
           <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
             <div className="bg-white rounded-lg p-6 max-w-md w-full">
-              <h3 className="text-lg font-bold text-gray-900 mb-4">Reject Report</h3>
+              <h3 className="text-lg font-bold text-gray-900 mb-4">{t('admin.missingVerification.rejectReport')}</h3>
               <p className="text-sm text-gray-600 mb-4">
-                Please provide a reason for rejecting this missing person report.
+                {t('admin.missingVerification.rejectionPrompt')}
               </p>
               
               <textarea
@@ -424,7 +433,7 @@ const MissingPersonVerificationPage: React.FC = () => {
                 value={rejectionReason}
                 onChange={(e) => setRejectionReason(e.target.value)}
                 className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent mb-4"
-                placeholder="Enter rejection reason..."
+                placeholder={t('admin.missingVerification.rejectionPlaceholder')}
               />
 
               <div className="flex gap-3">
@@ -435,7 +444,7 @@ const MissingPersonVerificationPage: React.FC = () => {
                   }}
                   className="flex-1 bg-gray-200 text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-300"
                 >
-                  Cancel
+                  {t('common.cancel')}
                 </button>
                 <button
                   onClick={() => handleReject(selectedReport._id)}
@@ -447,7 +456,7 @@ const MissingPersonVerificationPage: React.FC = () => {
                   ) : (
                     <>
                       <XCircle className="w-4 h-4" />
-                      Confirm Rejection
+                      {t('admin.missingVerification.confirmRejection')}
                     </>
                   )}
                 </button>
