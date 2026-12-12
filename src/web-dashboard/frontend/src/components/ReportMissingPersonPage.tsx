@@ -221,7 +221,7 @@ const ReportMissingPersonPage: React.FC = () => {
             onClick={() => step === 'review' && !submitting ? setStep('upload') : navigate(-1)}
             className="text-gray-600 hover:text-gray-900"
           >
-            <ArrowLeft className="w-6 h-6" />
+            <ArrowLeft className="w-6 h-6 rtl:rotate-180" />
           </button>
           <div>
             <h1 className="text-2xl font-bold text-gray-900">Report Missing Person</h1>

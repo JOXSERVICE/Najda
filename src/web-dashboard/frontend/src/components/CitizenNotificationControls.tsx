@@ -125,8 +125,7 @@ const CitizenNotificationControls: React.FC<CitizenNotificationControlsProps> = 
   const unreadCount = notifications.filter((notification) => !notification.read).length;
 
   return (
-    <div className="flex items-center gap-2">
-      <div className="relative" ref={panelRef}>
+    <div className="relative" ref={panelRef}>
         <button
           type="button"
           onClick={() => setPanelOpen((open) => !open)}
@@ -142,7 +141,7 @@ const CitizenNotificationControls: React.FC<CitizenNotificationControlsProps> = 
           )}
         </button>
         {panelOpen && (
-          <div className="absolute right-0 rtl:right-auto rtl:left-0 z-[60] mt-2 max-h-[min(70vh,28rem)] w-[min(22rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-xl">
+          <div className="absolute end-0 z-[60] mt-2 max-h-[min(70vh,28rem)] w-[min(22rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-xl">
             <h2 className="px-3 py-2 text-sm font-bold text-slate-900">
               {t('citizen.notifications.title')}
             </h2>
@@ -155,7 +154,7 @@ const CitizenNotificationControls: React.FC<CitizenNotificationControlsProps> = 
                 type="button"
                 key={notification.id}
                 onClick={() => { void openNotification(notification); }}
-                className={`mb-1 w-full rounded-xl p-3 text-left ${notification.read ? 'bg-white' : 'bg-indigo-50'} hover:bg-indigo-100`}
+                className={`mb-1 w-full rounded-xl p-3 text-start ${notification.read ? 'bg-white' : 'bg-indigo-50'} hover:bg-indigo-100`}
               >
                 <span className="block text-sm font-bold text-slate-900">
                   {ar ? notification.title_ar : notification.title_en}
@@ -168,31 +167,24 @@ const CitizenNotificationControls: React.FC<CitizenNotificationControlsProps> = 
                 </span>
               </button>
             ))}
+            {publicKey && !pushEnabled && (
+              <div className="mt-2">
+                {isIosHomeScreenInstallRequired() && (
+                  <p className="mb-2 rounded-lg bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-800">
+                    {t('citizen.notifications.iosInstall')}
+                  </p>
+                )}
+                <button
+                  type="button"
+                  onClick={() => { void enableNotifications(); }}
+                  className="w-full rounded-xl bg-indigo-600 px-3 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700"
+                >
+                  {t('citizen.notifications.enable')}
+                </button>
+              </div>
+            )}
           </div>
         )}
-      </div>
-      <div className="flex flex-col items-start">
-        <button
-          type="button"
-          onClick={() => { void enableNotifications(); }}
-          disabled={pushEnabled}
-          className="rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-800 hover:bg-indigo-100 disabled:cursor-default disabled:border-emerald-200 disabled:bg-emerald-50 disabled:text-emerald-800"
-        >
-          {pushEnabled
-            ? t('citizen.notifications.enabled')
-            : t('citizen.notifications.enable')}
-        </button>
-        {isIosHomeScreenInstallRequired() && !pushEnabled && (
-          <span className="mt-1 max-w-48 text-[10px] leading-4 text-slate-500">
-            {t('citizen.notifications.iosInstall')}
-          </span>
-        )}
-        {!publicKey && !pushEnabled && (
-          <span className="mt-1 max-w-48 text-[10px] leading-4 text-amber-700">
-            {t('citizen.notifications.serverNotConfigured')}
-          </span>
-        )}
-      </div>
     </div>
   );
 };

@@ -1,6 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertTriangle, ArrowLeft, MapPin } from 'lucide-react';
+import { AlertTriangle, ArrowRight, MapPin } from 'lucide-react';
 import CitizenNavbar from './CitizenNavbar';
 import { useTranslation } from 'react-i18next';
 
@@ -53,7 +53,7 @@ const CitizenDashboard: React.FC = () => {
                 <span className="block text-3xl" aria-hidden="true">{hazard.icon}</span>
                 <span className="mt-2 block font-bold text-slate-900">{t(hazard.label)}</span>
                 <span className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-indigo-700">
-                  {t('citizen.home.reportNow')} <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" />
+                  {t('citizen.home.reportNow')} <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
                 </span>
               </button>
             ))}
@@ -66,7 +66,7 @@ const CitizenDashboard: React.FC = () => {
           className="flex w-full items-center justify-between rounded-2xl bg-red-600 px-5 py-4 text-start font-bold text-white shadow-sm transition hover:bg-red-700"
         >
           <span className="flex items-center gap-2"><AlertTriangle className="h-5 w-5" /> {t('citizen.home.emergencySos')}</span>
-          <ArrowLeft className="h-5 w-5 rtl:rotate-180" />
+          <ArrowRight className="h-5 w-5 rtl:rotate-180" />
         </button>
 
         <section aria-labelledby="emergency-numbers-heading" className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -95,7 +95,7 @@ const CitizenDashboard: React.FC = () => {
         >
           <MapPin className="h-4 w-4 text-indigo-600" />
           {t('citizen.home.openMap')}
-          <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
+          <ArrowRight className="h-4 w-4 rtl:rotate-180" />
         </button>
       </main>
     </div>

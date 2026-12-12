@@ -165,7 +165,7 @@ const RouteMapPage: React.FC = () => {
             onClick={() => navigate('/citizen/route-watch')}
             className="flex items-center text-white hover:text-blue-100 mb-4 transition-colors"
           >
-            <ArrowLeft className="h-5 w-5 mr-2" />
+            <ArrowLeft className="h-5 w-5 me-2 rtl:rotate-180" />
             Back to RouteWatch
           </button>
           <div className="flex items-center justify-between">

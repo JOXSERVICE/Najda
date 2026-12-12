@@ -168,7 +168,7 @@ const CitizenReportPage: React.FC = () => {
                 onClick={() => navigate('/citizen')}
                 className="p-2 hover:bg-green-700 rounded-lg transition-colors"
               >
-                <ArrowLeft className="h-6 w-6" />
+                <ArrowLeft className="h-6 w-6 rtl:rotate-180" />
               </button>
               <div>
                 <h1 className="text-2xl font-bold">Report Incident</h1>

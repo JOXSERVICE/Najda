@@ -108,7 +108,7 @@ const MissingPersonSearchPage: React.FC = () => {
                 onClick={() => navigate(-1)}
                 className="text-gray-600 hover:text-gray-900"
               >
-                <ArrowLeft className="w-6 h-6" />
+                <ArrowLeft className="w-6 h-6 rtl:rotate-180" />
               </button>
               <div>
                 <h1 className="text-2xl font-bold text-gray-900">Missing Persons</h1>

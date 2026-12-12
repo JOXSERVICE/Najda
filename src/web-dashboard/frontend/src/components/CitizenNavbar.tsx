@@ -139,12 +139,12 @@ const CitizenNavbar: React.FC = () => {
     <>
       <header className="bg-white/95 backdrop-blur-md border-b border-slate-200/80 text-slate-800 sticky top-0 z-50 shadow-sm">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
-          <div className="flex items-center justify-between h-16 gap-3">
+          <div className="flex min-w-0 items-center gap-2 h-16">
             {/* Brand Logo */}
             <button
               type="button"
               onClick={() => navigate('/citizen')}
-              className="flex items-center space-x-2.5 text-left shrink-0 focus:outline-none group"
+              className="flex min-w-0 shrink-0 items-center gap-2 text-start focus:outline-none group"
             >
               <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-indigo-600 to-blue-600 p-1.5 shadow-sm flex items-center justify-center group-hover:scale-105 transition-transform">
                 <img
@@ -153,18 +153,18 @@ const CitizenNavbar: React.FC = () => {
                   className="h-full w-full object-contain"
                 />
               </div>
-              <div>
+              <div className="min-w-0">
                 <span className="text-base sm:text-lg font-extrabold tracking-tight text-slate-900 whitespace-nowrap block leading-tight">
                   {i18n.resolvedLanguage === 'en' ? 'Najda' : 'نجدة'}
                 </span>
-                <p className="text-slate-500 text-[10px] sm:text-[11px] leading-tight whitespace-nowrap">
+                <p className="hidden sm:block max-w-36 truncate text-slate-500 text-[10px] leading-tight xl:max-w-52">
                   {t('brand.tagline')}
                 </p>
               </div>
             </button>
 
             {/* Desktop Primary Navigation */}
-            <nav className="hidden lg:flex items-center gap-1 min-w-0" aria-label={t('nav.primaryNavigation')}>
+            <nav className="hidden md:flex min-w-0 flex-1 items-center justify-center gap-0.5" aria-label={t('nav.primaryNavigation')}>
               {primaryNavItems.map((item) => {
                 const Icon = item.icon;
                 const active = isActive(item.path);
@@ -174,7 +174,7 @@ const CitizenNavbar: React.FC = () => {
                     key={item.path}
                     type="button"
                     onClick={() => navigate(item.path)}
-                    className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-all ${
+                    className={`flex shrink-0 items-center gap-1 px-1.5 py-2 rounded-xl text-xs xl:gap-1.5 xl:px-2.5 xl:text-sm font-medium whitespace-nowrap transition-all ${
                       active
                         ? isSos
                           ? 'bg-red-50 text-red-700 font-semibold ring-1 ring-red-200'
@@ -196,7 +196,7 @@ const CitizenNavbar: React.FC = () => {
                   type="button"
                   onClick={() => setMoreMenuOpen((prev) => !prev)}
                   aria-expanded={moreMenuOpen}
-                  className={`flex items-center gap-1 px-3 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-all ${
+                  className={`flex shrink-0 items-center gap-1 px-1.5 py-2 rounded-xl text-xs xl:px-2.5 xl:text-sm font-medium whitespace-nowrap transition-all ${
                     isSecondaryActive || moreMenuOpen
                       ? 'bg-indigo-50 text-indigo-700 font-semibold'
                       : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
@@ -204,14 +204,14 @@ const CitizenNavbar: React.FC = () => {
                 >
                   <span>{t('common.more')}</span>
                   <ChevronDown
-                    className={`h-4 w-4 transition-transform duration-150 ${
+                  className={`h-4 w-4 shrink-0 transition-transform duration-150 ${
                       moreMenuOpen ? 'rotate-180' : ''
                     }`}
                   />
                 </button>
 
                 {moreMenuOpen && (
-                  <div className="absolute right-0 mt-2 w-72 bg-white rounded-2xl shadow-xl border border-slate-200/90 py-2 z-50 animate-fadeIn">
+                  <div className="absolute end-0 mt-2 w-72 bg-white rounded-2xl shadow-xl border border-slate-200/90 py-2 z-50 animate-fadeIn">
                     <div className="px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                       {t('common.services')}
                     </div>
@@ -284,22 +284,23 @@ const CitizenNavbar: React.FC = () => {
             </nav>
 
             {/* User Auth Buttons (Desktop) */}
-            <div className="hidden lg:flex items-center gap-2 shrink-0">
-              <LanguageSwitcher className="px-2.5" />
+            <div className="hidden md:flex shrink-0 items-center gap-1">
+              <LanguageSwitcher className="px-0.5" />
               {user ? (
                 <>
                   <CitizenNotificationControls userId={user.id} />
-                  <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-700 max-w-[140px]">
+                  <div className="flex h-9 w-9 xl:w-auto xl:max-w-36 items-center justify-center gap-1.5 rounded-xl bg-slate-100 px-1.5 xl:px-2 text-slate-700">
                     <UserCircle className="h-4 w-4 text-indigo-600 shrink-0" />
-                    <span className="text-sm font-medium truncate">{user.name}</span>
+                    <span className="hidden xl:block text-sm font-medium truncate">{user.name}</span>
                   </div>
                   <button
                     type="button"
                     onClick={handleLogout}
-                    className="flex items-center gap-1.5 border border-slate-200 text-slate-700 px-3.5 py-2 rounded-xl text-sm font-semibold hover:bg-slate-100 transition-colors whitespace-nowrap shrink-0"
+                    aria-label={t('common.logout')}
+                    className="flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 px-2 xl:px-3.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-100"
                   >
                     <LogOut className="h-4 w-4" />
-                    <span>{t('common.logout')}</span>
+                    <span className="hidden xl:inline">{t('common.logout')}</span>
                   </button>
                 </>
               ) : (
@@ -324,8 +325,9 @@ const CitizenNavbar: React.FC = () => {
             </div>
 
             {/* Mobile Right Controls (Auth shortcut + Hamburger Menu) */}
-            <div className="flex lg:hidden items-center gap-1.5">
-              <LanguageSwitcher className="px-2 py-1.5 text-xs" />
+            <div className="ml-auto flex shrink-0 items-center gap-1 md:hidden">
+              <LanguageSwitcher className="px-0.5" />
+              {user && <CitizenNotificationControls userId={user.id} />}
               {!user ? (
                 <button
                   type="button"
@@ -337,11 +339,21 @@ const CitizenNavbar: React.FC = () => {
               ) : (
                 <button
                   type="button"
-                  onClick={() => setMobileMenuOpen(true)}
-                  className="flex items-center gap-1 text-xs font-semibold text-slate-700 bg-slate-100 px-2.5 py-1.5 rounded-lg max-w-[110px]"
+                  onClick={() => setMobileMenuOpen((open) => !open)}
+                  aria-label={t('common.account')}
+                  className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 text-slate-700"
                 >
                   <UserCircle className="h-4 w-4 text-indigo-600 shrink-0" />
-                  <span className="truncate">{user.name}</span>
+                </button>
+              )}
+              {user && (
+                <button
+                  type="button"
+                  onClick={() => { void handleLogout(); }}
+                  aria-label={t('common.logout')}
+                  className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-700"
+                >
+                  <LogOut className="h-4 w-4" />
                 </button>
               )}
               <button
@@ -358,8 +370,8 @@ const CitizenNavbar: React.FC = () => {
 
           {/* Mobile Hamburger Drawer */}
           {mobileMenuOpen && (
-            <div className="lg:hidden pb-4 pt-2 border-t border-slate-200 max-h-[calc(100vh-5rem)] overflow-y-auto animate-fadeIn">
-              <div className="grid grid-cols-1 gap-1.5 mt-2">
+            <div className="md:hidden pb-4 pt-2 border-t border-slate-200 max-h-[calc(100vh-5rem)] overflow-y-auto animate-fadeIn">
+              <div className="grid grid-cols-1 gap-1.5 mt-2 md:hidden">
                 {allNavItems.map((item) => {
                   const Icon = item.icon;
                   if (item.external) {
@@ -416,7 +428,6 @@ const CitizenNavbar: React.FC = () => {
                         <UserCircle className="h-5 w-5 text-indigo-600" />
                         <span className="font-semibold text-sm">{user.name}</span>
                       </div>
-                      <CitizenNotificationControls userId={user.id} />
                       <button
                         type="button"
                         onClick={() => {

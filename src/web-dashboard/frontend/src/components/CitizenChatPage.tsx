@@ -132,7 +132,7 @@ const CitizenChatPage: React.FC = () => {
                 onClick={() => navigate('/citizen')}
                 className="p-2 hover:bg-green-700 rounded-lg transition-colors"
               >
-                <ArrowLeft className="h-6 w-6" />
+                <ArrowLeft className="h-6 w-6 rtl:rotate-180" />
               </button>
               <div className="flex items-center space-x-3">
                 <Bot className="h-8 w-8" />

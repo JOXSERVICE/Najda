@@ -660,7 +660,7 @@ const SOSDashboard: React.FC<SOSDashboardProps> = ({ standalone = true }) => {
                   disabled={pagination.page === 1}
                   className="flex items-center px-3 py-2 text-sm border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  <ChevronLeft className="w-4 h-4 mr-1" />
+                  <ChevronLeft className="w-4 h-4 me-1 rtl:rotate-180" />
                   Previous
                 </button>
                 <span className="text-sm text-gray-700">
@@ -672,7 +672,7 @@ const SOSDashboard: React.FC<SOSDashboardProps> = ({ standalone = true }) => {
                   className="flex items-center px-3 py-2 text-sm border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   Next
-                  <ChevronRight className="w-4 h-4 ml-1" />
+                  <ChevronRight className="w-4 h-4 ms-1 rtl:rotate-180" />
                 </button>
               </div>
             </div>
@@ -1222,7 +1222,7 @@ const SOSDashboard: React.FC<SOSDashboardProps> = ({ standalone = true }) => {
                 disabled={pagination.page === 1}
                 className="flex items-center px-3 py-2 text-sm border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                <ChevronLeft className="w-4 h-4 mr-1" />
+                <ChevronLeft className="w-4 h-4 me-1 rtl:rotate-180" />
                 Previous
               </button>
               <span className="text-sm text-gray-700">
@@ -1234,7 +1234,7 @@ const SOSDashboard: React.FC<SOSDashboardProps> = ({ standalone = true }) => {
                 className="flex items-center px-3 py-2 text-sm border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 Next
-                <ChevronRight className="w-4 h-4 ml-1" />
+                <ChevronRight className="w-4 h-4 ms-1 rtl:rotate-180" />
               </button>
             </div>
           </div>

@@ -62,7 +62,7 @@ const CitizenRoadIncidentPage: React.FC = () => {
           onClick={() => navigate('/citizen/route-watch')}
           className="mb-5 inline-flex items-center gap-2 font-semibold text-indigo-700"
         >
-          <ArrowLeft className="h-4 w-4" />
+          <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
           {ar ? 'العودة إلى نجدة للطرق' : 'Back to Najda Routes'}
         </button>
 

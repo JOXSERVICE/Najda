@@ -113,7 +113,7 @@ const VolunteerFormPage: React.FC = () => {
                 onClick={() => navigate('/citizen')}
                 className="p-2 hover:bg-white/20 rounded-lg transition-colors"
               >
-                <ArrowLeft className="h-6 w-6" />
+                <ArrowLeft className="h-6 w-6 rtl:rotate-180" />
               </button>
               <div>
                 <h1 className="text-2xl font-bold">Volunteer Registration</h1>

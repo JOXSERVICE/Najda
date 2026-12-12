@@ -227,7 +227,7 @@ const SOSEmergencyTrackerPage: React.FC = () => {
             onClick={() => navigate(-1)}
             className="mb-4 flex items-center gap-2 text-gray-600 hover:text-gray-900 transition-colors group"
           >
-            <ArrowLeft className="h-5 w-5 group-hover:-translate-x-1 transition-transform" />
+            <ArrowLeft className="h-5 w-5 rtl:rotate-180 group-hover:-translate-x-1 rtl:group-hover:translate-x-1 transition-transform" />
             <span className="text-sm font-medium">Back</span>
           </button>
 

@@ -162,7 +162,7 @@ const EnhancedRouteMapPage: React.FC<RouteMapViewProps> = () => {
                 onClick={() => navigate('/citizen/safe-routes')}
                 className="flex items-center text-white hover:text-blue-100 transition-colors"
               >
-                <ArrowLeft className="h-5 w-5 mr-2" />
+                <ArrowLeft className="h-5 w-5 me-2 rtl:rotate-180" />
                 {ar?'العودة':'Back'}
               </button>
               <div className="border-l border-white/30 pl-4">
