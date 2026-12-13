@@ -1,5 +1,5 @@
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { AlertTriangle, ArrowRight, MapPin } from 'lucide-react';
 import CitizenNavbar from './CitizenNavbar';
 import { useTranslation } from 'react-i18next';
@@ -44,18 +44,31 @@ const CitizenDashboard: React.FC = () => {
           </h2>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             {HAZARDS.map((hazard) => (
-              <button
+              <article
                 key={hazard.type}
-                type="button"
-                onClick={() => navigate(`/citizen/hazards?type=${hazard.type}`)}
-                className={`min-h-32 rounded-2xl border p-4 text-start shadow-sm transition hover:-translate-y-0.5 hover:shadow-md ${hazard.color}`}
+                className={`rounded-2xl border p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md ${hazard.color}`}
               >
-                <span className="block text-3xl" aria-hidden="true">{hazard.icon}</span>
-                <span className="mt-2 block font-bold text-slate-900">{t(hazard.label)}</span>
-                <span className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-indigo-700">
-                  {t('citizen.home.reportNow')} <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
-                </span>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => navigate(`/citizen/hazards?type=${hazard.type}`)}
+                  className="min-h-32 w-full text-start"
+                >
+                  <span className="block text-3xl" aria-hidden="true">{hazard.icon}</span>
+                  <span className="mt-2 block font-bold text-slate-900">{t(hazard.label)}</span>
+                  <span className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-indigo-700">
+                    {t('citizen.home.reportNow')} <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
+                  </span>
+                </button>
+                {hazard.type === 'gas-leak' && (
+                  <Link
+                    to="/citizen/gas-safety"
+                    className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-indigo-800 underline underline-offset-2"
+                  >
+                    {t('citizen.gasSafety.cardLink')}
+                    <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden="true" />
+                  </Link>
+                )}
+              </article>
             ))}
           </div>
         </section>

@@ -8,6 +8,7 @@ import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 import 'leaflet/dist/leaflet.css';
 import CitizenNavbar from './CitizenNavbar';
+import GasEmergencyPanel from './GasEmergencyPanel';
 
 type HazardType = 'flood' | 'building-collapse' | 'fire' | 'gas-leak' | 'electric' | 'road-accident';
 
@@ -25,7 +26,6 @@ interface HazardOption {
 interface EmergencyCall {
   number: string;
   service: string;
-  safetyNote?: string;
 }
 
 const HAZARD_OPTIONS: HazardOption[] = [
@@ -40,11 +40,6 @@ const HAZARD_OPTIONS: HazardOption[] = [
 const EMERGENCY_CALLS: Partial<Record<HazardType, EmergencyCall>> = {
   'building-collapse': { number: '180', service: 'citizen.hazards.civilProtection' },
   fire: { number: '180', service: 'citizen.hazards.civilProtection' },
-  'gas-leak': {
-    number: '129',
-    service: 'citizen.hazards.gasEmergency',
-    safetyNote: 'citizen.hazards.gasSafety',
-  },
   'road-accident': { number: '123', service: 'citizen.hazards.ambulance' },
 };
 
@@ -333,11 +328,16 @@ const CitizenHazardsPage: React.FC = () => {
     <div className="min-h-screen bg-slate-50">
       <CitizenNavbar />
       <main className="max-w-3xl mx-auto px-4 py-6 sm:py-8 space-y-5">
+        {type === 'gas-leak' && (
+          <>
+            <GasEmergencyPanel />
+            <p className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-600">
+              {t('citizen.hazards.noOfficialDispatch')}
+            </p>
+          </>
+        )}
         {emergencyCall && (
           <section className="rounded-2xl border border-red-200 bg-red-50 p-4 sm:p-5">
-            {emergencyCall.safetyNote && (
-              <p className="mb-3 text-base font-extrabold text-red-900">{t(emergencyCall.safetyNote)}</p>
-            )}
             <a
               href={`tel:${emergencyCall.number}`}
               className="flex items-center justify-between rounded-xl bg-red-600 px-4 py-3.5 font-bold text-white shadow-sm transition hover:bg-red-700"

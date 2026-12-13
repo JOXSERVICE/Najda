@@ -31,6 +31,7 @@ import CitizenReportPage from './components/CitizenReportPage';
 import CitizenChatPage from './components/CitizenChatPage';
 import CitizenMapPage from './components/CitizenMapPage';
 import CitizenHazardsPage from './components/CitizenHazardsPage';
+import GasSafetyChecklistPage from './components/GasSafetyChecklistPage';
 import AdminHazardsPage from './components/AdminHazardsPage';
 import SOSEmergencyTrackerPage from './components/SOSEmergencyTrackerPage';
 import SubmitSOSEmergencyPage from './components/SubmitSOSEmergencyPage';
@@ -216,6 +217,7 @@ function App() {
                 <Route path="/citizen/chat" element={<CitizenChatPage />} />
                 <Route path="/citizen/map" element={<CitizenMapPage />} />
                 <Route path="/citizen/hazards" element={<CitizenHazardsPage />} />
+                <Route path="/citizen/gas-safety" element={<GasSafetyChecklistPage />} />
                 <Route path="/citizen/sos-tracker" element={<SOSEmergencyTrackerPage />} />
                 <Route path="/citizen/submit-sos" element={<SubmitSOSEmergencyPage />} />
                 <Route path="/citizen/emergency-contacts" element={<EmergencyContactsPage />} />
