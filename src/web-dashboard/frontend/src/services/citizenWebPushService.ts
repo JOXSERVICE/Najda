@@ -18,6 +18,10 @@ interface ApiResponse<T> {
   publicKey?: string;
 }
 
+const VAPID_CACHE_KEY = 'citizenPush.vapidPublicKey.v1';
+const VAPID_UNAVAILABLE = 'unavailable';
+let vapidPublicKeyRequest: Promise<string | null> | null = null;
+
 const request = async <T>(
   path: string,
   token: string,
@@ -38,14 +42,33 @@ const request = async <T>(
   return result;
 };
 
-export const getVapidPublicKey = async (): Promise<string | null> => {
-  const response = await fetch(`${API_BASE_URL}/api/citizen-push/vapid-public-key`);
-  const result = await response.json() as ApiResponse<never>;
-  if (response.status === 503) return null;
-  if (!response.ok || !result.success || !result.publicKey) {
-    throw new Error(result.message || 'Web Push configuration could not be loaded.');
-  }
-  return result.publicKey;
+export const getVapidPublicKey = (): Promise<string | null> => {
+  if (vapidPublicKeyRequest) return vapidPublicKeyRequest;
+
+  vapidPublicKeyRequest = (async () => {
+    const cached = window.sessionStorage.getItem(VAPID_CACHE_KEY);
+    if (cached === VAPID_UNAVAILABLE) return null;
+    if (cached?.startsWith('key:')) return cached.slice(4);
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/citizen-push/vapid-public-key`);
+      const result = await response.json() as ApiResponse<never>;
+      if (response.status === 503) {
+        window.sessionStorage.setItem(VAPID_CACHE_KEY, VAPID_UNAVAILABLE);
+        return null;
+      }
+      if (!response.ok || !result.success || !result.publicKey) {
+        throw new Error(result.message || 'Web Push configuration could not be loaded.');
+      }
+      window.sessionStorage.setItem(VAPID_CACHE_KEY, `key:${result.publicKey}`);
+      return result.publicKey;
+    } catch (error) {
+      window.sessionStorage.setItem(VAPID_CACHE_KEY, VAPID_UNAVAILABLE);
+      throw error;
+    }
+  })();
+
+  return vapidPublicKeyRequest;
 };
 
 const decodeVapidKey = (key: string): Uint8Array => {

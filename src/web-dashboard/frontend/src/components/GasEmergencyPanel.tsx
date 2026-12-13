@@ -1,16 +1,18 @@
 import React, { useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-
-type GasCompany = 'townGas' | 'natgas' | 'other';
+import {
+  GAS_COMPANIES,
+  getSavedGasCompany,
+  isGasCompany,
+  saveGasCompany,
+  type GasCompany
+} from './gasCompany';
 
 interface ContactNumber {
   number: string;
   labelKey: string;
 }
-
-const STORAGE_KEY = 'najda-gas-company';
-const GAS_COMPANIES: GasCompany[] = ['townGas', 'natgas', 'other'];
 
 const CONTACT_NUMBERS: Record<GasCompany, ContactNumber[]> = {
   townGas: [
@@ -27,33 +29,16 @@ const CONTACT_NUMBERS: Record<GasCompany, ContactNumber[]> = {
   ],
 };
 
-const isGasCompany = (value: string | null): value is GasCompany =>
-  value !== null && GAS_COMPANIES.includes(value as GasCompany);
-
-const getSavedCompany = (): GasCompany => {
-  try {
-    const savedCompany = localStorage.getItem(STORAGE_KEY);
-    return isGasCompany(savedCompany) ? savedCompany : 'other';
-  } catch (error) {
-    console.warn('Could not read the saved gas company from local storage:', error);
-    return 'other';
-  }
-};
-
 const GasEmergencyPanel: React.FC = () => {
   const { t } = useTranslation();
-  const [company, setCompany] = useState<GasCompany>(getSavedCompany);
+  const [company, setCompany] = useState<GasCompany>(getSavedGasCompany);
 
   const handleCompanyChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
     const nextCompany = event.target.value;
     if (!isGasCompany(nextCompany)) return;
 
     setCompany(nextCompany);
-    try {
-      localStorage.setItem(STORAGE_KEY, nextCompany);
-    } catch (error) {
-      console.warn('Could not save the selected gas company to local storage:', error);
-    }
+    saveGasCompany(nextCompany);
   };
 
   return (

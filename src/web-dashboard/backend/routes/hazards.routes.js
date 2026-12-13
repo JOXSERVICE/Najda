@@ -1,9 +1,14 @@
 const express = require('express');
 const HazardReport = require('../models/HazardReport');
 const { authenticateToken, requireResponder } = require('../middleware/auth');
+const {
+  FLOOD_EXPIRY_HOURS,
+  GOVERNORATES,
+  getPublicNearbyHazards
+} = require('../services/public-hazards.service');
+const { lookupApproximateLocation } = require('../services/ip-location.service');
 
 const router = express.Router();
-const FLOOD_EXPIRY_HOURS = 12;
 const MAX_PHOTO_LENGTH = 2_000_000;
 
 const isValidEgyptLocation = ({ lat, lng } = {}) => (
@@ -27,6 +32,15 @@ const isExpiredFlood = (hazard, now = Date.now()) => (
   hazard.type === 'flood' &&
   new Date(hazard.created_at).getTime() <= now - FLOOD_EXPIRY_HOURS * 60 * 60 * 1000
 );
+
+const getCoordinateBounds = (point, radiusKm) => {
+  const latitudeDelta = radiusKm / 111.32;
+  const longitudeDelta = radiusKm / (111.32 * Math.cos(point.lat * Math.PI / 180));
+  return {
+    'location.lat': { $gte: point.lat - latitudeDelta, $lte: point.lat + latitudeDelta },
+    'location.lng': { $gte: point.lng - longitudeDelta, $lte: point.lng + longitudeDelta }
+  };
+};
 
 router.post('/hazards', async (req, res) => {
   try {
@@ -74,6 +88,74 @@ router.post('/hazards', async (req, res) => {
   } catch (error) {
     console.error('HAZARD SUBMISSION ERROR:', error);
     return res.status(500).json({ success: false, message: 'Failed to submit hazard report.' });
+  }
+});
+
+router.get(['/hazards/nearby', '/public/hazards/nearby'], async (req, res) => {
+  try {
+    res.set('Cache-Control', 'no-store');
+    const hasCoordinates = req.query.lat !== undefined || req.query.lng !== undefined;
+    const governorate = typeof req.query.governorate === 'string' ? req.query.governorate : '';
+    let options;
+    let query = { status: 'verified' };
+    let location = null;
+    let radiusKm = null;
+    let scope = 'point';
+
+    if (hasCoordinates) {
+      const lat = Number(req.query.lat);
+      const lng = Number(req.query.lng);
+      if (!isValidEgyptLocation({ lat, lng })) {
+        return res.status(400).json({ success: false, message: 'Provide valid coordinates within Egypt.' });
+      }
+
+      radiusKm = 2;
+      query = { ...query, ...getCoordinateBounds({ lat, lng }, radiusKm) };
+      options = { lat, lng };
+    } else if (governorate) {
+      const aliases = GOVERNORATES[governorate];
+      if (!aliases) {
+        return res.status(400).json({ success: false, message: 'Choose a valid Egyptian governorate.' });
+      }
+
+      query.address = {
+        $regex: aliases.map((alias) => alias.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'),
+        $options: 'i'
+      };
+      options = { governorate };
+    } else {
+      const approximate = lookupApproximateLocation(req.ip);
+      if (approximate) {
+        radiusKm = 10;
+        scope = 'approximate';
+        location = { kind: 'approximate', label: approximate.label, radius_km: radiusKm };
+        query = {
+          ...query,
+          ...getCoordinateBounds(approximate, radiusKm)
+        };
+        options = { ...approximate, radiusKm };
+      } else {
+        scope = 'country';
+        options = { country: true };
+      }
+    }
+
+    const hazards = await HazardReport.find(query)
+      .select('_id type location address status created_at verified_at')
+      .sort({ verified_at: -1, created_at: -1 })
+      .limit(scope === 'country' ? 500 : 1000)
+      .lean();
+
+    return res.json({
+      success: true,
+      data: getPublicNearbyHazards(hazards, options),
+      location,
+      radius_km: radiusKm,
+      scope
+    });
+  } catch (error) {
+    console.error('NEARBY PUBLIC HAZARDS FETCH ERROR:', error);
+    return res.status(500).json({ success: false, message: 'Failed to fetch nearby hazards.' });
   }
 });
 

@@ -185,7 +185,7 @@ const CitizenHazardsPage: React.FC = () => {
     addressEditedRef.current = false;
   }, [t]);
 
-  const useCurrentLocation = useCallback(() => {
+  const requestCurrentLocation = useCallback(() => {
     const requestId = ++locationRequestRef.current;
     geocodeRequestRef.current += 1;
     setLocation(null);
@@ -194,36 +194,48 @@ const CitizenHazardsPage: React.FC = () => {
     setGeocoding(false);
     setLocating(true);
     addressEditedRef.current = false;
-    if (!navigator.geolocation) {
+    const geolocation = navigator.geolocation;
+    if (!geolocation) {
       setLocating(false);
       toast.error(t('citizen.hazards.locationUnavailable'));
       return;
     }
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
-        if (requestId !== locationRequestRef.current) return;
-        setLocating(false);
-        selectLocation({ lat: coords.latitude, lng: coords.longitude });
-      },
-      (error) => {
-        if (requestId !== locationRequestRef.current) return;
-        setLocating(false);
-        console.warn('Location permission unavailable:', error.message);
-        toast.error(error.code === error.PERMISSION_DENIED
-          ? t('citizen.hazards.locationDenied')
-          : error.code === error.TIMEOUT
-            ? t('citizen.hazards.locationTimeout')
-            : t('citizen.hazards.locationError'));
-      },
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
-    );
+    const handleSuccess: PositionCallback = ({ coords }) => {
+      if (requestId !== locationRequestRef.current) return;
+      setLocating(false);
+      selectLocation({ lat: coords.latitude, lng: coords.longitude });
+    };
+    const handleError = (error: GeolocationPositionError, isRetry: boolean) => {
+      if (requestId !== locationRequestRef.current) return;
+      if (!isRetry && (error.code === error.POSITION_UNAVAILABLE || error.code === error.TIMEOUT)) {
+        requestPosition(true);
+        return;
+      }
+      setLocating(false);
+      console.warn('Geolocation lookup failed:', error.message);
+      toast.error(error.code === error.PERMISSION_DENIED
+        ? t('citizen.hazards.locationDenied')
+        : error.code === error.TIMEOUT
+          ? t('citizen.hazards.locationTimeout')
+          : t('citizen.hazards.locationError'));
+    };
+    function requestPosition(isRetry: boolean) {
+      geolocation.getCurrentPosition(
+        handleSuccess,
+        (error) => handleError(error, isRetry),
+        isRetry
+          ? { enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 }
+          : { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+      );
+    }
+    requestPosition(false);
   }, [selectLocation, t]);
 
   useEffect(() => {
     if (initialLocationRequestedRef.current) return;
     initialLocationRequestedRef.current = true;
-    useCurrentLocation();
-  }, [useCurrentLocation]);
+    requestCurrentLocation();
+  }, [requestCurrentLocation]);
 
   const stopCamera = () => {
     cameraStreamRef.current?.getTracks().forEach((track) => track.stop());
@@ -414,7 +426,7 @@ const CitizenHazardsPage: React.FC = () => {
                 </div>
                 <button
                   type="button"
-                  onClick={useCurrentLocation}
+                  onClick={requestCurrentLocation}
                   disabled={locating}
                   className="shrink-0 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-700 disabled:opacity-50"
                 >

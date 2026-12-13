@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { AlertTriangle, ArrowRight, MapPin } from 'lucide-react';
 import CitizenNavbar from './CitizenNavbar';
 import { useTranslation } from 'react-i18next';
+import NearbyWarningsBanner from './NearbyWarningsBanner';
 
 const HAZARDS = [
   { type: 'flood', label: 'citizen.hazards.flood', icon: '🌧️', color: 'bg-sky-50 border-sky-200' },
@@ -37,6 +38,8 @@ const CitizenDashboard: React.FC = () => {
             {t('citizen.home.communityNotice')}
           </p>
         </header>
+
+        <NearbyWarningsBanner />
 
         <section aria-labelledby="hazard-types-heading">
           <h2 id="hazard-types-heading" className="mb-3 text-lg font-bold text-slate-900">
