@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useState, useEffect, useRef } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { MapContainer, TileLayer, Marker, Popup, Circle, useMap } from 'react-leaflet';
 import MarkerClusterGroup from 'react-leaflet-cluster';
@@ -88,6 +88,22 @@ interface UserReport {
   timestamp: string;
 }
 
+interface RoadIncident {
+  _id: string;
+  incident_id?: string;
+  location?: {
+    coordinates?: [number, number];
+  };
+  road_name?: string;
+  district?: string;
+  condition: string;
+  severity: string;
+  status: string;
+  verification_status: string;
+  is_confirmed: boolean;
+  expires_at?: string;
+}
+
 interface Hazard {
   id: string;
   type: 'flood' | 'building-collapse' | 'fire' | 'gas-leak' | 'electric' | 'road-accident';
@@ -108,12 +124,32 @@ const HAZARD_MAP_ICONS: Record<Hazard['type'], string> = {
 // Component to update map view
 const ChangeView: React.FC<{ center: [number, number]; zoom: number }> = ({ center, zoom }) => {
   const map = useMap();
-  map.setView(center, zoom);
+  const [latitude, longitude] = center;
+  useEffect(() => {
+    map.setView([latitude, longitude], zoom);
+  }, [latitude, longitude, map, zoom]);
+  return null;
+};
+
+const FocusIncidentMarker: React.FC<{
+  point: [number, number] | null;
+  markerRef: React.MutableRefObject<L.Marker | null>;
+}> = ({ point, markerRef }) => {
+  const latitude = point?.[0];
+  const longitude = point?.[1];
+
+  useEffect(() => {
+    if (latitude === undefined || longitude === undefined) return;
+    const timer = window.setTimeout(() => markerRef.current?.openPopup(), 0);
+    return () => window.clearTimeout(timer);
+  }, [latitude, longitude, markerRef]);
+
   return null;
 };
 
 const CitizenMapPage: React.FC = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { t, i18n } = useTranslation();
   const language = i18n.resolvedLanguage === 'en' ? 'en' : 'ar';
   const formatNumber = (value: number, maximumFractionDigits = 2) =>
@@ -135,6 +171,7 @@ const CitizenMapPage: React.FC = () => {
   const [sosSignals, setSOSSignals] = useState<SOSSignal[]>([]);
   const [externalSOSSignals, setExternalSOSSignals] = useState<any[]>([]);
   const [userReports, setUserReports] = useState<UserReport[]>([]);
+  const [roadIncidents, setRoadIncidents] = useState<RoadIncident[]>([]);
   const [hazards, setHazards] = useState<Hazard[]>([]);
   const [loading, setLoading] = useState(true);
   const [locationError, setLocationError] = useState('');
@@ -144,7 +181,11 @@ const CitizenMapPage: React.FC = () => {
   const [showSOSSignals, setShowSOSSignals] = useState(true);
   const [showExternalSOS, setShowExternalSOS] = useState(true);
   const [showUserReports, setShowUserReports] = useState(true);
+  const [showRoadIncidents, setShowRoadIncidents] = useState(true);
   const [showHazards, setShowHazards] = useState(true);
+  const selectedIncidentId = searchParams.get('incident');
+  const selectedIncidentKind = searchParams.get('kind');
+  const selectedIncidentMarker = useRef<L.Marker | null>(null);
 
   useEffect(() => {
     getCurrentLocation();
@@ -154,6 +195,7 @@ const CitizenMapPage: React.FC = () => {
     fetchSOSSignals();
     fetchExternalSOSSignals();
     fetchUserReports();
+    fetchRoadIncidents();
     fetchHazards();
   }, []);
 
@@ -251,6 +293,20 @@ const CitizenMapPage: React.FC = () => {
     }
   };
 
+  const fetchRoadIncidents = async () => {
+    try {
+      const response = await axios.get(
+        `${import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000'}/api/public/road-reports`,
+        { params: { limit: 100, status: 'verified,in_progress' } }
+      );
+      if (response.data.success) {
+        setRoadIncidents(response.data.data.filter((incident: RoadIncident) => incident.is_confirmed));
+      }
+    } catch (error) {
+      console.error('Road incident fetch error:', error);
+    }
+  };
+
   const fetchHazards = async () => {
     try {
       const response = await axios.get(
@@ -326,6 +382,20 @@ const CitizenMapPage: React.FC = () => {
   const defaultCenter: [number, number] = userLocation
     ? [userLocation.lat, userLocation.lng]
     : [26.8206, 30.8025];
+  const selectedRoadIncident = selectedIncidentKind === 'road'
+    ? roadIncidents.find((incident) => (incident.incident_id || incident._id) === selectedIncidentId)
+    : undefined;
+  const selectedHazard = selectedIncidentKind !== 'road'
+    ? hazards.find((hazard) => hazard.id === selectedIncidentId)
+    : undefined;
+  const selectedCoordinates = selectedRoadIncident?.location?.coordinates;
+  const selectedPoint: [number, number] | null = selectedCoordinates
+    ? [selectedCoordinates[1], selectedCoordinates[0]]
+    : selectedHazard
+      ? [selectedHazard.location.lat, selectedHazard.location.lng]
+      : null;
+  const mapCenter = selectedPoint || defaultCenter;
+  const mapZoom = selectedPoint ? 15 : 6;
 
   return (
     <div className="min-h-screen bg-slate-50/80 flex flex-col pb-24 lg:pb-0">
@@ -360,6 +430,7 @@ const CitizenMapPage: React.FC = () => {
               fetchSOSSignals();
               fetchExternalSOSSignals();
               fetchUserReports();
+              fetchRoadIncidents();
               fetchHazards();
               toast.success(t('citizen.map.refreshSuccess'));
             }}
@@ -440,6 +511,15 @@ const CitizenMapPage: React.FC = () => {
             <label className="inline-flex items-center gap-1.5 cursor-pointer bg-slate-50 hover:bg-slate-100 border border-slate-200/80 px-3 py-1.5 rounded-xl text-xs font-medium text-slate-700">
               <input
                 type="checkbox"
+                checked={showRoadIncidents}
+                onChange={(e) => setShowRoadIncidents(e.target.checked)}
+                className="w-3.5 h-3.5 text-amber-600 rounded"
+              />
+              <span>{t('citizen.map.roadHazards')}</span>
+            </label>
+            <label className="inline-flex items-center gap-1.5 cursor-pointer bg-slate-50 hover:bg-slate-100 border border-slate-200/80 px-3 py-1.5 rounded-xl text-xs font-medium text-slate-700">
+              <input
+                type="checkbox"
                 checked={showReliefCamps}
                 onChange={(e) => setShowReliefCamps(e.target.checked)}
                 className="w-3.5 h-3.5 text-indigo-600 rounded"
@@ -461,11 +541,12 @@ const CitizenMapPage: React.FC = () => {
           </div>
         ) : (
           <MapContainer
-            center={defaultCenter}
-            zoom={6}
+            center={mapCenter}
+            zoom={mapZoom}
             style={{ height: '100%', width: '100%', minHeight: '600px' }}
           >
-            <ChangeView center={defaultCenter} zoom={6} />
+            <ChangeView center={mapCenter} zoom={mapZoom} />
+            <FocusIncidentMarker point={selectedPoint} markerRef={selectedIncidentMarker} />
             <TileLayer
               attribution={t('citizen.map.attribution')}
               url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -687,6 +768,16 @@ const CitizenMapPage: React.FC = () => {
                 <Marker
                   key={`hazard-${hazard.id}`}
                   position={[hazard.location.lat, hazard.location.lng]}
+                  ref={hazard.id === selectedIncidentId && selectedIncidentKind !== 'road'
+                    ? selectedIncidentMarker
+                    : undefined}
+                  eventHandlers={hazard.id === selectedIncidentId && selectedIncidentKind !== 'road'
+                    ? {
+                      add(event) {
+                        window.setTimeout(() => event.target.openPopup(), 0);
+                      }
+                    }
+                    : undefined}
                   icon={createCustomIcon(
                     hazard.type === 'flood' ? '#2563eb' : hazard.type === 'electric' ? '#f59e0b' : '#e11d48',
                     HAZARD_MAP_ICONS[hazard.type]
@@ -704,6 +795,40 @@ const CitizenMapPage: React.FC = () => {
                   </Popup>
                 </Marker>
               ))}
+
+            {showRoadIncidents &&
+              roadIncidents.map((incident) => {
+                const coordinates = incident.location?.coordinates;
+                if (!coordinates || coordinates.length !== 2) return null;
+                const incidentId = incident.incident_id || incident._id;
+                return (
+                  <Marker
+                    key={`road-incident-${incidentId}`}
+                    position={[coordinates[1], coordinates[0]]}
+                    ref={incidentId === selectedIncidentId && selectedIncidentKind === 'road'
+                      ? selectedIncidentMarker
+                      : undefined}
+                    eventHandlers={incidentId === selectedIncidentId && selectedIncidentKind === 'road'
+                      ? {
+                        add(event) {
+                          window.setTimeout(() => event.target.openPopup(), 0);
+                        }
+                      }
+                      : undefined}
+                    icon={createCustomIcon(getSeverityColor(incident.severity), '🚧')}
+                  >
+                    <Popup>
+                      <div className="min-w-[180px]">
+                        <h3 className="font-bold text-slate-900">{t('citizen.map.roadHazards')}</h3>
+                        <p className="mt-1 text-sm text-slate-700">
+                          {incident.road_name || incident.district || t('citizen.map.locationUnavailableShort')}
+                        </p>
+                        <p className="mt-1 text-xs text-slate-500">{localizedStatus(incident.status)}</p>
+                      </div>
+                    </Popup>
+                  </Marker>
+                );
+              })}
 
             {/* Relief Camps */}
             {showReliefCamps &&

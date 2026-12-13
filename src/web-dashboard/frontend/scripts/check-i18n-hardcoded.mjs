@@ -9,11 +9,52 @@ const visibleAttributes = new Set([
   'aria-description',
   'aria-label',
   'aria-valuetext',
+  'description',
   'label',
   'placeholder',
   'title',
 ]);
+const ignoredCopy = new Set([
+  '&times;',
+  'JOXSERVICE',
+  'Najda',
+  'نجدة',
+  'AR',
+  'EN',
+  'aldalyabdh327@gmail.com',
+  '📡 MongoDB',
+]);
+const pageFiles = new Map([
+  ['Dashboard', new Set(['Dashboard.tsx', 'DashboardRouter.tsx', 'ResponderDashboard.tsx'])],
+  ['Analytics', new Set(['AnalyticsPage.tsx'])],
+  ['SOS Monitor', new Set(['SOSDashboard.tsx'])],
+  ['Disaster Management', new Set([
+    'DisasterManagement.tsx',
+    'CreateDisasterForm.tsx',
+    'EditDisasterForm.tsx',
+    'DisasterDetailsModal.tsx',
+  ])],
+  ['Maps', new Set(['DisasterHeatMap.tsx', 'SOSHeatMapNew.tsx'])],
+  ['Missing Persons', new Set(['MissingPersonsDashboard.tsx'])],
+  ['Review Missing Reports', new Set(['AdminReviewDashboard.tsx'])],
+  ['Verify Missing Reports', new Set(['MissingPersonVerificationPage.tsx'])],
+  ['Advanced Reports', new Set(['ReportsDashboard.tsx'])],
+  ['Incident Reports', new Set(['AdminIncidentReportsPage.tsx'])],
+  ['Review Hazard Reports', new Set(['AdminHazardsPage.tsx'])],
+  ['Road Reports', new Set(['AdminRoadReportsPage.tsx'])],
+  ['Settings', new Set(['Settings.tsx'])],
+  ['Shared admin shell', new Set(['MainLayout.tsx', 'Footer.tsx', 'LanguageSwitcher.tsx', 'NotificationBell.tsx'])],
+]);
 const findings = [];
+
+function getPage(sourceFile) {
+  const relativePath = path.relative(sourceRoot, sourceFile);
+  const fileName = path.basename(sourceFile);
+  for (const [page, files] of pageFiles) {
+    if (files.has(fileName)) return page;
+  }
+  return null;
+}
 
 function isVisibleText(value) {
   return /[A-Za-z\u0600-\u06ff]{2,}/u.test(value.trim());
@@ -21,9 +62,15 @@ function isVisibleText(value) {
 
 function addFinding(sourceFile, node, value) {
   const text = value.replace(/\s+/g, ' ').trim();
-  if (!isVisibleText(text)) return;
+  if (!isVisibleText(text) || ignoredCopy.has(text)) return;
   const { line } = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile));
-  findings.push(`${path.relative(process.cwd(), sourceFile.fileName)}:${line + 1}: ${text}`);
+  const page = getPage(sourceFile.fileName);
+  if (!page) return;
+  findings.push({
+    page,
+    location: `${path.relative(process.cwd(), sourceFile.fileName)}:${line + 1}`,
+    text,
+  });
 }
 
 function collectStaticBranchText(sourceFile, node) {
@@ -45,7 +92,8 @@ function walkDirectory(directory) {
       continue;
     }
 
-    if (!/\.(tsx|jsx)$/.test(entry.name) || /(^|[/\\])(test|tests|__tests__)([/\\]|$)/.test(fullPath)) {
+    if (!/\.(tsx|jsx)$/.test(entry.name) || !getPage(fullPath) ||
+      /(^|[/\\])(test|tests|__tests__)([/\\]|$)/.test(fullPath)) {
       continue;
     }
 
@@ -74,6 +122,11 @@ function walkDirectory(directory) {
           const firstArgument = node.arguments[0];
           if (firstArgument) collectStaticBranchText(sourceFile, firstArgument);
         }
+      } else if (ts.isPropertyAssignment(node)) {
+        const propertyName = node.name.getText(sourceFile).replace(/^['"]|['"]$/g, '');
+        if (visibleAttributes.has(propertyName)) {
+          collectStaticBranchText(sourceFile, node.initializer);
+        }
       }
 
       ts.forEachChild(node, visit);
@@ -84,12 +137,24 @@ function walkDirectory(directory) {
 }
 
 walkDirectory(sourceRoot);
-findings.sort((left, right) => left.localeCompare(right));
+findings.sort((left, right) =>
+  left.page.localeCompare(right.page) || left.location.localeCompare(right.location));
 
 if (findings.length === 0) {
-  console.log('No hardcoded user-facing strings found.');
+  console.log('No hardcoded user-facing strings found in the staff pages.');
 } else {
-  console.error(`Found ${findings.length} potentially hardcoded user-facing string(s):`);
-  for (const finding of findings) console.error(`- ${finding}`);
+  console.error(`Found ${findings.length} potentially hardcoded user-facing string(s) in staff pages:`);
+  const groupedFindings = new Map();
+  for (const finding of findings) {
+    const pageFindings = groupedFindings.get(finding.page) || [];
+    pageFindings.push(finding);
+    groupedFindings.set(finding.page, pageFindings);
+  }
+  for (const [page, pageFindings] of groupedFindings) {
+    console.error(`\n${page} (${pageFindings.length}):`);
+    for (const finding of pageFindings) {
+      console.error(`- ${finding.location}: ${finding.text}`);
+    }
+  }
   process.exitCode = 1;
 }

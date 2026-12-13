@@ -97,7 +97,7 @@ const Footer: React.FC = () => {
         <div className="border-t border-slate-800/80 pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-400">
           <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-2 gap-y-1">
             <span className="inline-flex items-center gap-1 whitespace-nowrap">
-              {t('footer.madeWith')} <Heart className="w-3.5 h-3.5 text-rose-500 fill-current" /> by JOXSERVICE
+              {t('footer.madeWith')} <Heart className="w-3.5 h-3.5 text-rose-500 fill-current" /> {t('footer.by')} JOXSERVICE
             </span>
             <span className="hidden sm:inline text-slate-600">•</span>
             <a

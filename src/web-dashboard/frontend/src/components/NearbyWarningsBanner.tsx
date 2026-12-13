@@ -1,17 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import axios from 'axios';
-import { AlertTriangle, MapPin, Phone } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { ChevronDown, ChevronUp, MapPin } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { MapContainer, Marker, TileLayer, useMap, useMapEvents } from 'react-leaflet';
-import L from 'leaflet';
-import 'leaflet/dist/leaflet.css';
-import { getSavedGasEmergencyCallNumber } from './gasCompany';
+import { citizenAuthService } from '../services/citizenAuthService';
 
-type HazardType = 'flood' | 'building-collapse' | 'fire' | 'gas-leak' | 'electric' | 'road-accident';
-type NearbyQuery = { lat: number; lng: number };
-type SearchState = 'idle' | 'loading' | 'ready' | 'error';
-type LocationState = 'checking' | 'locating' | 'located' | 'approximate' | 'country' | 'manual' | 'error';
+type HazardType = 'flood' | 'building-collapse' | 'fire' | 'gas-leak' | 'electric' | 'road-accident' | 'road-hazard';
+type DangerLevel = 'low' | 'medium' | 'high' | 'critical';
 type LocationPoint = { lat: number; lng: number };
 
 interface NearbyHazard {
@@ -19,544 +14,265 @@ interface NearbyHazard {
   type: HazardType;
   area: string;
   confirmed_at: string;
-}
-
-interface PinMapEventsProps {
-  point: LocationPoint | null;
-  onSelect: (point: LocationPoint) => void;
+  distance_m: number;
+  danger_level: DangerLevel;
+  water_depth?: number;
 }
 
 interface NearbyResponse {
   success: boolean;
-  data: unknown;
-  scope?: 'point' | 'approximate' | 'country' | 'governorate';
-  location?: { kind: 'approximate'; label: string; radius_km: number } | null;
+  data: NearbyHazard[];
 }
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000';
-const EGYPT_CENTER: [number, number] = [26.8206, 30.8025];
-const PRIORITY_TYPES = new Set<HazardType>(['electric', 'gas-leak']);
-const HAZARD_TYPES: HazardType[] = [
-  'flood', 'building-collapse', 'fire', 'gas-leak', 'electric', 'road-accident'
-];
-const LOCATION_ICON = L.divIcon({
-  className: 'najda-nearby-location-pin',
-  html: '<div style="width:28px;height:28px;border:3px solid white;border-radius:50% 50% 50% 0;background:#4f46e5;transform:rotate(-45deg);box-shadow:0 2px 6px #0005"></div>',
-  iconSize: [28, 28],
-  iconAnchor: [14, 28],
-});
-
-const isNearbyHazard = (value: unknown): value is NearbyHazard => {
-  if (typeof value !== 'object' || value === null) return false;
-  const hazard = value as Partial<NearbyHazard>;
-  return typeof hazard.id === 'string' &&
-    typeof hazard.type === 'string' &&
-    HAZARD_TYPES.includes(hazard.type as HazardType) &&
-    typeof hazard.area === 'string' &&
-    typeof hazard.confirmed_at === 'string';
+const HAZARD_ICONS: Record<HazardType, string> = {
+  electric: '⚡',
+  'gas-leak': '💨',
+  flood: '🌧️',
+  'building-collapse': '🏚️',
+  fire: '🔥',
+  'road-accident': '🚗',
+  'road-hazard': '🚧'
 };
-
-const isEgyptLocation = ({ lat, lng }: LocationPoint) =>
-  Number.isFinite(lat) &&
-  Number.isFinite(lng) &&
-  lat >= 22 &&
-  lat <= 32.2 &&
-  lng >= 24.5 &&
-  lng <= 36.9;
-
-const distanceMeters = (first: LocationPoint, second: LocationPoint) => {
-  const radians = (degrees: number) => degrees * Math.PI / 180;
-  const latitudeDelta = radians(second.lat - first.lat);
-  const longitudeDelta = radians(second.lng - first.lng);
-  const haversine = Math.sin(latitudeDelta / 2) ** 2 +
-    Math.cos(radians(first.lat)) * Math.cos(radians(second.lat)) *
-    Math.sin(longitudeDelta / 2) ** 2;
-  return 6_371_000 * 2 * Math.atan2(Math.sqrt(haversine), Math.sqrt(1 - haversine));
+const DANGER_COLORS: Record<DangerLevel, string> = {
+  low: 'border-sky-300 bg-sky-50 text-sky-900',
+  medium: 'border-amber-300 bg-amber-50 text-amber-950',
+  high: 'border-orange-300 bg-orange-50 text-orange-950',
+  critical: 'border-red-300 bg-red-50 text-red-950'
 };
 
 const formatTimeSince = (timestamp: string, language: string) => {
   const confirmedAt = Date.parse(timestamp);
   if (!Number.isFinite(confirmedAt)) return '';
-
   const elapsedSeconds = Math.max(0, (Date.now() - confirmedAt) / 1000);
   const formatter = new Intl.RelativeTimeFormat(language === 'ar' ? 'ar-EG' : 'en', { numeric: 'auto' });
   if (elapsedSeconds < 60) return formatter.format(0, 'second');
-  if (elapsedSeconds < 60 * 60) return formatter.format(-Math.floor(elapsedSeconds / 60), 'minute');
-  if (elapsedSeconds < 24 * 60 * 60) return formatter.format(-Math.floor(elapsedSeconds / (60 * 60)), 'hour');
-  return formatter.format(-Math.floor(elapsedSeconds / (24 * 60 * 60)), 'day');
+  if (elapsedSeconds < 3600) return formatter.format(-Math.floor(elapsedSeconds / 60), 'minute');
+  if (elapsedSeconds < 86400) return formatter.format(-Math.floor(elapsedSeconds / 3600), 'hour');
+  return formatter.format(-Math.floor(elapsedSeconds / 86400), 'day');
 };
 
-const PinMapEvents: React.FC<PinMapEventsProps> = ({ point, onSelect }) => {
-  const map = useMap();
-
-  useEffect(() => {
-    if (point) map.flyTo([point.lat, point.lng], Math.max(map.getZoom(), 13));
-  }, [map, point]);
-
-  useMapEvents({
-    click(event) {
-      onSelect({ lat: event.latlng.lat, lng: event.latlng.lng });
-    },
+const formatDistance = (distanceMeters: number, language: string) => {
+  const formatter = new Intl.NumberFormat(language === 'ar' ? 'ar-EG' : 'en', {
+    maximumFractionDigits: distanceMeters >= 1000 ? 1 : 0
   });
-
-  return null;
+  return distanceMeters >= 1000
+    ? `${formatter.format(distanceMeters / 1000)} ${language === 'ar' ? 'كم' : 'km'}`
+    : `${formatter.format(distanceMeters)} ${language === 'ar' ? 'م' : 'm'}`;
 };
 
 const NearbyWarningsBanner: React.FC = () => {
+  const navigate = useNavigate();
   const { t, i18n } = useTranslation();
-  const [searchState, setSearchState] = useState<SearchState>('idle');
-  const [locationState, setLocationState] = useState<LocationState>('checking');
-  const [permissionPromptShown, setPermissionPromptShown] = useState(false);
-  const [locationNotice, setLocationNotice] = useState<string | null>(null);
-  const [approximateArea, setApproximateArea] = useState('');
-  const [manualOpen, setManualOpen] = useState(false);
-  const [manualPoint, setManualPoint] = useState<LocationPoint | null>(null);
+  const [token, setToken] = useState(() => citizenAuthService.getToken());
+  const [point, setPoint] = useState<LocationPoint | null>(null);
   const [hazards, setHazards] = useState<NearbyHazard[]>([]);
-  const [isReadingLocation, setIsReadingLocation] = useState(true);
+  const [loading, setLoading] = useState(() => Boolean(citizenAuthService.getToken()));
+  const [error, setError] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const locationRequested = useRef(false);
-  const manualOverride = useRef(false);
-  const latestAutomaticPoint = useRef<LocationPoint | null>(null);
-  const lastWatchUpdateAt = useRef(0);
-  const watchId = useRef<number | null>(null);
-  const watchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pendingWatchPosition = useRef<GeolocationPosition | null>(null);
-  const nearbyRequestId = useRef(0);
-  const lastNearbyRequest = useRef<{ query?: NearbyQuery; fromIpFallback: boolean } | null>(null);
-  const permissionQuery = useRef<Promise<PermissionStatus> | null>(null);
   const language = i18n.resolvedLanguage === 'en' ? 'en' : 'ar';
 
-  const fetchHazards = useCallback(async (query?: NearbyQuery, fromIpFallback = false) => {
-    const requestId = ++nearbyRequestId.current;
-    lastNearbyRequest.current = { query, fromIpFallback };
-    setSearchState('loading');
+  const loadNearby = useCallback(async (location: LocationPoint, authToken: string) => {
+    setLoading(true);
+    setError(false);
     try {
-      const response = await axios.get<NearbyResponse>(`${API_BASE_URL}/api/public/hazards/nearby`, {
-        params: query,
-      });
+      const response = await axios.post<NearbyResponse>(
+        `${API_BASE_URL}/api/hazards/nearby`,
+        location,
+        { headers: { Authorization: `Bearer ${authToken}` } }
+      );
       if (!response.data?.success || !Array.isArray(response.data.data)) {
         throw new Error('Nearby hazards response has an invalid shape.');
       }
-
-      const publicHazards = response.data.data.filter(isNearbyHazard);
-      publicHazards.sort((first, second) =>
-        Number(PRIORITY_TYPES.has(second.type)) - Number(PRIORITY_TYPES.has(first.type))
-      );
-      if (requestId !== nearbyRequestId.current) return false;
-      setHazards(publicHazards.slice(0, 3));
-      setSearchState('ready');
-
-      if (fromIpFallback && !manualOverride.current) {
-        if (response.data.scope === 'approximate' &&
-            response.data.location?.kind === 'approximate' &&
-            typeof response.data.location.label === 'string' &&
-            response.data.location.label.trim() &&
-            response.data.location.radius_km === 10) {
-          setApproximateArea(response.data.location.label);
-          setLocationState('approximate');
-        } else {
-          setApproximateArea('');
-          setLocationState('country');
-        }
-        setIsReadingLocation(false);
+      setHazards(response.data.data.slice(0, 5));
+    } catch (requestError) {
+      if (axios.isAxiosError(requestError) && requestError.response?.status === 401) {
+        citizenAuthService.logout();
+        setToken(null);
       }
-      return true;
+      setError(true);
+      console.error('Could not load nearby warnings.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const detectLocation = useCallback(async () => {
+    const authToken = citizenAuthService.getToken();
+    if (!authToken) {
+      setToken(null);
+      return;
+    }
+    setToken(authToken);
+    setError(false);
+    setLoading(true);
+    try {
+      const profile = await citizenAuthService.getProfile();
+      if (!profile.success || !profile.citizen) {
+        citizenAuthService.logout();
+        setToken(null);
+        setLoading(false);
+        return;
+      }
     } catch {
-      if (requestId !== nearbyRequestId.current) return false;
-      setSearchState('error');
-      if (fromIpFallback && !manualOverride.current && !latestAutomaticPoint.current) {
-        setLocationState('country');
-        setIsReadingLocation(false);
-      }
-      console.error('Could not load nearby public hazards.');
-      return false;
-    }
-  }, []);
-
-  const fallbackToIp = useCallback((notice?: string) => {
-    if (manualOverride.current) return;
-    setPermissionPromptShown(false);
-    setLocationNotice(notice || null);
-    setLocationState('locating');
-    setIsReadingLocation(true);
-    void fetchHazards(undefined, true);
-  }, [fetchHazards]);
-
-  const stopWatching = useCallback(() => {
-    if (watchId.current !== null && navigator.geolocation) {
-      navigator.geolocation.clearWatch(watchId.current);
-      watchId.current = null;
-    }
-    if (watchTimer.current !== null) {
-      clearTimeout(watchTimer.current);
-      watchTimer.current = null;
-    }
-    pendingWatchPosition.current = null;
-  }, []);
-
-  const applyAutomaticPosition = useCallback((position: GeolocationPosition) => {
-    if (manualOverride.current) return false;
-    const point = { lat: position.coords.latitude, lng: position.coords.longitude };
-    if (!isEgyptLocation(point)) return false;
-
-    latestAutomaticPoint.current = point;
-    lastWatchUpdateAt.current = Date.now();
-    setPermissionPromptShown(false);
-    setApproximateArea('');
-    setLocationState('located');
-    setLocationNotice(null);
-    setIsReadingLocation(false);
-    void fetchHazards(point);
-    return true;
-  }, [fetchHazards]);
-
-  const applyWatchedPosition = useCallback((position: GeolocationPosition) => {
-    if (manualOverride.current) return;
-    const point = { lat: position.coords.latitude, lng: position.coords.longitude };
-    const previousPoint = latestAutomaticPoint.current;
-    if (!isEgyptLocation(point) || !previousPoint || distanceMeters(previousPoint, point) <= 300) return;
-
-    const apply = (nextPosition: GeolocationPosition) => {
-      watchTimer.current = null;
-      pendingWatchPosition.current = null;
-      if (!manualOverride.current) applyAutomaticPosition(nextPosition);
-    };
-    const elapsed = Date.now() - lastWatchUpdateAt.current;
-    if (elapsed >= 5000) {
-      apply(position);
+      setLoading(false);
+      setError(true);
       return;
     }
-
-    pendingWatchPosition.current = position;
-    if (watchTimer.current === null) {
-      watchTimer.current = setTimeout(() => {
-        if (pendingWatchPosition.current) apply(pendingWatchPosition.current);
-      }, 5000 - elapsed);
-    }
-  }, [applyAutomaticPosition]);
-
-  const startWatching = useCallback(() => {
-    if (!navigator.geolocation || watchId.current !== null || manualOverride.current) return;
-    watchId.current = navigator.geolocation.watchPosition(
-      applyWatchedPosition,
-      (error) => {
-        if (error.code === 1 && !manualOverride.current) stopWatching();
-      },
-      { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 }
-    );
-  }, [applyWatchedPosition, stopWatching]);
-
-  const requestLocation = useCallback((initialAttempt: 'high' | 'retry') => {
-    if (locationRequested.current || manualOverride.current) return;
-    locationRequested.current = true;
-
     if (!navigator.geolocation) {
-      fallbackToIp();
+      setLoading(false);
+      setError(true);
       return;
     }
-
-    setLocationState(initialAttempt === 'high' ? 'locating' : 'checking');
-    setIsReadingLocation(true);
-
-    const readPosition = (retry: boolean) => {
-      const options: PositionOptions = retry || initialAttempt === 'retry'
-        ? { enableHighAccuracy: false, maximumAge: 60000, timeout: 15000 }
-        : { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 };
-
-      try {
-        navigator.geolocation.getCurrentPosition(
-          (position) => {
-            if (manualOverride.current) return;
-            if (applyAutomaticPosition(position)) {
-              startWatching();
-            } else {
-              fallbackToIp();
-            }
-          },
-          () => {
-            if (manualOverride.current) return;
-            if (!retry && initialAttempt === 'high') {
-              readPosition(true);
-              return;
-            }
-            fallbackToIp();
-          },
-          options
-        );
-      } catch {
-        if (!retry && initialAttempt === 'high') {
-          readPosition(true);
-          return;
-        }
-        fallbackToIp();
-      }
-    };
-
-    readPosition(false);
-  }, [applyAutomaticPosition, fallbackToIp, startWatching]);
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const detectedPoint = {
+          lat: position.coords.latitude,
+          lng: position.coords.longitude
+        };
+        setPoint(detectedPoint);
+        void loadNearby(detectedPoint, authToken);
+      },
+      () => {
+        setLoading(false);
+        setError(true);
+      },
+      { enableHighAccuracy: true, maximumAge: 60_000, timeout: 15_000 }
+    );
+  }, [loadNearby]);
 
   useEffect(() => {
-    let cancelled = false;
-    let permissionStatus: PermissionStatus | null = null;
+    if (!token || locationRequested.current) return;
+    locationRequested.current = true;
+    detectLocation();
+  }, [detectLocation, token]);
 
-    const initializeLocation = async () => {
-      if (!window.isSecureContext) {
-        fallbackToIp('citizen.home.nearby.insecureContext');
-        return;
-      }
-
-      if (!navigator.permissions?.query) {
-        requestLocation('high');
-        return;
-      }
-
-      try {
-        permissionQuery.current ??= navigator.permissions.query({ name: 'geolocation' });
-        const status = await permissionQuery.current;
-        if (cancelled) return;
-        permissionStatus = status;
-        status.onchange = () => {
-          if (cancelled || manualOverride.current || status.state !== 'denied') return;
-          stopWatching();
-          if (!locationRequested.current) requestLocation('retry');
-        };
-
-        if (status.state === 'denied') {
-          requestLocation('retry');
-        } else {
-          if (status.state === 'prompt') {
-            setPermissionPromptShown(true);
-            requestLocation('high');
-          } else {
-            requestLocation('high');
-          }
-        }
-      } catch {
-        if (!cancelled) requestLocation('high');
-      }
-    };
-
-    void initializeLocation();
-    return () => {
-      cancelled = true;
-      if (permissionStatus) permissionStatus.onchange = null;
-      stopWatching();
-    };
-  }, [fallbackToIp, requestLocation, stopWatching]);
-
-  const chooseManualLocation = (point: LocationPoint) => {
-    if (!isEgyptLocation(point)) return;
-    manualOverride.current = true;
-    stopWatching();
-    setManualPoint(point);
-    setApproximateArea('');
-    setLocationState('manual');
-    setLocationNotice(null);
-    setIsReadingLocation(false);
-    void fetchHazards(point);
+  const openIncident = (hazard: NearbyHazard) => {
+    const kind = hazard.type === 'road-hazard' ? 'road' : 'hazard';
+    navigate(`/citizen/map?incident=${encodeURIComponent(hazard.id)}&kind=${kind}`);
   };
 
-  const retryNearby = () => {
-    const lastRequest = lastNearbyRequest.current;
-    if (!lastRequest) return;
-    void fetchHazards(lastRequest.query, lastRequest.fromIpFallback);
-  };
+  const hazardLabel = (hazard: NearbyHazard) => hazard.type === 'road-hazard'
+    ? t('citizen.home.nearby.roadHazard')
+    : t(`citizen.map.hazards.${hazard.type}`, { defaultValue: t('citizen.home.nearby.unknownType') });
 
-  const getCallNumber = (type: HazardType) =>
-    type === 'electric' ? '121' : getSavedGasEmergencyCallNumber();
+  if (!token) {
+    return (
+      <section className="flex min-h-14 items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2">
+        <p className="text-sm font-semibold text-slate-700">{t('citizen.home.nearby.loginPrompt')}</p>
+        <button
+          type="button"
+          onClick={() => navigate('/citizen/login')}
+          className="shrink-0 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-bold text-white hover:bg-indigo-700"
+        >
+          {t('auth.login')}
+        </button>
+      </section>
+    );
+  }
 
-  const mapPoint = manualPoint ?? latestAutomaticPoint.current;
+  if (!loading && !error && point && hazards.length === 0) {
+    return (
+      <p className="py-2 text-sm text-slate-600" role="status">
+        {t('citizen.home.nearby.noResults')}
+      </p>
+    );
+  }
 
-  const locationSummary = (() => {
-    if (locationState === 'located') {
-      return t('citizen.home.nearby.youAreAt', { area: t('citizen.home.nearby.currentLocation') });
-    }
-    if (locationState === 'manual') {
-      return t('citizen.home.nearby.youAreAt', { area: t('citizen.home.nearby.mapSelected') });
-    }
-    if (locationState === 'approximate') {
-      return t('citizen.home.nearby.approximateLocation', { area: approximateArea });
-    }
-    if (locationState === 'country') return t('citizen.home.nearby.locationUnresolved');
-    if (locationState === 'error') return t('citizen.home.nearby.error');
-    return null;
-  })();
+  const topHazard = hazards[0];
+  const toggleLabel = hazards.length === 1
+    ? t('citizen.home.nearby.count_one', { count: 1 })
+    : t('citizen.home.nearby.count', { count: hazards.length });
 
   return (
-    <section
-      aria-labelledby="nearby-warnings-heading"
-      className="rounded-3xl border border-sky-200 bg-gradient-to-br from-sky-50 to-white p-5 shadow-sm sm:p-6"
-    >
-      <div className="flex items-start gap-3">
-        <AlertTriangle className="mt-1 h-6 w-6 shrink-0 text-sky-700" aria-hidden="true" />
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <h2 id="nearby-warnings-heading" className="text-lg font-extrabold text-slate-950">
-                {t('citizen.home.nearby.title')}
-              </h2>
-              <p className="mt-1 text-sm leading-6 text-slate-600">{t('citizen.home.nearby.description')}</p>
-            </div>
-          </div>
+    <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+      <div className="flex min-h-14 items-center gap-2 px-2.5 py-1.5">
+        <button
+          type="button"
+          aria-expanded={expanded}
+          aria-label={toggleLabel}
+          onClick={() => setExpanded((value) => !value)}
+          className="flex min-w-0 flex-1 items-center gap-2 text-start"
+        >
+          <MapPin className="h-4 w-4 shrink-0 text-indigo-600" aria-hidden="true" />
+          <span className="min-w-0 truncate text-xs font-semibold text-slate-600">
+            {topHazard?.area || t('citizen.home.nearby.currentArea')}
+          </span>
+          <span className="shrink-0 text-xs font-extrabold text-slate-900">{toggleLabel}</span>
+          {expanded
+            ? <ChevronUp className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
+            : <ChevronDown className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />}
+        </button>
+        {topHazard && (
+          <button
+            type="button"
+            onClick={() => openIncident(topHazard)}
+            className={`inline-flex max-w-[42%] shrink-0 items-center gap-1 truncate rounded-full border px-2 py-1 text-[11px] font-bold ${DANGER_COLORS[topHazard.danger_level]}`}
+          >
+            <span aria-hidden="true">{HAZARD_ICONS[topHazard.type]}</span>
+            <span className="truncate">{hazardLabel(topHazard)}</span>
+            <span className="whitespace-nowrap" dir="auto">{formatDistance(topHazard.distance_m, language)}</span>
+          </button>
+        )}
+      </div>
 
-          {permissionPromptShown && (
-            <p className="mt-3 text-sm text-slate-700" role="status">
-              {t('citizen.home.nearby.permissionPrompt')}
-            </p>
-          )}
+      {loading && (
+        <p className="border-t border-slate-100 px-3 py-2 text-xs text-slate-500" role="status">
+          {t('citizen.home.nearby.loading')}
+        </p>
+      )}
+      {error && (
+        <div className="flex items-center justify-between gap-2 border-t border-slate-100 px-3 py-2" role="alert">
+          <p className="text-xs font-semibold text-red-700">{t('citizen.home.nearby.error')}</p>
+          <button
+            type="button"
+            onClick={() => point ? void loadNearby(point, token) : detectLocation()}
+            className="rounded-md border border-red-300 px-2.5 py-1 text-xs font-bold text-red-800 hover:bg-red-50"
+          >
+            {t('citizen.home.nearby.retry')}
+          </button>
+        </div>
+      )}
 
-          {isReadingLocation && (
-            <div className="mt-4 flex items-center gap-3" role="status" aria-label={t('citizen.home.nearby.locating')}>
-              <span className="h-5 w-5 animate-spin rounded-full border-2 border-indigo-600 border-t-transparent" aria-hidden="true" />
-              <div className="flex-1">
-                <p className="text-sm font-semibold text-slate-700">{t('citizen.home.nearby.locating')}</p>
-                <div className="mt-2 h-2 w-3/4 animate-pulse rounded bg-slate-200" />
-                <div className="mt-1.5 h-2 w-1/2 animate-pulse rounded bg-slate-200" />
-              </div>
-            </div>
-          )}
-
-          {locationSummary && (
-            <p
-              className={`mt-3 text-sm font-semibold ${locationState === 'error' || locationState === 'country' ? 'text-amber-900' : 'text-slate-800'}`}
-              role="status"
-              aria-live="polite"
-            >
-              {locationSummary}
-            </p>
-          )}
-
-          {locationNotice && (
-            <p className="mt-2 text-xs text-amber-900" role="status">
-              {t(locationNotice)}
-            </p>
-          )}
-
-          {(locationState === 'located' || locationState === 'manual' ||
-            locationState === 'approximate' || locationState === 'country' ||
-            locationState === 'error') && (
-            <button
-              type="button"
-              onClick={() => setManualOpen((open) => !open)}
-              className="mt-2 text-xs font-semibold text-indigo-800 underline underline-offset-2"
-            >
-              {t('citizen.home.nearby.preciseLocation')}
-            </button>
-          )}
-
-          {manualOpen && (
-            <div className="mt-3">
-              <p className="mb-2 text-xs text-slate-600">{t('citizen.home.nearby.pinHelp')}</p>
-              <div className="relative h-48 overflow-hidden rounded-xl border border-slate-200">
-                <MapContainer
-                  center={mapPoint ? [mapPoint.lat, mapPoint.lng] : EGYPT_CENTER}
-                  zoom={mapPoint ? 15 : 5}
-                  className="h-full w-full"
-                  aria-label={t('citizen.home.nearby.mapLabel')}
-                >
-                  <TileLayer
-                    url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-                    attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-                  />
-                  <PinMapEvents point={mapPoint} onSelect={chooseManualLocation} />
-                  {mapPoint && (
-                    <Marker
-                      position={[mapPoint.lat, mapPoint.lng]}
-                      icon={LOCATION_ICON}
-                      draggable
-                      eventHandlers={{
-                        dragend(event) {
-                          const point = (event.target as L.Marker).getLatLng();
-                          chooseManualLocation({ lat: point.lat, lng: point.lng });
-                        },
-                      }}
-                    />
-                  )}
-                </MapContainer>
-                <span className="pointer-events-none absolute start-2 top-2 z-[1000] rounded-md bg-white/90 px-2 py-1 text-[11px] font-semibold text-slate-600">
-                  {t('citizen.home.nearby.localMapNotice')}
-                </span>
-              </div>
-            </div>
-          )}
-
-          {searchState === 'loading' && !isReadingLocation && (
-            <p className="mt-4 text-sm font-semibold text-slate-700" role="status" aria-live="polite">
-              {t('citizen.home.nearby.loading')}
-            </p>
-          )}
-
-          {searchState === 'error' && (
-            <div className="mt-4 flex flex-wrap items-center gap-3" role="alert">
-              <p className="text-sm font-semibold text-red-700">
-                {t('citizen.home.nearby.error')}
-              </p>
+      {expanded && hazards.length > 0 && (
+        <ul className="max-h-64 space-y-1 overflow-y-auto border-t border-slate-100 p-2" aria-label={t('citizen.home.nearby.title')}>
+          {hazards.map((hazard) => (
+            <li key={`${hazard.type}-${hazard.id}`}>
               <button
                 type="button"
-                onClick={retryNearby}
-                className="rounded-lg border border-red-300 px-3 py-1.5 text-sm font-semibold text-red-800 hover:bg-red-50"
+                onClick={() => openIncident(hazard)}
+                className={`flex w-full items-center gap-2 rounded-lg border px-2.5 py-2 text-start ${DANGER_COLORS[hazard.danger_level]}`}
               >
-                {t('citizen.home.nearby.retry')}
+                <span className="shrink-0 text-base" aria-hidden="true">{HAZARD_ICONS[hazard.type]}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-xs font-bold">{hazardLabel(hazard)}</span>
+                  <span className="block truncate text-[11px] opacity-80">
+                    {hazard.area || t('citizen.home.nearby.areaUnavailable')}
+                  </span>
+                  {hazard.type === 'flood' && (
+                    <span className="block text-[11px] font-semibold">
+                      {t('citizen.home.nearby.waterDepth', {
+                        depth: typeof hazard.water_depth === 'number' && Number.isFinite(hazard.water_depth)
+                          ? `${new Intl.NumberFormat(language).format(hazard.water_depth)} ${language === 'ar' ? 'م' : 'm'}`
+                          : t('citizen.home.nearby.depthUnavailable')
+                      })}
+                    </span>
+                  )}
+                  <span className="block text-[11px] opacity-80">
+                    {t('citizen.home.nearby.confirmedAgo', {
+                      time: formatTimeSince(hazard.confirmed_at, language)
+                    })}
+                  </span>
+                </span>
+                <span className="shrink-0 text-[11px] font-bold" dir="auto">
+                  {t('citizen.home.nearby.distance', { distance: formatDistance(hazard.distance_m, language) })}
+                </span>
               </button>
-            </div>
-          )}
-
-          {searchState === 'ready' && (
-            hazards.length === 0 ? (
-              <p className="mt-4 rounded-xl bg-white/80 px-3 py-3 text-sm text-slate-700" role="status">
-                {t(locationState === 'country' ? 'citizen.home.nearby.noCountryResults' : 'citizen.home.nearby.noResults')}
-              </p>
-            ) : (
-              <ul className="mt-4 space-y-3" aria-label={t('citizen.home.nearby.title')}>
-                {hazards.map((hazard) => {
-                  const hasCallButton = hazard.type === 'electric' || hazard.type === 'gas-leak';
-                  const callNumber = hasCallButton ? getCallNumber(hazard.type) : '';
-                  const callLabel = hazard.type === 'electric'
-                    ? 'citizen.home.nearby.callElectricity'
-                    : 'citizen.home.nearby.callGas';
-
-                  return (
-                    <li key={hazard.id} className="rounded-2xl border border-slate-200 bg-white p-4">
-                      <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <p className="font-bold text-slate-900">
-                            {t(`citizen.map.hazards.${hazard.type}`, { defaultValue: t('citizen.home.nearby.unknownType') })}
-                          </p>
-                          <p className="mt-1 text-sm text-slate-700">
-                            {hazard.area || t('citizen.home.nearby.areaUnavailable')}
-                          </p>
-                          <p className="mt-1 text-xs text-slate-500">
-                            {t('citizen.home.nearby.confirmedAgo', {
-                              time: formatTimeSince(hazard.confirmed_at, language)
-                            })}
-                          </p>
-                        </div>
-                        <div className="flex flex-wrap gap-2">
-                          {hasCallButton && (
-                            <a
-                              href={`tel:${callNumber}`}
-                              className="inline-flex items-center gap-1.5 rounded-lg bg-red-50 px-3 py-2 text-sm font-bold text-red-800 hover:bg-red-100"
-                            >
-                              <Phone className="h-4 w-4" aria-hidden="true" />
-                              {t(callLabel)} <span dir="ltr">{callNumber}</span>
-                            </a>
-                          )}
-                          <Link
-                            to="/citizen/map"
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-                          >
-                            <MapPin className="h-4 w-4" aria-hidden="true" />
-                            {t('citizen.home.nearby.openMap')}
-                          </Link>
-                        </div>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            )
-          )}
-        </div>
-      </div>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 };

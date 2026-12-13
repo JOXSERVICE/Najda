@@ -1,19 +1,13 @@
 
 const getBaseURL = () => {
-  // Try environment variable first (set in .env or via process.env)
   const envUrl = process.env.REACT_NATIVE_API_BASE_URL;
-  if (envUrl) return envUrl;
-
-  // Check if we're in development or production
-  if (__DEV__) {
-    // Development: Use localhost or your dev tunnel
-    return 'http://localhost:5000/api';
+  if (!envUrl) {
+    throw new Error('Set REACT_NATIVE_API_BASE_URL in src/MobileApp/.env before starting Metro.');
   }
-
-  // Production: This should be set via environment variable
-  // If not set, this will fail intentionally to alert you to configure it
-  console.error('REACT_NATIVE_API_BASE_URL not set! Please configure production API URL.');
-  return 'https://YOUR_RENDER_APP.onrender.com/api'; // Replace with actual production URL
+  if (!__DEV__ && envUrl.startsWith('http://')) {
+    throw new Error('Release builds require an HTTPS REACT_NATIVE_API_BASE_URL.');
+  }
+  return envUrl.replace(/\/+$/, '');
 };
 
 // Commercial Bank PayDPI Configuration

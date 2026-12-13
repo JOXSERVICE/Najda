@@ -24,6 +24,7 @@ import AuthService from './services/AuthService';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { API_BASE_URL } from './config/api';
 import { offlineService } from './services/OfflineService';
+import { ENABLE_SLUDI_ESIGNET } from './config/featureFlags';
 
 const Stack = createNativeStackNavigator();
 
@@ -97,6 +98,7 @@ const App: React.FC = () => {
     
     // Handle deep linking for eSignet authentication
     const handleDeepLink = async (url: string) => {
+      if (!ENABLE_SLUDI_ESIGNET) return;
       console.log('🔗 Deep link received:', url);
       
       // Check if this is an eSignet redirect
@@ -232,19 +234,17 @@ const App: React.FC = () => {
     };
 
     // Get the initial URL if app was opened with a deep link
-    Linking.getInitialURL().then((url) => {
-      if (url) {
-        handleDeepLink(url);
-      }
-    });
-
-    // Listen for deep links while app is running
-    const linkingListener = Linking.addEventListener('url', (event) => {
-      handleDeepLink(event.url);
-    });
+    const linkingListener = ENABLE_SLUDI_ESIGNET
+      ? Linking.addEventListener('url', (event) => handleDeepLink(event.url))
+      : null;
+    if (ENABLE_SLUDI_ESIGNET) {
+      Linking.getInitialURL().then((url) => {
+        if (url) handleDeepLink(url);
+      });
+    }
 
     return () => {
-      linkingListener.remove();
+      linkingListener?.remove();
     };
   }, []);
 

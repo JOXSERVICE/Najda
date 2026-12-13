@@ -53,21 +53,6 @@ interface NavigationProps {
 }
 
 const DashboardScreen = ({ navigation }: NavigationProps) => {
-  // ...hooks...
-
-  // Handler for logout
-  const handleLogout = async () => {
-    await AsyncStorage.removeItem('authToken');
-    navigation.replace('Login');
-  };
-  // ...hooks...
-
-  // Handler for quick actions
-  const handleQuickAction = (action: string) => {
-    // ...existing logic for handleQuickAction...
-    // Example:
-    // if (action === 'sos') { ... }
-  };
   const { t, language } = useLanguage();
   const [location, setLocation] = useState<Location | null>(null);
   const [locationName, setLocationName] = useState<string>('Unknown');
@@ -81,6 +66,26 @@ const DashboardScreen = ({ navigation }: NavigationProps) => {
   const [notificationPermission, setNotificationPermission] = useState<boolean>(false);
   const [isOfflineMode, setIsOfflineMode] = useState<boolean>(false);
 
+  // Handler for logout
+  const handleLogout = async () => {
+    await AsyncStorage.removeItem('authToken');
+    navigation.replace('Login');
+  };
+  // ...hooks...
+
+  // Handler for quick actions
+  const handleQuickAction = (action: string) => {
+    const routes: Record<string, string> = {
+      sos: 'Sos',
+      report: 'Report',
+      riskmap: 'RiskMap',
+      chat: 'Chat',
+      consent: 'ConsentManagement',
+      donation: 'MPGSDonation',
+    };
+    const route = routes[action];
+    if (route) navigation.navigate(route);
+  };
   // ...helpers and effect hooks here...
 
   // Main render
@@ -256,29 +261,15 @@ const DashboardScreen = ({ navigation }: NavigationProps) => {
       </View>
     </ScrollView>
   );
-}
-  const { t, language } = useLanguage();
-  const [location, setLocation] = useState<Location | null>(null);
-  const [locationName, setLocationName] = useState<string>('Unknown');
-  const [weather, setWeather] = useState<Weather | null>(null);
-  const [riskStatus, setRiskStatus] = useState<string>('Low');
-  const [recentAlerts, setRecentAlerts] = useState<AlertItem[]>([]);
-  const [refreshing, setRefreshing] = useState<boolean>(false);
-  const [userRole, setUserRole] = useState<string>('');
-  const [userName, setUserName] = useState<string>('User');
-  const [availableResources, setAvailableResources] = useState<any[]>([]);
-  const [notificationPermission, setNotificationPermission] = useState<boolean>(false);
-  const [isOfflineMode, setIsOfflineMode] = useState<boolean>(false);
 
-  // Helper: getRiskColor
-  const getRiskColor = (risk: string) => {
+  function getRiskColor(risk: string) {
     switch (risk.toLowerCase()) {
       case 'high': return '#ef4444';
       case 'medium': return '#f59e0b';
       case 'low': return '#10b981';
       default: return '#6b7280';
     }
-  };
+  }
 
   // Helper: handleLogout
 
@@ -296,6 +287,7 @@ const DashboardScreen = ({ navigation }: NavigationProps) => {
       },
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
     );
+  };
 
 
   const fetchWeatherData = async (lat: number, lng: number) => {
@@ -422,7 +414,7 @@ const DashboardScreen = ({ navigation }: NavigationProps) => {
             {
               id: 2,
               type: 'Flood Alert',
-              location: 'Galle District',
+              location: 'Alexandria',
               severity: 'high',
               timestamp: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
             }
@@ -462,7 +454,7 @@ const DashboardScreen = ({ navigation }: NavigationProps) => {
         {
           id: 2, 
           type: 'Flood Alert',
-          location: 'Galle District',
+          location: 'Alexandria',
           severity: 'high',
           timestamp: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString()
         }
@@ -507,17 +499,7 @@ const DashboardScreen = ({ navigation }: NavigationProps) => {
   };
 
 
-  const handleQuickAction = (action: string) => {
-
-  // ...existing logic for handleQuickAction...
-  // Example:
-  // if (action === 'sos') { ... }
 };
-
-// ...any other hooks or functions...
-
-// END OF COMPONENT
-}
 
 const styles = StyleSheet.create({
   container: {

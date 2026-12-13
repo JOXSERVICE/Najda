@@ -124,6 +124,28 @@ npm run ios
 yarn ios
 ```
 
+### iOS demo on a physical iPhone
+
+The app reads `REACT_NATIVE_API_BASE_URL` from `.env` when Metro starts. Use the Mac's Wi-Fi IPv4 address, not `localhost`:
+
+```sh
+cd src/MobileApp
+cp .env.example .env
+ipconfig getifaddr en0
+# Set REACT_NATIVE_API_BASE_URL in .env to http://<Mac-LAN-IP>:5002/api
+bundle install
+cd ios
+bundle exec pod install
+cd ..
+npm start
+```
+
+In another terminal, start the local backend from the repository root with `npm run web:local`. It listens on `0.0.0.0:5002`; the iPhone and Mac must be on the same Wi-Fi network. If the Mac's LAN IP changes, update both `.env` and the Xcode `NAJDA_API_HOST` Debug build setting. Release uses `Info.plist` and does not allow cleartext HTTP.
+
+Open `ios/MobileApp.xcworkspace` (not the `.xcodeproj`) in Xcode. Select the `MobileApp` target, open **Signing & Capabilities**, enable **Automatically manage signing**, choose your Personal Team (free Apple ID), and set a bundle identifier unique to you, for example `com.yourname.najda.demo`. Connect and unlock your iPhone, accept **Trust This Computer**, then select that iPhone as the run destination and press **Run**.
+
+On iPhone, enable **Settings > Privacy & Security > Developer Mode**, restart and confirm the prompt. After the first install, if iOS blocks the app, open **Settings > General > VPN & Device Management > Developer App**, choose your Apple ID, and tap **Trust**. For a Debug build, open the React Native developer menu on the phone and set **Configure Bundler** to `<Mac-LAN-IP>:8081` if Metro is not found automatically. The local API's HTTP exception is debug-only and scoped to `NAJDA_API_HOST`.
+
 If everything is set up correctly, you should see your new app running in the Android Emulator, iOS Simulator, or your connected device.
 
 This is one way to run your app — you can also build it directly from Android Studio or Xcode.

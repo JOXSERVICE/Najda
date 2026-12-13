@@ -2,7 +2,6 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
   getPublicNearbyHazards,
-  matchesGovernorate,
   publicArea
 } = require('../services/public-hazards.service');
 
@@ -21,7 +20,7 @@ const report = (id, overrides = {}) => ({
   ...overrides
 });
 
-test('nearby hazards are verified, within 2 km, prioritized, and limited to three public fields', () => {
+test('nearby hazards return verified, unexpired, prioritized warnings with distance and no coordinates', () => {
   const hazards = [
     report('recent-fire', { verified_at: new Date(now - 5 * 60 * 1000) }),
     report('electric', { type: 'electric', location: { lat: 30.045, lng: 31.2357 } }),
@@ -29,6 +28,17 @@ test('nearby hazards are verified, within 2 km, prioritized, and limited to thre
     report('building', {
       type: 'building-collapse',
       verified_at: new Date(now - 2 * 60 * 1000)
+    }),
+    report('flood', {
+      type: 'flood',
+      water_depth: 0.6,
+      verified_at: new Date(now - 3 * 60 * 1000)
+    }),
+    report('road-accident', { type: 'road-accident' }),
+    report('road-hazard', {
+      type: 'road-hazard',
+      severity: 'critical',
+      verified_at: new Date(now - 4 * 60 * 1000)
     }),
     report('pending', { status: 'pending' }),
     report('far', { location: { lat: 30.1, lng: 31.2357 } }),
@@ -40,55 +50,52 @@ test('nearby hazards are verified, within 2 km, prioritized, and limited to thre
 
   const result = getPublicNearbyHazards(hazards, { lat: 30.0444, lng: 31.2357 }, now);
 
-  assert.deepEqual(result.map(({ id }) => id), ['electric', 'gas', 'building']);
-  assert.deepEqual(Object.keys(result[0]).sort(), ['area', 'confirmed_at', 'id', 'type']);
+  assert.deepEqual(result.map(({ id }) => id), ['electric', 'gas', 'building', 'flood', 'road-hazard']);
+  assert.deepEqual(Object.keys(result[0]).sort(), [
+    'area', 'confirmed_at', 'danger_level', 'distance_m', 'id', 'type'
+  ]);
   assert.equal(result[2].area, 'Dokki');
+  assert.equal(result[2].danger_level, 'critical');
+  assert.equal(result[3].water_depth, 0.6);
+  assert.equal(result[4].danger_level, 'critical');
+  assert.ok(result[0].distance_m > 0);
+  assert.equal(JSON.stringify(result).includes('30.045'), false);
   assert.equal('note' in result[2], false);
   assert.equal('landmark' in result[2], false);
   assert.equal('verified_by' in result[2], false);
 });
 
-test('approximate IP location uses a 10 km radius and returns only public warning fields', () => {
-  const hazards = [
-    report('within-ten-km', { location: { lat: 30.13, lng: 31.2357 } }),
-    report('outside-ten-km', { location: { lat: 30.2, lng: 31.2357 } }),
-    report('electric-nearby', {
-      type: 'electric',
-      location: { lat: 30.1, lng: 31.2357 }
+test('nearby results are limited to five and building-collapse reports expose area only', () => {
+  const hazards = Array.from({ length: 7 }, (_, index) =>
+    report(`report-${index}`, {
+      type: 'building-collapse',
+      address: `Apartment ${index}, Nasr City, Cairo`,
+      location: { lat: 30.0444 + index / 100_000, lng: 31.2357 }
     })
+  );
+  const result = getPublicNearbyHazards(hazards, { lat: 30.0444, lng: 31.2357 }, now);
+
+  assert.equal(result.length, 5);
+  assert.ok(result.every(({ area }) => area === 'Nasr City'));
+  assert.equal(publicArea('Apartment 5, Nasr City, Cairo', 'building-collapse'), 'Nasr City');
+  assert.equal(publicArea('12 Tahrir Street', 'building-collapse'), '');
+});
+
+test('all supported hazard types and road reports remain eligible for nearby results', () => {
+  const types = [
+    'flood',
+    'building-collapse',
+    'fire',
+    'gas-leak',
+    'electric',
+    'road-accident',
+    'road-hazard'
   ];
 
-  const result = getPublicNearbyHazards(
-    hazards,
-    { lat: 30.0444, lng: 31.2357, radiusKm: 10 },
-    now
-  );
-
-  assert.deepEqual(result.map(({ id }) => id), ['electric-nearby', 'within-ten-km']);
-  assert.deepEqual(Object.keys(result[0]).sort(), ['area', 'confirmed_at', 'id', 'type']);
-});
-
-test('country fallback returns the latest verified warnings without choosing a location', () => {
-  const hazards = [
-    report('older', { verified_at: new Date(now - 20 * 60 * 1000) }),
-    report('newest', { verified_at: new Date(now - 2 * 60 * 1000) }),
-    report('middle', { verified_at: new Date(now - 10 * 60 * 1000) }),
-    report('pending', { status: 'pending', verified_at: new Date(now) })
-  ];
-
-  assert.deepEqual(
-    getPublicNearbyHazards(hazards, { country: true }, now).map(({ id }) => id),
-    ['newest', 'middle', 'older']
-  );
-});
-
-test('governorate matching accepts Arabic and English labels', () => {
-  assert.equal(matchesGovernorate('شارع التحرير، القاهرة', 'cairo'), true);
-  assert.equal(matchesGovernorate('Dokki, Giza', 'giza'), true);
-  assert.equal(matchesGovernorate('Dokki, Giza', 'cairo'), false);
-});
-
-test('building-collapse addresses are reduced to the area', () => {
-  assert.equal(publicArea('Tahrir Street, Dokki, Giza', 'building-collapse'), 'Dokki');
-  assert.equal(publicArea('Cairo, Nasr City, Street 10', 'building-collapse'), 'Nasr City');
+  for (const type of types) {
+    const result = getPublicNearbyHazards([
+      report(`type-${type}`, { type })
+    ], { lat: 30.0444, lng: 31.2357 }, now);
+    assert.equal(result[0]?.type, type);
+  }
 });

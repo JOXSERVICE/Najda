@@ -528,16 +528,6 @@ const Dashboard: React.FC = () => {
                 </div>
               </Link>
 
-              <Link
-                to="/resources"
-                className="flex items-center gap-3 p-3 bg-purple-50 hover:bg-purple-100 rounded-lg transition-colors"
-              >
-                <Package className="w-5 h-5 text-purple-600" />
-                <div className="text-left">
-                  <p className="text-sm font-medium text-gray-900">Resources</p>
-                  <p className="text-xs text-gray-500">Allocate supplies</p>
-                </div>
-              </Link>
             </div>
           </div>
 
@@ -553,13 +543,6 @@ const Dashboard: React.FC = () => {
                 </div>
               </div>
 
-              <div className="flex items-center justify-between">
-                <span className="text-sm text-gray-600">Resource Management</span>
-                <div className="flex items-center gap-2">
-                  <div className="w-2 h-2 bg-yellow-500 rounded-full"></div>
-                  <span className="text-xs text-yellow-600">Maintenance</span>
-                </div>
-              </div>
 
               <div className="flex items-center justify-between">
                 <span className="text-sm text-gray-600">Analytics Engine</span>
@@ -608,17 +591,18 @@ const Dashboard: React.FC = () => {
                     <p className="text-xs text-gray-500">{getTimeAgo(activity.timestamp)}</p>
                   </div>
 
-                  <Link
-                    to={
-                      activity.type === 'sos' ? '/sos' :
-                      activity.type === 'disaster' ? '/disasters' :
-                      activity.type === 'report' ? '/reports' :
-                      '/resources'
-                    }
-                    className="text-blue-600 hover:text-blue-800 text-sm font-medium"
-                  >
-                    View Details
-                  </Link>
+                  {['sos', 'disaster', 'report'].includes(activity.type) && (
+                    <Link
+                      to={
+                        activity.type === 'sos' ? '/sos' :
+                        activity.type === 'disaster' ? '/disasters' :
+                        '/reports'
+                      }
+                      className="text-blue-600 hover:text-blue-800 text-sm font-medium"
+                    >
+                      View Details
+                    </Link>
+                  )}
                 </div>
               </div>
             ))}

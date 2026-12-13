@@ -2,7 +2,7 @@ import React from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { usePermissions } from '../hooks/usePermissions';
 import { useNavigate, Link, useLocation } from 'react-router-dom';
-import { LogOut, Shield, Users, AlertTriangle, Activity, MapPin, Home, Map, Package, Settings as SettingsIcon, BarChart3, FileText, Menu, X, CheckCircle } from 'lucide-react';
+import { LogOut, Shield, Users, AlertTriangle, Activity, MapPin, Home, Map, Settings as SettingsIcon, BarChart3, FileText, Menu, X, CheckCircle } from 'lucide-react';
 import NotificationBell from './NotificationBell';
 import Footer from './Footer';
 import LanguageSwitcher from './LanguageSwitcher';
@@ -19,18 +19,16 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = React.useState(false);
+  const isRtl = i18n.resolvedLanguage !== 'en';
 
   const handleLogout = async () => {
     await logout();
     navigate('/login');
   };
-  
-  // Close sidebar on mobile when navigating
-  const handleLinkClick = () => {
-    if (window.innerWidth < 1024) { // lg breakpoint
-      setSidebarOpen(false);
-    }
-  };
+
+  React.useEffect(() => {
+    setSidebarOpen(false);
+  }, [location.pathname]);
 
   const getRoleColor = (role: string) => {
     switch (role) {
@@ -130,18 +128,17 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
         
         {/* Sidebar */}
         <div className={`
-          fixed lg:static inset-y-0 left-0 rtl:left-auto rtl:right-0 z-50
-          w-64 bg-white shadow-sm border-r border-gray-200 
+          fixed start-0 top-16 bottom-0 z-[60]
+          w-64 bg-white shadow-sm border-e border-gray-200
           transform transition-transform duration-300 ease-in-out
-          lg:transform-none
-          ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0 rtl:translate-x-full'}
-          overflow-y-auto
+          lg:static lg:translate-x-0
+          ${sidebarOpen ? 'translate-x-0' : isRtl ? 'translate-x-full' : '-translate-x-full'}
+          overflow-y-auto lg:top-auto lg:bottom-auto
         `}>
           <nav className="mt-8 px-4 pb-8">
             <div className="space-y-2">
               <Link
                 to="/dashboard"
-                onClick={handleLinkClick}
                 className={`flex items-center px-4 py-3 text-sm font-medium rounded-lg transition-colors ${
                   location.pathname === '/dashboard'
                     ? 'bg-blue-100 text-blue-700'
@@ -246,21 +243,6 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
                 </div>
               )}
 
-              {/* Resource Management - Both admin and responder */}
-              {canRead('resources') && (
-                <Link
-                  to="/resources"
-                  className={`flex items-center px-4 py-3 text-sm font-medium rounded-lg transition-colors ${
-                    location.pathname === '/resources'
-                      ? 'bg-blue-100 text-blue-700'
-                      : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
-                  }`}
-                >
-                  <Package className="w-5 h-5 me-3" />
-                  {t('staff.resourceManagement')}
-                </Link>
-              )}
-
               {/* Missing Persons */}
               <Link
                 to="/missing-persons/search"
@@ -304,19 +286,6 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
                 </Link>
               )}
 
-              {/* Relief Data */}
-              <Link
-                to="/relief-data"
-                className={`flex items-center px-4 py-3 text-sm font-medium rounded-lg transition-colors ${
-                  location.pathname === '/relief-data'
-                    ? 'bg-blue-100 text-blue-700'
-                    : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
-                }`}
-              >
-                <Package className="w-5 h-5 me-3" />
-                {t('staff.reliefOperations')}
-              </Link>
-
               {/* Reports - Admin only */}
               {isAdmin() && (
                 <Link
@@ -350,7 +319,6 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
               {(user?.role === 'admin' || user?.role === 'responder') && (
                 <Link
                   to="/admin/hazards"
-                  onClick={handleLinkClick}
                   className={`flex items-center px-4 py-3 text-sm font-medium rounded-lg transition-colors ${
                     location.pathname === '/admin/hazards'
                       ? 'bg-blue-100 text-blue-700'
@@ -365,7 +333,6 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
               {(user?.role === 'admin' || user?.role === 'responder') && (
                 <Link
                   to="/admin/road-reports"
-                  onClick={handleLinkClick}
                   className={`flex items-center px-4 py-3 text-sm font-medium rounded-lg transition-colors ${
                     location.pathname === '/admin/road-reports'
                       ? 'bg-blue-100 text-blue-700'

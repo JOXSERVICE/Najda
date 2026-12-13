@@ -97,11 +97,11 @@ fi
 
 (
   cd "$BACKEND_DIR"
-  HOST=127.0.0.1 \
+  HOST=0.0.0.0 \
   PORT="$API_PORT" \
   MONGO_URI="$MONGO_URI" \
   USE_MOCK_SLUDI=true \
-  FRONTEND_URL="http://localhost:$WEB_PORT" \
+  FRONTEND_URL="${FRONTEND_URL:-http://localhost:$WEB_PORT}" \
     node app.js
 ) &
 BACKEND_PID=$!
@@ -130,7 +130,8 @@ wait_for_url "http://127.0.0.1:$API_PORT/api/health" "Backend" "$BACKEND_PID"
 
 (
   cd "$FRONTEND_DIR"
-  VITE_API_BASE_URL="http://127.0.0.1:$API_PORT" \
+  NAJDA_TUNNEL_HOST="${NAJDA_TUNNEL_HOST:-}" \
+  VITE_API_BASE_URL="${VITE_API_BASE_URL:-http://127.0.0.1:$API_PORT}" \
     ./node_modules/.bin/vite --host localhost --port "$WEB_PORT" --strictPort
 ) &
 FRONTEND_PID=$!

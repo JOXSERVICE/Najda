@@ -1,15 +1,45 @@
 const express = require('express');
+const jwt = require('jsonwebtoken');
+const rateLimit = require('express-rate-limit');
 const HazardReport = require('../models/HazardReport');
+const RoadReport = require('../models/RoadReport');
 const { authenticateToken, requireResponder } = require('../middleware/auth');
+const { isActiveConfirmedRoadReport } = require('../services/road-hazard.service');
+const { groupRoadReportIncidents } = require('../services/road-report-incident.service');
 const {
   FLOOD_EXPIRY_HOURS,
-  GOVERNORATES,
   getPublicNearbyHazards
 } = require('../services/public-hazards.service');
-const { lookupApproximateLocation } = require('../services/ip-location.service');
 
 const router = express.Router();
 const MAX_PHOTO_LENGTH = 2_000_000;
+const nearbyHazardsLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, message: 'Too many nearby warning requests. Please try again shortly.' }
+});
+const authenticateNearbyUser = (req, res, next) => {
+  const [scheme, token] = String(req.headers.authorization || '').split(' ');
+  if (scheme !== 'Bearer' || !token) {
+    return res.status(401).json({ success: false, message: 'A valid citizen or staff token is required.' });
+  }
+  if (!process.env.JWT_SECRET) {
+    return res.status(500).json({ success: false, message: 'Server authentication is unavailable.' });
+  }
+
+  try {
+    const user = jwt.verify(token, process.env.JWT_SECRET);
+    if (!['citizen', 'staff', 'admin', 'responder'].includes(user.role)) {
+      return res.status(401).json({ success: false, message: 'A valid citizen or staff token is required.' });
+    }
+    req.user = user;
+    return next();
+  } catch {
+    return res.status(401).json({ success: false, message: 'A valid citizen or staff token is required.' });
+  }
+};
 
 const isValidEgyptLocation = ({ lat, lng } = {}) => (
   Number.isFinite(lat) &&
@@ -91,70 +121,79 @@ router.post('/hazards', async (req, res) => {
   }
 });
 
-router.get(['/hazards/nearby', '/public/hazards/nearby'], async (req, res) => {
+router.post('/hazards/nearby', nearbyHazardsLimiter, authenticateNearbyUser, async (req, res) => {
   try {
     res.set('Cache-Control', 'no-store');
-    const hasCoordinates = req.query.lat !== undefined || req.query.lng !== undefined;
-    const governorate = typeof req.query.governorate === 'string' ? req.query.governorate : '';
-    let options;
-    let query = { status: 'verified' };
-    let location = null;
-    let radiusKm = null;
-    let scope = 'point';
-
-    if (hasCoordinates) {
-      const lat = Number(req.query.lat);
-      const lng = Number(req.query.lng);
-      if (!isValidEgyptLocation({ lat, lng })) {
-        return res.status(400).json({ success: false, message: 'Provide valid coordinates within Egypt.' });
-      }
-
-      radiusKm = 2;
-      query = { ...query, ...getCoordinateBounds({ lat, lng }, radiusKm) };
-      options = { lat, lng };
-    } else if (governorate) {
-      const aliases = GOVERNORATES[governorate];
-      if (!aliases) {
-        return res.status(400).json({ success: false, message: 'Choose a valid Egyptian governorate.' });
-      }
-
-      query.address = {
-        $regex: aliases.map((alias) => alias.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'),
-        $options: 'i'
-      };
-      options = { governorate };
-    } else {
-      const approximate = lookupApproximateLocation(req.ip);
-      if (approximate) {
-        radiusKm = 10;
-        scope = 'approximate';
-        location = { kind: 'approximate', label: approximate.label, radius_km: radiusKm };
-        query = {
-          ...query,
-          ...getCoordinateBounds(approximate, radiusKm)
-        };
-        options = { ...approximate, radiusKm };
-      } else {
-        scope = 'country';
-        options = { country: true };
-      }
+    const lat = Number(req.body?.lat);
+    const lng = Number(req.body?.lng);
+    if (!isValidEgyptLocation({ lat, lng })) {
+      return res.status(400).json({ success: false, message: 'Provide valid coordinates within Egypt.' });
     }
 
-    const hazards = await HazardReport.find(query)
-      .select('_id type location address status created_at verified_at')
-      .sort({ verified_at: -1, created_at: -1 })
-      .limit(scope === 'country' ? 500 : 1000)
-      .lean();
+    const point = { lat, lng };
+    const hazardsQuery = {
+      status: 'verified',
+      ...getCoordinateBounds(point, 2)
+    };
+    const [hazards, roadReports] = await Promise.all([
+      HazardReport.find(hazardsQuery)
+        .select('_id type location address status created_at verified_at water_depth')
+        .sort({ verified_at: -1, created_at: -1 })
+        .limit(500)
+        .lean(),
+      RoadReport.find({
+        status: { $in: ['verified', 'in_progress'] },
+        verification_status: 'OFFICIALLY_VERIFIED',
+        location: {
+          $near: {
+            $geometry: { type: 'Point', coordinates: [lng, lat] },
+            $maxDistance: 2000
+          }
+        }
+      })
+        .select('_id location location_name readable_address district road_name condition severity status verification_status verified_at createdAt expires_at resolved_at duplicate_group_id duplicate_group_center')
+        .limit(500)
+        .lean()
+    ]);
+
+    const activeRoadReports = roadReports.filter((report) =>
+      isActiveConfirmedRoadReport(report)
+    );
+    const verifiedAtById = new Map(activeRoadReports.map((report) => [
+      String(report._id),
+      report.verified_at
+    ]));
+    const roadHazards = groupRoadReportIncidents(activeRoadReports)
+      .filter((incident) => incident.is_confirmed)
+      .map((incident) => {
+        const address = incident.readable_address || {};
+        const nearestArea = [
+          incident.road_name || address.street,
+          address.area || incident.district || address.governorate
+        ].filter(Boolean).join(', ');
+        const confirmedAt = incident.report_ids
+          .map((id) => verifiedAtById.get(String(id)))
+          .filter(Boolean)
+          .sort((first, second) => new Date(second).getTime() - new Date(first).getTime())[0];
+
+        return {
+          _id: incident.incident_id,
+          type: 'road-hazard',
+          location: { lat: incident.center[1], lng: incident.center[0] },
+          address: nearestArea,
+          status: 'verified',
+          severity: incident.severity,
+          verified_at: confirmedAt || incident.first_reported_at
+        };
+      });
 
     return res.json({
       success: true,
-      data: getPublicNearbyHazards(hazards, options),
-      location,
-      radius_km: radiusKm,
-      scope
+      data: getPublicNearbyHazards([...hazards, ...roadHazards], point),
+      radius_km: 2
     });
   } catch (error) {
-    console.error('NEARBY PUBLIC HAZARDS FETCH ERROR:', error);
+    console.error('NEARBY PUBLIC HAZARDS FETCH ERROR:', error.name);
     return res.status(500).json({ success: false, message: 'Failed to fetch nearby hazards.' });
   }
 });

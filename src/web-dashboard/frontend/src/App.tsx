@@ -8,7 +8,6 @@ import SOSDashboard from './components/SOSDashboard';
 import DisasterManagement from './components/DisasterManagement';
 import DisasterHeatMap from './components/DisasterHeatMap';
 import SOSHeatMap from './components/SOSHeatMapNew';
-import ResourceManagement from './components/ResourceManagement';
 import Settings from './components/Settings';
 // Removed mock DPI integrations for production
 // import NDXPage from './components/NDXPage';
@@ -16,7 +15,6 @@ import AnalyticsPage from './components/AnalyticsPage';
 // Removed payment/donation features - focusing on disaster response
 // import PaymentStatistics from './components/PaymentStatistics';
 import MissingPersonsDashboard from './components/MissingPersonsDashboard';
-import ReliefDataDashboard from './components/ReliefDataDashboard';
 import ReportsDashboard from './components/ReportsDashboard';
 import AdminIncidentReportsPage from './components/AdminIncidentReportsPage';
 import AdminReviewDashboard from './components/AdminReviewDashboard';
@@ -109,14 +107,6 @@ function App() {
                   }
                 />
                 <Route
-                  path="/resources"
-                  element={
-                    <ProtectedRoute>
-                      <ResourceManagement />
-                    </ProtectedRoute>
-                  }
-                />
-                <Route
                   path="/analytics"
                   element={
                     <ProtectedRoute>
@@ -141,14 +131,6 @@ function App() {
                   element={
                     <ProtectedRoute>
                       <MissingPersonsDashboard />
-                    </ProtectedRoute>
-                  }
-                />
-                <Route
-                  path="/relief-data"
-                  element={
-                    <ProtectedRoute>
-                      <ReliefDataDashboard />
                     </ProtectedRoute>
                   }
                 />

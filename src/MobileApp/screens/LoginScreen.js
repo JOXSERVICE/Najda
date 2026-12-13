@@ -20,6 +20,7 @@ import AuthService from '../services/AuthService';
 import { useLanguage } from '../services/LanguageService';
 import { getTextStyle } from '../services/FontService';
 import SLUDIESignetButton from '../components/SLUDIESignetButton';
+import { ENABLE_SLUDI_ESIGNET } from '../config/featureFlags';
 const { width, height } = Dimensions.get('window');
 
 const LoginScreen = ({ navigation }) => {
@@ -235,25 +236,26 @@ const LoginScreen = ({ navigation }) => {
                 </Text>
               </TouchableOpacity>
 
-              {/* Divider */}
-              <View style={styles.dividerContainer}>
-                <View style={styles.dividerLine} />
-                <Text style={[styles.dividerText, getTextStyle(language)]}>
-                  {t('login.or') || 'OR'}
-                </Text>
-                <View style={styles.dividerLine} />
-              </View>
-
-              {/* SLUDI eSignet Button */}
-              <View style={styles.esignetContainer}>
-                <SLUDIESignetButton 
-                  onSuccess={handleAuthSuccess}
-                  onError={handleAuthError}
-                />
-                <Text style={[styles.esignetDescription, getTextStyle(language)]}>
-                  {t('login.esignetDescription') || 'Sign in with your Government Digital Identity'}
-                </Text>
-              </View>
+              {ENABLE_SLUDI_ESIGNET && (
+                <>
+                  <View style={styles.dividerContainer}>
+                    <View style={styles.dividerLine} />
+                    <Text style={[styles.dividerText, getTextStyle(language)]}>
+                      {t('login.or') || 'OR'}
+                    </Text>
+                    <View style={styles.dividerLine} />
+                  </View>
+                  <View style={styles.esignetContainer}>
+                    <SLUDIESignetButton
+                      onSuccess={handleAuthSuccess}
+                      onError={handleAuthError}
+                    />
+                    <Text style={[styles.esignetDescription, getTextStyle(language)]}>
+                      {t('login.esignetDescription') || 'Sign in with your Government Digital Identity'}
+                    </Text>
+                  </View>
+                </>
+              )}
             </View>
           </View>
 

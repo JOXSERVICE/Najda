@@ -1,7 +1,16 @@
 const FLOOD_EXPIRY_HOURS = 12;
-const MAX_NEARBY_HAZARDS = 3;
+const MAX_NEARBY_HAZARDS = 5;
 const EARTH_RADIUS_KM = 6371;
 const PRIORITY_TYPES = new Set(['electric', 'gas-leak']);
+const DANGER_LEVELS = Object.freeze({
+  flood: 'high',
+  'building-collapse': 'critical',
+  fire: 'high',
+  'gas-leak': 'high',
+  electric: 'high',
+  'road-accident': 'high',
+  'road-hazard': 'medium'
+});
 
 const GOVERNORATES = Object.freeze({
   alexandria: ['Alexandria', 'الإسكندرية'],
@@ -75,6 +84,7 @@ const matchesGovernorate = (address, governorateKey) => {
 const publicArea = (address, type) => {
   const parts = String(address || '').split(/[,،]/).map((part) => part.trim()).filter(Boolean);
   if (parts.length === 0) return '';
+  if (type === 'building-collapse' && parts.length === 1) return '';
 
   const governorateIndex = parts.findIndex((part) =>
     Object.values(GOVERNORATES).flat().some((alias) => normalize(part) === normalize(alias))
@@ -99,43 +109,37 @@ const confirmedTimestamp = (hazard) => {
   return Number.isFinite(milliseconds) ? new Date(milliseconds).toISOString() : null;
 };
 
-const getPublicNearbyHazards = (hazards, options, now = Date.now()) => {
-  const isGovernorateQuery = typeof options.governorate === 'string';
-  const isCountryQuery = options.country === true;
-  const radiusKm = Number.isFinite(options.radiusKm) ? options.radiusKm : 2;
+const getPublicNearbyHazards = (hazards, point, now = Date.now()) => {
   return hazards
     .filter((hazard) =>
       hazard.status === 'verified' &&
       hasValidLocation(hazard.location) &&
       !isExpiredFlood(hazard, now) &&
       confirmedTimestamp(hazard) !== null &&
-      (isGovernorateQuery
-        ? matchesGovernorate(hazard.address, options.governorate)
-        : isCountryQuery || distanceKm(options, hazard.location) <= radiusKm)
+      distanceKm(point, hazard.location) <= 2
     )
     .map((hazard) => ({
       id: String(hazard._id),
       type: hazard.type,
       area: publicArea(hazard.address, hazard.type),
       confirmed_at: confirmedTimestamp(hazard),
-      distance_km: isGovernorateQuery || isCountryQuery
-        ? null
-        : distanceKm(options, hazard.location)
+      distance_m: Math.round(distanceKm(point, hazard.location) * 1000),
+      danger_level: DANGER_LEVELS[hazard.type] || 'medium',
+      ...(Number.isFinite(hazard.water_depth) ? { water_depth: hazard.water_depth } : {}),
+      ...(hazard.type === 'road-hazard' && ['low', 'medium', 'high', 'critical'].includes(hazard.severity)
+        ? { danger_level: hazard.severity }
+        : {})
     }))
     .sort((first, second) => {
       const priorityDifference =
         Number(PRIORITY_TYPES.has(second.type)) - Number(PRIORITY_TYPES.has(first.type));
       if (priorityDifference !== 0) return priorityDifference;
-      if (isCountryQuery) {
-        return Date.parse(second.confirmed_at) - Date.parse(first.confirmed_at);
-      }
-      if (!isGovernorateQuery && first.distance_km !== second.distance_km) {
-        return first.distance_km - second.distance_km;
+      if (first.distance_m !== second.distance_m) {
+        return first.distance_m - second.distance_m;
       }
       return Date.parse(second.confirmed_at) - Date.parse(first.confirmed_at);
     })
-    .slice(0, MAX_NEARBY_HAZARDS)
-    .map(({ distance_km: _distance, ...hazard }) => hazard);
+    .slice(0, MAX_NEARBY_HAZARDS);
 };
 
 module.exports = {
