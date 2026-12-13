@@ -9,11 +9,7 @@ import DisasterManagement from './components/DisasterManagement';
 import DisasterHeatMap from './components/DisasterHeatMap';
 import SOSHeatMap from './components/SOSHeatMapNew';
 import Settings from './components/Settings';
-// Removed mock DPI integrations for production
-// import NDXPage from './components/NDXPage';
 import AnalyticsPage from './components/AnalyticsPage';
-// Removed payment/donation features - focusing on disaster response
-// import PaymentStatistics from './components/PaymentStatistics';
 import MissingPersonsDashboard from './components/MissingPersonsDashboard';
 import ReportsDashboard from './components/ReportsDashboard';
 import AdminIncidentReportsPage from './components/AdminIncidentReportsPage';
@@ -114,8 +110,6 @@ function App() {
                     </ProtectedRoute>
                   }
                 />
-                {/* Payment routes removed - focusing on disaster response features */}
-                {/* <Route path="/payments" element={<ProtectedRoute><PaymentStatistics /></ProtectedRoute>} /> */}
                 <Route
                   path="/settings"
                   element={
@@ -124,8 +118,6 @@ function App() {
                     </ProtectedRoute>
                   }
                 />
-                {/* NDX routes removed - mock DPI integration not needed for production */}
-                {/* <Route path="/ndx" element={<ProtectedRoute><NDXPage /></ProtectedRoute>} /> */}
                 <Route
                   path="/missing-persons"
                   element={

@@ -6,11 +6,9 @@ const Footer: React.FC = () => {
   const { t, i18n } = useTranslation();
   return (
     <footer className="bg-slate-950 text-slate-300 mt-auto border-t border-slate-800/80">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-10 pb-28 lg:pb-10">
-        {/* Main Footer Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-8 mb-8">
-          {/* Brand Info */}
-          <div className="md:col-span-5">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-10 pb-10">
+        <div className="grid grid-cols-1 gap-8 mb-8">
+          <div>
             <div className="flex items-center gap-3 mb-3.5">
               <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-indigo-600 to-blue-600 p-1.5 flex items-center justify-center shadow-sm">
                 <img
@@ -29,32 +27,6 @@ const Footer: React.FC = () => {
             <p className="text-sm text-slate-400 leading-relaxed max-w-md">
               {t('footer.description')}
             </p>
-          </div>
-
-          {/* Development Team */}
-          <div className="md:col-span-4">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3.5">
-              {t('footer.developmentTeam')}
-            </h4>
-            <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-sm">
-              <div>
-                <p className="font-semibold text-slate-100">JOXSERVICE</p>
-                <p className="text-xs text-slate-400">{t('footer.developer')}</p>
-              </div>
-            </div>
-          </div>
-
-          {/* Platform & Data */}
-          <div className="md:col-span-3">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3.5">
-              {t('footer.platformData')}
-            </h4>
-            <div className="space-y-2.5 text-xs">
-              <div>
-                <span className="text-slate-400 block">{t('footer.dataAvailability')}</span>
-                <p className="text-slate-500">{t('footer.noData')}</p>
-              </div>
-            </div>
           </div>
         </div>
 
@@ -113,15 +85,6 @@ const Footer: React.FC = () => {
             © 2026 {i18n.resolvedLanguage === 'en' ? 'Najda' : 'نجدة'} • {t('footer.builtForEgypt')}
           </p>
 
-          <a
-            href="https://github.com/JOXSERVICE/Najda"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 text-slate-400 hover:text-white transition-colors"
-          >
-            <Github className="w-4 h-4" />
-            <span>{t('footer.github')}</span>
-          </a>
         </div>
       </div>
     </footer>

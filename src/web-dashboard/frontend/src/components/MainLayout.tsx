@@ -164,11 +164,6 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
                 </Link>
               )}
 
-              {/* Payment Management removed - focusing on disaster response features */}
-              {/* {isAdmin() && (
-                <Link onClick={handleLinkClick} to="/payments" className="..."><DollarSign className="w-5 h-5 mr-3" />Payment Management</Link>
-              )} */}
-
               {/* SOS Monitor - Admin only */}
               {isAdmin() && canRead('sos') && (
                 <Link
@@ -343,11 +338,6 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
                   {t('staff.roadReports')}
                 </Link>
               )}
-
-              {/* NDX removed - mock DPI integration not needed for production */}
-              {/* {isAdmin() && (
-                <Link onClick={handleLinkClick} to="/ndx" className="..."><Layers className="w-5 h-5 mr-3" />NDX</Link>
-              )} */}
 
               {/* Settings - Admin only */}
               {isAdmin() && (

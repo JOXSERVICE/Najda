@@ -16,7 +16,6 @@ import {
   Home,
   ChevronDown,
   FileWarning,
-  ExternalLink,
   Building2,
 } from 'lucide-react';
 import { citizenAuthService, CitizenUser } from '../services/citizenAuthService';
@@ -29,12 +28,16 @@ import LanguageSwitcher from './LanguageSwitcher';
 interface NavItem {
   path: string;
   label: string;
-  shortLabel?: string;
   icon: React.ComponentType<{ className?: string }>;
-  external?: boolean;
   description?: string;
-  accent?: 'danger';
 }
+
+const MOBILE_BOTTOM_NAV_PATHS = new Set([
+  '/citizen',
+  '/citizen/sos',
+  '/citizen/route-watch',
+  '/citizen/map',
+]);
 
 const CitizenNavbar: React.FC = () => {
   const navigate = useNavigate();
@@ -47,12 +50,12 @@ const CitizenNavbar: React.FC = () => {
 
   const primaryNavItems: NavItem[] = [
     { path: '/citizen', label: t('common.home'), icon: Home },
-    { path: '/citizen/route-watch', label: t('nav.routes'), shortLabel: t('nav.routes'), icon: Navigation },
+    { path: '/citizen/route-watch', label: t('nav.routes'), icon: Navigation },
     { path: '/missing-persons/search', label: t('nav.missingPersons'), icon: Search },
   ];
 
   const secondaryNavItems: NavItem[] = [
-    { path: '/citizen/sos', label: t('nav.sos'), icon: AlertTriangle, accent: 'danger' },
+    { path: '/citizen/sos', label: t('nav.sos'), icon: AlertTriangle },
     { path: '/citizen/map', label: t('nav.map'), icon: Map },
     {
       path: '/citizen/emergency-contacts',
@@ -87,6 +90,7 @@ const CitizenNavbar: React.FC = () => {
   ];
 
   const allNavItems: NavItem[] = [...primaryNavItems, ...secondaryNavItems];
+  const mobileMenuItems = allNavItems.filter((item) => !MOBILE_BOTTOM_NAV_PATHS.has(item.path));
 
   useEffect(() => {
     const currentUser = citizenAuthService.getUser();
@@ -116,7 +120,7 @@ const CitizenNavbar: React.FC = () => {
   }, []);
 
   const isActive = (path: string) => location.pathname === path;
-  const isSecondaryActive = secondaryNavItems.some((item) => !item.external && isActive(item.path));
+  const isSecondaryActive = secondaryNavItems.some((item) => isActive(item.path));
 
   const handleLogout = async () => {
     const token = citizenAuthService.getToken();
@@ -168,7 +172,6 @@ const CitizenNavbar: React.FC = () => {
               {primaryNavItems.map((item) => {
                 const Icon = item.icon;
                 const active = isActive(item.path);
-                const isSos = item.accent === 'danger';
                 return (
                   <button
                     key={item.path}
@@ -176,11 +179,7 @@ const CitizenNavbar: React.FC = () => {
                     onClick={() => navigate(item.path)}
                     className={`flex shrink-0 items-center gap-1 px-1.5 py-2 rounded-xl text-xs xl:gap-1.5 xl:px-2.5 xl:text-sm font-medium whitespace-nowrap transition-all ${
                       active
-                        ? isSos
-                          ? 'bg-red-50 text-red-700 font-semibold ring-1 ring-red-200'
-                          : 'bg-indigo-50 text-indigo-700 font-semibold ring-1 ring-indigo-200/80'
-                        : isSos
-                        ? 'text-red-600 hover:bg-red-50'
+                        ? 'bg-indigo-50 text-indigo-700 font-semibold ring-1 ring-indigo-200/80'
                         : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                     }`}
                   >
@@ -217,31 +216,6 @@ const CitizenNavbar: React.FC = () => {
                     </div>
                     {secondaryNavItems.map((item) => {
                       const Icon = item.icon;
-                      if (item.external) {
-                        return (
-                          <a
-                            key={item.path}
-                            href={item.path}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            onClick={() => setMoreMenuOpen(false)}
-                            className="flex items-start gap-3 px-3.5 py-2.5 hover:bg-slate-50 transition-colors"
-                          >
-                            <div className="mt-0.5 p-1.5 rounded-lg bg-indigo-50 text-indigo-600 shrink-0">
-                              <Icon className="h-4 w-4" />
-                            </div>
-                            <div className="flex-1 min-w-0">
-                              <div className="flex items-center gap-1 text-sm font-semibold text-slate-800">
-                                <span>{item.label}</span>
-                                <ExternalLink className="h-3 w-3 text-slate-400" />
-                              </div>
-                              {item.description && (
-                                <p className="text-xs text-slate-500 truncate">{item.description}</p>
-                              )}
-                            </div>
-                          </a>
-                        );
-                      }
                       return (
                         <button
                           key={item.path}
@@ -372,26 +346,8 @@ const CitizenNavbar: React.FC = () => {
           {mobileMenuOpen && (
             <div className="md:hidden pb-4 pt-2 border-t border-slate-200 max-h-[calc(100vh-5rem)] overflow-y-auto animate-fadeIn">
               <div className="grid grid-cols-1 gap-1.5 mt-2 md:hidden">
-                {allNavItems.map((item) => {
+                {mobileMenuItems.map((item) => {
                   const Icon = item.icon;
-                  if (item.external) {
-                    return (
-                      <a
-                        key={item.path}
-                        href={item.path}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center justify-between px-3.5 py-2.5 rounded-xl text-slate-700 hover:bg-slate-100 transition-colors"
-                        onClick={() => setMobileMenuOpen(false)}
-                      >
-                        <span className="flex items-center gap-3">
-                          <Icon className="h-5 w-5 text-indigo-600" />
-                          <span className="font-medium text-sm">{item.label}</span>
-                        </span>
-                        <ExternalLink className="h-4 w-4 text-slate-400" />
-                      </a>
-                    );
-                  }
                   return (
                     <button
                       key={item.path}
@@ -408,9 +364,7 @@ const CitizenNavbar: React.FC = () => {
                     >
                       <Icon
                         className={`h-5 w-5 ${
-                          item.accent === 'danger'
-                            ? 'text-red-600'
-                            : isActive(item.path)
+                          isActive(item.path)
                             ? 'text-indigo-600'
                             : 'text-slate-500'
                         }`}

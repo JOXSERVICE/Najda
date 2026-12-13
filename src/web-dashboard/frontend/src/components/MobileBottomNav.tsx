@@ -16,6 +16,10 @@ const MobileBottomNav: React.FC = () => {
   ];
 
   const isActive = (path: string) => location.pathname === path;
+  const isCitizenRoute =
+    location.pathname === '/citizen' || location.pathname.startsWith('/citizen/');
+
+  if (!isCitizenRoute) return null;
 
   return (
     <nav
